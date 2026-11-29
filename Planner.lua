@@ -167,8 +167,7 @@ local function WorkFor(e)
 		end
 	end
 	if t <= 0 then t = 30 end
-	-- Elite and group quests are slow and risky alone; in a group they're ordinary quests.
-	if (e.elite or e.group) and not IsInGroup() then t = t * 1.6 end
+	-- (Elite and group quests are planned like any other: you'll find a group for them, 1.28.13.)
 	-- A quest above your level takes longer: tougher mobs, more deaths.
 	local over = (ns.Num(e.level) or 0) - (UnitLevel("player") or 1)
 	if over > 0 then t = t * (1 + 0.15 * over) end
@@ -263,7 +262,6 @@ function P:Bundles(cont)
 			-- XP from the kills themselves, once Pace.lua has seen what a kill gives you.
 			local kill = ns.Pace and ns.Pace:KillXPFor(e) or 0
 			local b = { questID = e.questID, e = e, value = xp + chain + kill, xp = xp + kill, kill = kill, chainCount = ups, stops = {} }
-			if (e.elite or e.group) and not IsInGroup() then b.value = b.value * 0.7 end
 			b.value = b.value * StyleWeight(e.questID, ns.Quests:ZoneOf(e), focus, e.complete)
 			if ns.Catchup then b.value = b.value * ns.Catchup:Weight(e.questID, e.complete, false) end
 			-- A quest that opens a dungeon quest you're gathering: done first.
@@ -339,11 +337,12 @@ function P:Bundles(cont)
 					local fit = AD and AD:PickupFactor(o.questID) or 1
 					local b = { questID = o.questID, e = o, value = (xp + chain) * PICKUP_SHARE * fit, xp = xp, chainCount = ups,
 						stops = { s }, work = STOP_WORK, pickup = true }
-					-- A quest you may do: your level, not gray, not one that needs a group you
-					-- haven't got. Passing its giver, you take it; it can be dropped later.
+					-- A quest you may do: your level, not gray, and not one done inside a dungeon or
+					-- raid (those wait for the dungeon). Elite and group quests count: you'll find a
+					-- group. Passing its giver, you take it; it can be dropped later.
 					local kind = ns.Quests:Kind(o.questID)
-					b.mayDo = not (o.trivial or o.difficulty == 0 or o.difficulty == 4)
-						and (not kind or kind == "PvP" or (IsInGroup and IsInGroup()) or false) and true or false
+					local inside = (kind == "Dungeon" or kind == "Raid") and not (IsInGroup and IsInGroup())
+					b.mayDo = not (o.trivial or o.difficulty == 0 or o.difficulty == 4) and not inside
 					if Back(o.questID) then b.value = b.value * GOBACK end
 					b.value = b.value * StyleWeight(o.questID, ns.Quests:ZoneOf(o), focus, false)
 					if ns.Catchup then b.value = b.value * ns.Catchup:Weight(o.questID, false, true) end

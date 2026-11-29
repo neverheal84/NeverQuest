@@ -160,7 +160,6 @@ function A:Estimate(qid, q)
 		if e then xp = xp + Pc:KillXPFor(e)
 		elseif objs and not (qlevel and level - qlevel > 5) then xp = xp + objs.units * (objs.killShare or 0) * killXP end
 	end
-	if e and (e.elite or e.group) and not IsInGroup() then work = work * 1.6 end
 	if qlevel and qlevel > level then work = work * (1 + 0.15 * (qlevel - level)) end
 	local secs = yards * DETOUR / Speed() + work + 2 * STOP
 	c = { level = level, objs = objs, key = key, pace = pace, xp = xp, secs = secs, rate = xp / math.max(30, secs), guessed = guessed }
@@ -433,8 +432,8 @@ end
 -- plans to pick it up, when it's for a dungeon you chose or the attunement you follow, when it's
 -- a class or profession quest, or when what it's worth for its time keeps up with your route
 -- (the same test the guide uses before suggesting you drop one, so nothing is taken only to be
--- dropped), counting what its follow-ups are worth. Elite, group, dungeon and raid quests wait
--- for a group unless your dungeon plan wants them. Quests you skipped are never taken.
+-- dropped), counting what its follow-ups are worth. Dungeon and raid quests wait for a group
+-- unless your dungeon plan wants them. Quests you skipped are never taken.
 function A:WorthTaking(qid, title)
 	qid = ns.Num(qid)
 	if not qid then return false end
@@ -454,8 +453,10 @@ function A:WorthTaking(qid, title)
 	local lib = ns.Library and ns.Library.Entry and ns.Library:Entry(qid)
 	local qlevel = (q and q.l) or (lib and lib.l)
 	if ns.Planner and ns.Planner.TooHigh and ns.Planner.TooHigh(qlevel) then return false end
+	-- Dungeon and raid quests wait for the dungeon (or your dungeon plan, above). Elite and group
+	-- quests are taken like any other: you'll find a group when you get to them.
 	local kind = ns.Quests:Kind(qid)
-	if kind and kind ~= "PvP" and not IsInGroup() then return false end
+	if (kind == "Dungeon" or kind == "Raid") and not IsInGroup() then return false end
 	local planRate = plan and (plan.plainRate or plan.rate) or 0
 	if planRate <= 0 then return true end
 	local x = self:Estimate(qid)
@@ -636,10 +637,6 @@ function A:DropCandidates(limit)
 					if zname and maxL and maxL < level - 1 and not inFocus then
 						why[#why + 1] = "in " .. zname .. ", which you've outleveled"
 						score = score + 80
-					end
-					if (e.elite or e.group) and not IsInGroup() then
-						why[#why + 1] = "needs a group"
-						score = score + 40
 					end
 				end
 			end

@@ -29,14 +29,15 @@ local MAX_SPOTS = 6      -- places kept per NPC; a patrol or a rare has many
 local QKEYS = { "name", "startedBy", "finishedBy", "requiredLevel", "questLevel", "requiredRaces",
 	"requiredClasses", "preQuestGroup", "preQuestSingle", "exclusiveTo", "zoneOrSort",
 	"nextQuestInChain", "specialFlags", "breadcrumbForQuestId", "requiredSkill", "requiredMaxLevel",
-	"parentQuest" }
+	"parentQuest", "requiredSpell", "requiredMinRep", "requiredMaxRep", "availableUntilCompleted",
+	"availableStartingWith", "disabledByQuest", "requiredSpecialization" }
 
 local lib, looked, refused
 local areaMap, ends = {}, {}
 local layer, layerCount, nameOnly, warming = {}, 0, 0, nil
 local nextCache = {}
 local ancestors = {}
-local zoneTable, dungeonOf
+local zoneTable, dungeonOf, entranceOf
 local xpTable, objCache, spawnCache = nil, {}, {}
 
 function L:Reset()
@@ -45,7 +46,7 @@ function L:Reset()
 	areaMap, ends = {}, {}
 	layer, layerCount, nameOnly, warming = {}, 0, 0, nil
 	nextCache = {}
-	zoneTable, dungeonOf = nil, nil
+	zoneTable, dungeonOf, entranceOf = nil, nil, nil
 	xpTable, objCache, spawnCache = nil, {}, {}
 end
 
@@ -161,6 +162,28 @@ function L:DungeonName(areaID)
 		end
 	end
 	return dungeonOf[areaID]
+end
+
+-- Where a dungeon's entrance is, from QuestieDB's dungeon list: { m, x, y } or nil. Keyed by the
+-- name NeverQuest uses for the dungeon (Dungeons.lua's ByName).
+function L:DungeonEntrance(name)
+	if not name or not self:Get() then return nil end
+	if not entranceOf then
+		entranceOf = {}
+		local support = lib.Support
+		local ok, zdb = pcall(function() return support.Get("ZoneDB") end)
+		local list = ok and type(zdb) == "table" and type(zdb.private) == "table" and zdb.private.dungeons
+		for _, d in pairs(type(list) == "table" and list or {}) do
+			local dname, spots = type(d) == "table" and d[1], type(d) == "table" and d[4]
+			local key = type(dname) == "string" and ns.Dungeons and ns.Dungeons:ByName(dname)
+			local s = type(spots) == "table" and spots[1]
+			if key and type(s) == "table" and not entranceOf[key] then
+				local m, x, y = self:AreaMap(s[1]), ns.Num(s[2]), ns.Num(s[3])
+				if m and x and y and x > 0 and y > 0 then entranceOf[key] = { m = m, x = x / 100, y = y / 100 } end
+			end
+		end
+	end
+	return entranceOf[name]
 end
 
 local function RealMap(m)
@@ -361,6 +384,23 @@ local function SpawnPoints(kind, id, out)
 	end
 end
 
+-- Places QuestieDB gives directly, as { [area] = { { x, y }, ... } }: where an exploration
+-- objective or an escort ends (triggerEnd), and where a hidden step is done (extraObjectives).
+local function ListPoints(list, out)
+	if type(list) ~= "table" then return end
+	for areaID, spots in pairs(list) do
+		if type(spots) == "table" then
+			for i = 1, math.min(#spots, SPAWN_CAP) do
+				local s = spots[i]
+				local x, y = type(s) == "table" and ns.Num(s[1]), type(s) == "table" and ns.Num(s[2])
+				if x and y and x > 0 and y > 0 and x <= 100 and y <= 100 then
+					out[#out + 1] = { a = areaID, x = x / 100, y = y / 100 }
+				end
+			end
+		end
+	end
+end
+
 -- The middle of the area with the most of these places in it, on a map NeverQuest knows:
 -- { m, x, y, n }. Where a mob lives in two zones, the one with more of them wins.
 local function Centre(points)
@@ -397,7 +437,10 @@ function L:Objectives(questID)
 	if known ~= nil then return known end
 	local res = false
 	local ob = Field("Quest", questID, "objectives")
-	if type(ob) == "table" then
+	local trigger = Field("Quest", questID, "triggerEnd")
+	if type(trigger) ~= "table" then trigger = nil end
+	if type(ob) == "table" or trigger then
+		ob = type(ob) == "table" and ob or {}
 		local spots, count = {}, 0
 		local killish = 0   -- objectives done by killing things: mobs, and items that mobs drop
 		local function Add(kind, points, kills)
@@ -439,6 +482,12 @@ function L:Objectives(questID)
 				local n = ns.Num(ids[i]) if n then SpawnPoints("Npc", n, pts) end
 			end
 			Add("monster", pts, true)
+		end
+		-- A place to get to: explore it, or take someone there.
+		if trigger then
+			local pts = {}
+			ListPoints(trigger[2], pts)
+			Add("place", pts)
 		end
 		if count > 0 then
 			-- How many: the numbers in the objective text ("Kill 10 Kobold Vermin").
@@ -518,6 +567,34 @@ function L:ObjectiveSpawns(questID)
 			end
 		end
 	end
+	-- A place QuestieDB gives directly, with what to do there.
+	local function AddPlace(list, text)
+		local raw, pts = {}, {}
+		ListPoints(list, raw)
+		for _, s in ipairs(raw) do
+			local m = L:AreaMap(s.a)
+			if m then pts[#pts + 1] = { m = m, x = s.x, y = s.y } end
+		end
+		if #pts > 0 and type(text) == "string" and text ~= "" and not ns.IsSecret(text) then
+			res[#res + 1] = { kind = "place", id = questID * 100 + #res, name = text, match = text, pts = pts }
+		end
+	end
+	-- Where to explore, or where an escort ends.
+	local trigger = Field("Quest", questID, "triggerEnd")
+	if type(trigger) == "table" then AddPlace(trigger[2], trigger[1]) end
+	-- Steps the quest log doesn't list: the brazier to summon the boss at, the cannon to use.
+	local extra = Field("Quest", questID, "extraObjectives")
+	for _, x in ipairs(type(extra) == "table" and extra or {}) do
+		if type(x) == "table" then
+			local text = type(x[3]) == "string" and x[3] or nil
+			if type(x[1]) == "table" then AddPlace(x[1], text) end
+			for _, ref in ipairs(type(x[5]) == "table" and x[5] or {}) do
+				local id = type(ref) == "table" and ns.Num(ref[2])
+				if id and ref[1] == "object" then Add("obj", id, text)
+				elseif id and ref[1] == "monster" then Add("npc", id, text) end
+			end
+		end
+	end
 	spawnCache[questID] = res
 	return res
 end
@@ -528,7 +605,8 @@ function L:ClassOrProfession(questID)
 	if not questID or not self:Get() then return false end
 	if (ns.Num(Field("Quest", questID, "requiredClasses")) or 0) > 0 then return true end
 	local skill = Field("Quest", questID, "requiredSkill")
-	return type(skill) == "table" and ns.Num(skill[1]) ~= nil
+	if type(skill) == "table" and ns.Num(skill[1]) ~= nil then return true end
+	return (ns.Num(Field("Quest", questID, "requiredSpecialization")) or 0) > 0
 end
 
 -- QuestieDB's raid flag (questFlags bit 64) for a quest. Read when asked, not kept in the layer.
@@ -553,6 +631,7 @@ end
 -- as one of NeverQuest's own (QuestDB.lua), marked lib, plus:
 --   rl   the level you must be to take it      pre  quests that must be done first
 --   bar  "faction" or "other" when this character can never take it
+--   spell  a spell it must know (or, below zero, must not know) to be offered it
 ---------------------------------------------------------------------------
 local WARM_BATCH = 150   -- quests per step at most
 local WARM_BUDGET = 6    -- milliseconds per step at most, so a slow machine never hitches
@@ -692,11 +771,28 @@ local function Entry(qid)
 	-- your log. QuestDB.lua's Status holds these up against the character as it is now.
 	local skill = type(q.requiredSkill) == "table" and ns.Num(q.requiredSkill[1]) and q.requiredSkill[1] > 0
 		and { q.requiredSkill[1], ns.Num(q.requiredSkill[2]) or 1 } or nil
+	-- A profession QuestieDB names only as a specialization (the Gnome and Goblin Engineering
+	-- quests): at least the profession itself.
+	local spec = ns.Num(q.requiredSpecialization)
+	if not skill and spec and spec > 0 then skill = { spec, 1 } end
 	local xl, parent = ns.Num(q.requiredMaxLevel), ns.Num(q.parentQuest)
+	-- spell: one the character must know to be offered it (riding, for the mount quests), or,
+	-- when negative, one it must not know yet.
+	local spell = ns.Num(q.requiredSpell)
+	-- rep, repMax: { faction, standing } the character must be at least (or at most) at.
+	-- untilDone: offered only until that quest is done.  startsWith: offered once that quest is
+	-- taken or done.  pausedBy: not offered while that quest is in your log.
+	local function Rep(v)
+		local f, at = type(v) == "table" and ns.Num(v[1]), type(v) == "table" and ns.Num(v[2])
+		return (f and f > 0 and at) and { f, at } or nil
+	end
+	local function Id(v) v = ns.Num(v) return (v and v > 0 and v ~= qid) and v or nil end
 	return { t = title, l = (level and level > 0) and level or nil, rl = (rl and rl > 0) and rl or nil,
 		m = s.m, x = s.x, y = s.y, f = e and e.start.side, pre = pre, any = any, bar = Barred(q), lib = true,
 		shut = shut, twins = twins, again = (special % 2 == 1) or nil, zs = (zs and zs > 0) and zs or nil,
-		skill = skill, xl = (xl and xl > 0) and xl or nil, parent = (parent and parent > 0 and parent ~= qid) and parent or nil }
+		skill = skill, xl = (xl and xl > 0) and xl or nil, parent = (parent and parent > 0 and parent ~= qid) and parent or nil,
+		spell = (spell and spell ~= 0) and spell or nil, rep = Rep(q.requiredMinRep), repMax = Rep(q.requiredMaxRep),
+		untilDone = Id(q.availableUntilCompleted), startsWith = Id(q.availableStartingWith), pausedBy = Id(q.disabledByQuest) }
 end
 
 -- The quest QuestieDB says comes next in this one's chain, or nil.

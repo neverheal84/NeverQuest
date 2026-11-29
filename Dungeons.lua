@@ -26,6 +26,20 @@ DQ.AREA = {
 	["Razorfen Downs"] = 722, ["Uldaman"] = 1337, ["Zul'Farrak"] = 1176, ["Maraudon"] = 2100,
 	["Temple of Atal'Hakkar"] = 1417, ["Blackrock Depths"] = 1584,
 }
+-- The dungeons new in WoW Forever, under the area numbers QuestieDB files their quests by
+-- (from QuestieDB's own list of zones; each dungeon's parts have numbers of their own).
+DQ.MORE_AREAS = {
+	[16544] = "City of Dalaran", [16558] = "City of Dalaran", [16559] = "City of Dalaran",
+	[16560] = "City of Dalaran", [16562] = "City of Dalaran",
+	[16550] = "The Drowned City", [16554] = "Blackmaw Hold",
+	[16611] = "Ruins of Lordaeron", [16612] = "Ruins of Lordaeron", [16614] = "Ruins of Lordaeron",
+	[16615] = "Ruins of Lordaeron", [16617] = "Ruins of Lordaeron",
+	[16620] = "Alcaz Prison", [16667] = "Shaper's Terrace",
+	[16732] = "Excavation Site: Wetlands", [16877] = "Excavation Site: Wetlands",
+	[16878] = "Excavation Site: Wetlands", [16879] = "Excavation Site: Wetlands",
+	[16880] = "Excavation Site: Wetlands",
+	[16842] = "Krol'dok Stronghold", [16919] = "The Hall of Thanes", [17803] = "Blackrock Depths",
+}
 -- Other names the game uses for the same dungeon.
 local ALIAS = { ["the sunken temple"] = "Temple of Atal'Hakkar", ["sunken temple"] = "Temple of Atal'Hakkar",
 	["stormwind stockade"] = "The Stockade", ["the stormwind stockade"] = "The Stockade" }
@@ -111,6 +125,7 @@ local function AreaDungeon(area)
 	for name, id in pairs(DQ.AREA) do
 		if id == area then known = name break end
 	end
+	if not known and DQ.MORE_AREAS[area] then known = DQ:ByName(DQ.MORE_AREAS[area]) or false end
 	-- QuestieDB's own dungeon list: the other numbers a dungeon's quests are filed under (most
 	-- of Gnomeregan's and Uldaman's), and the dungeons that are new in WoW Forever.
 	if not known and ns.Library then
@@ -123,6 +138,8 @@ local function AreaDungeon(area)
 	areaName[area] = known
 	return known or nil
 end
+
+DQ._AreaDungeon = AreaDungeon
 
 local function Add(name, qid)
 	if not (name and qid) then return end
@@ -360,6 +377,178 @@ function DQ:Note(qid)
 	return nil
 end
 
+---------------------------------------------------------------------------
+-- The Dungeons page (Quests tab > Show > Dungeon quests): every dungeon, and each of its quests
+-- with what's in the way, so you can go and get any of them yourself.
+---------------------------------------------------------------------------
+-- Entrances of the dungeons new in WoW Forever, for a QuestieDB that doesn't list them yet:
+-- { area, x, y } in percent, as QuestieDB gives them.
+DQ.MORE_ENTRANCES = {
+	["City of Dalaran"] = { 36, 8.46, 59.21 }, ["The Drowned City"] = { 33, 21.24, 27.81 },
+	["Blackmaw Hold"] = { 16, 38.58, 33.22 }, ["Ruins of Lordaeron"] = { 1497, 72.41, 11.37 },
+	["Alcaz Prison"] = { 15, 75.27, 14.09 }, ["Shaper's Terrace"] = { 490, 48, 6.03 },
+	["Excavation Site: Wetlands"] = { 11, 47.79, 56.16 }, ["Krol'dok Stronghold"] = { 16591, 37.45, 37.3 },
+	["The Hall of Thanes"] = { 1537, 27.63, 47.83 },
+}
+
+-- Where a dungeon's entrance is: { m, x, y } or nil.
+function DQ:Entrance(name)
+	local L = ns.Library
+	if not L then return nil end
+	local e = L.DungeonEntrance and L:DungeonEntrance(name)
+	if e then return e end
+	local more = self.MORE_ENTRANCES[name]
+	local m = more and L.AreaMap and L:AreaMap(more[1])
+	if m then return { m = m, x = more[2] / 100, y = more[3] / 100 } end
+	return nil
+end
+
+-- When a ticked dungeon's quests are gathered by the route: from this level to its top.
+function DQ:GatherFrom(d) return math.max(1, d.from - LEAD) end
+
+-- Each of a dungeon's quests and where it stands for you:
+--   { qid, q, status, target (the quest to pick up: this one or the first open step before it),
+--     preInLog (a quest in your log that opens it) }
+-- Quests this character can never take are left out.
+function DQ:Details(name)
+	local D, out = ns.QuestDB, {}
+	if not D then return out end
+	for qid in pairs(self:QuestsFor(name)) do
+		local q = D:Get(qid)
+		local st = D:Status(qid, q)
+		if st ~= "faction" and st ~= "other" and st ~= "repeat" then
+			local r = { qid = qid, q = q, status = st }
+			if st == "available" and q and q.m and q.x then
+				r.target = qid
+			elseif st == "available" or st == "locked" then
+				r.target, r.preInLog = FirstOpen(qid, 1, { [qid] = true })
+			end
+			out[#out + 1] = r
+		end
+	end
+	local ORDER = { log = 1, available = 2, locked = 3, later = 4, done = 5 }
+	table.sort(out, function(a, b)
+		local oa, ob = ORDER[a.status] or 3, ORDER[b.status] or 3
+		if oa ~= ob then return oa < ob end
+		local la, lb = (a.q and (a.q.l or a.q.rl)) or 0, (b.q and (b.q.l or b.q.rl)) or 0
+		if la ~= lb then return la < lb end
+		return a.qid < b.qid
+	end)
+	return out
+end
+
+-- Go and get every quest of a dungeon you can pick up now (or the step that opens it): each one
+-- goes on the route like a quest you chose to go back for. Returns how many.
+function DQ:GetAll(name)
+	local n = 0
+	if not ns.Advisor then return 0 end
+	for _, r in ipairs(self:Details(name)) do
+		if r.target and not ns.Advisor:IsGoingBack(r.target) then
+			ns.Advisor:GoBack(r.target, true)
+			n = n + 1
+		end
+	end
+	return n
+end
+
+local function Place(qid)
+	local q = ns.QuestDB and ns.QuestDB:Get(qid)
+	if not (q and q.m and q.x) then return nil end
+	return q.m, q.x, q.y, ns.Nav.MapName(q.m)
+end
+
+-- The page's rows. all: every dungeon for your side; otherwise the ones near your level (and any
+-- with quests in your log).
+function DQ:Items(all)
+	local items = {}
+	local level = UnitLevel("player") or 1
+	local plan = self:On() and self:Plan() or { byQuest = {} }
+	local AD = ns.Advisor
+	for _, d in ipairs(self:List()) do
+		local rows = self:Details(d.name)
+		local counts = { open = 0, pre = 0, log = 0, later = 0, done = 0 }
+		for _, r in ipairs(rows) do
+			if r.status == "log" then counts.log = counts.log + 1
+			elseif r.status == "done" then counts.done = counts.done + 1
+			elseif r.status == "later" then counts.later = counts.later + 1
+			elseif r.target == r.qid then counts.open = counts.open + 1
+			else counts.pre = counts.pre + 1 end
+		end
+		local near = (d.to >= level - 1 and d.from <= level + 6) or counts.log > 0
+		if all or near then
+			local wanted, on = self:Wanted(d.name), self:On()
+			local from = self:GatherFrom(d)
+			local state
+			if not on then state = "|cff999999dungeon quests are off: nothing is gathered|r"
+			elseif not wanted then state = "|cff999999not ticked: the route leaves it alone|r"
+			elseif level > d.to then state = "|cff999999past its levels|r"
+			elseif level >= from then state = "|cff66ff66the route is gathering its quests|r"
+			else state = "the route gathers its quests from level " .. from end
+			local parts = { state }
+			if counts.open > 0 then parts[#parts + 1] = counts.open .. " to pick up" end
+			if counts.pre > 0 then parts[#parts + 1] = counts.pre .. " behind an earlier quest" end
+			if counts.log > 0 then parts[#parts + 1] = counts.log .. " in your log" end
+			if counts.later > 0 then parts[#parts + 1] = counts.later .. " for later" end
+			if counts.done > 0 then parts[#parts + 1] = counts.done .. " done" end
+			if #rows == 0 then parts[#parts + 1] = "no quests known for it yet" end
+			local ent = self:Entrance(d.name)
+			items[#items + 1] = { key = "dq:" .. d.name, dungeonRow = d.name, icon = "Dungeon",
+				title = d.name, right = d.from .. "-" .. d.to, sub = table.concat(parts, "  ·  "),
+				color = (on and wanted) and { 0.85, 0.7, 1 } or { 0.6, 0.6, 0.6 },
+				m = ent and ent.m, x = ent and ent.x, y = ent and ent.y, navTitle = ent and ("Entrance: " .. d.name) }
+			for _, r in ipairs(rows) do
+				local q = r.q or {}
+				local title = (q.l and ("[" .. q.l .. "] ") or "") .. (q.t or self:Title(r.qid))
+				local sub, m, x, y, zone
+				local e = ns.Quests.byID[r.qid]
+				if r.status == "log" then
+					if e and e.complete then
+						sub = "|cff66ff66done: hand it in|r"
+						if e.pos then m, x, y = e.pos.m, e.pos.x, e.pos.y end
+					else
+						sub = "|cff66ccffin your log|r: done inside" .. (ent and ", click for the entrance" or "")
+						if ent then m, x, y = ent.m, ent.x, ent.y end
+					end
+				elseif r.status == "done" then
+					sub = "done"
+				elseif r.status == "later" then
+					sub = "|cffff9933opens at level " .. (q.rl or q.l or "?") .. "|r"
+				elseif r.target then
+					m, x, y, zone = Place(r.target)
+					local giver = ns.Quests:GiverName(r.target)
+					local where = (giver and ("from " .. giver) or "") .. (zone and ((giver and ", " or "in ") .. zone) or "")
+					if r.target == r.qid then
+						sub = "pick up " .. where
+					else
+						sub = "first: " .. self:Title(r.target) .. (where ~= "" and (" " .. where) or "")
+					end
+					if AD and AD:IsSkipped(r.target) then sub = sub .. "  ·  |cff999999skipped|r"
+					elseif AD and AD:IsGoingBack(r.target) then sub = sub .. "  ·  |cff99ccffon your route|r"
+					elseif plan.byQuest[r.target] then sub = sub .. "  ·  |cff66ff66on the route|r" end
+				elseif r.preInLog then
+					sub = "first finish " .. self:Title(r.preInLog) .. " (in your log)"
+					local pe = ns.Quests.byID[r.preInLog]
+					if pe and pe.pos then m, x, y = pe.pos.m, pe.pos.x, pe.pos.y end
+				else
+					sub = "|cff999999needs an earlier quest NeverQuest can't place yet|r"
+				end
+				local xp = AD and AD:XP(r.qid)
+				items[#items + 1] = { key = "dq:" .. d.name .. ":" .. r.qid, dungeonQuest = r.qid, dungeonTarget = r.target,
+					dungeonName = d.name, questID = (r.status == "log") and r.qid or nil,
+					title = "    " .. title, sub = "    " .. sub,
+					right = (r.status == "done") and "" or (xp and xp > 0 and ("+" .. ns.Comma(xp) .. " XP") or ""),
+					color = (r.status == "done") and { 0.5, 0.5, 0.5 } or nil,
+					m = m, x = x, y = y, navTitle = m and (r.target and r.target ~= r.qid and ("Pick up: " .. self:Title(r.target)) or title) or nil }
+			end
+		end
+	end
+	if #items == 0 then
+		items[1] = { kind = "tip", key = "dq:none", title = all and "No dungeons for your side" or "No dungeons near your level",
+			sub = all and "" or "Switch the list to All dungeons to see the rest." }
+	end
+	return items
+end
+
 -- Are you inside this dungeon right now?
 function DQ:Inside(name)
 	if not (IsInInstance and IsInInstance()) then return false end
@@ -471,15 +660,21 @@ ns:AddSlash("dungeons", function(rest)
 	elseif low == "pick" or low == "choose" then
 		DQ:OpenPicker()
 		return
+	elseif low == "" or low == "page" or low == "show" then
+		if ns.UI and ns.UI.ShowDungeons then ns.UI:ShowDungeons() end
+		return
+	elseif low == "list" then
+		for _, line in ipairs(DQ:StatusLines()) do ns.Print(line) end
+		return
 	elseif rest ~= "" then
 		local name = DQ:ByName(rest)
-		if not name then ns.Print("no dungeon called " .. rest .. ". /nq dungeons lists them.") return end
+		if not name then ns.Print("no dungeon called " .. rest .. ". /nq dungeons list lists them.") return end
 		DQ:SetWanted(name, not DQ:Wanted(name))
 		ns.Print(name .. (DQ:Wanted(name) and ": quests will be gathered." or ": left out."))
 		return
 	end
 	for _, line in ipairs(DQ:StatusLines()) do ns.Print(line) end
-end, "/nq dungeons [on | off | pick | <dungeon>] - get dungeon quests and their pre-quests first, and choose which dungeons")
+end, "/nq dungeons [list | on | off | pick | <dungeon>] - the Dungeons page (every dungeon and its quests); list prints it in chat, pick chooses dungeons")
 
 ---------------------------------------------------------------------------
 -- Events

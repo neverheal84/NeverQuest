@@ -641,7 +641,8 @@ function S:RoughFor(questID)
 		end
 	end
 	if n == 0 then sx, sy, n = best.x, best.y, 1 end
-	return { m = best.m, x = sx / n, y = sy / n, dist = bestD, label = best.ent.name, drop = best.ent.drop, n = n }
+	return { m = best.m, x = sx / n, y = sy / n, dist = bestD, label = best.ent.name, drop = best.ent.drop, n = n,
+		place = best.ent.kind == "place" or nil }
 end
 
 -- Nearest learned spot for any of a quest's objectives, finished or not (party catch-up uses
@@ -813,6 +814,7 @@ function S:PointKind(p)
 	if not ent then return nil end
 	if ent.kind == "mark" then return nil end
 	if ent.kind == "rare" then return "Rare or treasure" end
+	if ent.kind == "place" then return "Quest location" end
 	local drop, kill, obj = false, false, ent.kind == "obj"
 	for _, r in ipairs(ent.refs or {}) do
 		local q = self:Index().quests[r.q]

@@ -72,7 +72,7 @@ local function ApplySpawn(e)
 		-- for the mob, object or drop is a rough area to head for.
 		if (not native or native.npc) and ns.Spawns.RoughFor then
 			local r = ns.Spawns:RoughFor(e.questID)
-			if r then e.pos = { m = r.m, x = r.x, y = r.y, rough = true, label = r.label, drop = r.drop } end
+			if r then e.pos = { m = r.m, x = r.x, y = r.y, rough = true, label = r.label, drop = r.drop, place = r.place } end
 		end
 		return
 	end

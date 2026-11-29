@@ -83,6 +83,9 @@ function G:MakeStep(kind, e)
 		table.insert(parts, e.objective or "Complete the objectives")
 		if e.pos and e.pos.spawn and e.pos.label then
 			table.insert(parts, "|cffffd070known spot: " .. e.pos.label .. "|r")
+		elseif e.pos and e.pos.rough and e.pos.place then
+			-- (an exploration objective or where an escort ends: QuestieDB gives the place itself)
+			table.insert(parts, "|cffffd070go to: " .. (e.pos.label or "the quest's location") .. "|r")
 		elseif e.pos and e.pos.rough then
 			-- (the game marks nothing for this one: QuestieDB says roughly where)
 			table.insert(parts, "|cffffd070rough area: " .. (e.pos.label or "from QuestieDB") .. (e.pos.drop and (" (" .. e.pos.drop .. ")") or "") .. "|r")
@@ -146,7 +149,7 @@ function G:BuildSimple(steps)
 	table.sort(pickups, function(a, b) return a.pscore < b.pscore end)
 
 	-- XP per yard, boosted for quests that are nearly done and for quests that open up
-	-- follow-ups; gray, elite and group quests rank lower.
+	-- follow-ups; gray quests rank lower. (Elite and group quests rank like any other, 1.28.13.)
 	local focus = self:Focus()
 	for _, e in ipairs(objectives) do
 		local xp = (e.xp and e.xp > 0) and e.xp or 150
@@ -155,7 +158,6 @@ function G:BuildSimple(steps)
 		local remaining = math.max(0.15, 1 - (e.progress or 0))
 		e.score = xp / ((e.dist or 2500) + 250) / remaining
 		if e.trivial then e.score = e.score * 0.15 end
-		if e.elite or e.group then e.score = e.score * 0.6 end
 	end
 	table.sort(objectives, function(a, b) return a.score > b.score end)
 
@@ -537,7 +539,7 @@ function G:PlanInfoSteps(level)
 				if row.inLog > 0 then table.insert(parts, row.inLog .. " in your log") end
 				table.insert(rows, { kind = "dungeon", icon = "Dungeon", key = "tip:dq:" .. row.name, openDungeons = true,
 					title = string.format("%s quests: %s", row.name, table.concat(parts, ", ")),
-					sub = string.format("Picked up before you run it (levels %d-%d). Click to choose which dungeons.", row.from, row.to),
+					sub = string.format("Picked up before you run it (levels %d-%d). Click for the Dungeons page.", row.from, row.to),
 					color = { 0.85, 0.7, 1 } })
 			end
 		end
@@ -908,6 +910,14 @@ end
 ns:RegisterEvent("PLAYER_LEVEL_UP", function()
 	ns.After(1, function() G:Refresh() end)
 end)
+-- Learning a spell can open quests: riding opens the mount quests. Registered with care, as a
+-- game version without the event would refuse it.
+if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid("LEARNED_SPELL_IN_TAB") then
+	pcall(ns.RegisterEvent, ns, "LEARNED_SPELL_IN_TAB", function()
+		if ns.Planner then ns.Planner.dirty = true end
+		ns.After(1, function() G:Refresh() end)
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- Route recorder

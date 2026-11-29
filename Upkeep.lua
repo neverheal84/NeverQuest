@@ -51,7 +51,6 @@ function U:DropCandidates(limit)
 				end
 				local xp = e.xp or 0
 				if xp > 0 and e.dist and e.dist > 0 then score = score + math.max(0, 30 - xp / e.dist * 10) end
-				if e.group then score = score + 15 table.insert(why, "group quest") end
 				table.insert(out, { e = e, score = score, why = table.concat(why, ", ") })
 			end
 		end

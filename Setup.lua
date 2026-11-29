@@ -57,7 +57,7 @@ Setup.PAGES = {
 	},
 	{
 		key = "dungeons", title = "Dungeon quests",
-		text = "Dungeon quests are some of the best XP and rewards while leveling. With this on, the route picks up the quests for the dungeons you tick a couple of levels before you're ready, and first does any quests that have to come before them. Untick the dungeons you don't plan to run.",
+		text = "Dungeon quests are some of the best XP and rewards while leveling. With this on, the route picks up the quests for the dungeons you tick a couple of levels before you're ready, and first does any quests that have to come before them. Untick the dungeons you don't plan to run. The Dungeons page (Quests tab > Show > Dungeon quests, or /nq dungeons) lists every dungeon's quests so you can go and get any of them yourself.",
 		build = function(p, U, row)
 			local db = Cfg()
 			U.Check(p, 0, row(30), "Get dungeon quests and their pre-quests first", function() return db.guide.dungeonQuests ~= false end,
@@ -112,7 +112,7 @@ Setup.PAGES = {
 			U.Check(p, 0, row(), "Accept quests automatically", function() return au.accept end, function(v) au.accept = v end)
 			U.Cycle(p, 16, row(30), "Which quests:", { { "all", "Every quest" }, { "route", "Only ones the route will do" } },
 				function() return au.acceptOnly or "all" end, function(v) au.acceptOnly = v end,
-				"Only ones the route will do: quests on your route (those picked up in passing too), class and profession quests, quests for your chosen dungeons and attunement, and others worth their time. Elite and group quests wait for a group. Anything else you can still accept by hand.")
+				"Only ones the route will do: quests on your route (those picked up in passing too), class and profession quests, quests for your chosen dungeons and attunement, and others worth their time. Dungeon and raid quests wait for a group. Anything else you can still accept by hand.")
 			U.Check(p, 0, row(), "Turn in finished quests automatically", function() return au.turnin end, function(v) au.turnin = v end)
 			U.Check(p, 0, row(), "Pick quests in NPC dialog windows", function() return au.gossip end, function(v) au.gossip = v end)
 			U.Check(p, 0, row(), "Skip gray quests", function() return au.skipGray end, function(v) au.skipGray = v end)

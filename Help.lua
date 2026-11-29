@@ -75,7 +75,11 @@ Help.TOPICS = {
 		"",
 		Y .. "Dungeon quests" .. E,
 		"With \"Get dungeon quests and their pre-quests first\" on (Options > Guide & Routes, or the setup wizard), the route picks up the quests for each dungeon you've ticked a couple of levels before its window. A quest that isn't open to you yet sends you to the first quest of the chain that opens it. These count for a lot more on the route than ordinary quests, and the steps say what they're for (\"pre-quest for Red Silk Bandanas (The Deadmines)\"). Dungeon quests in your log wait for the dungeon instead of sending you to its entrance alone.",
-		"Choose dungeons with " .. Y .. "/nq dungeons pick" .. E .. ", the Choose dungeons button in Options, or the wizard page. " .. Y .. "/nq dungeons" .. E .. " lists them with what's waiting, and " .. Y .. "/nq dungeons <name>" .. E .. " ticks or unticks one.")
+		"Choose dungeons with " .. Y .. "/nq dungeons pick" .. E .. ", the Choose dungeons button in Options, or the wizard page. " .. Y .. "/nq dungeons list" .. E .. " lists them in chat with what's waiting, and " .. Y .. "/nq dungeons <name>" .. E .. " ticks or unticks one.",
+		"",
+		Y .. "The Dungeons page" .. E,
+		"Quests tab > Show > Dungeon quests (or " .. Y .. "/nq dungeons" .. E .. ", or the minimap button's menu) lists every dungeon near your level, or all of them, with each of its quests: who gives it and where, the earlier quest that opens it, whether it's in your log, opens later, or is done. Click a quest to point the arrow at its giver (one in your log points at the dungeon's entrance), or a dungeon to point at its entrance.",
+		"Right-click a quest to go and get it now: it goes on your route like a quest you went back for, whatever level the dungeon is. Right-click a dungeon to tick or untick it, go and get all its quests at once, or choose dungeons.")
 	end },
 	{ key = "arrow", title = "Arrow and waypoints", text = function() return Lines(
 		Y .. "Waypoint arrow" .. E,
@@ -216,7 +220,7 @@ Help.TOPICS = {
 	{ key = "automation", title = "Automation", text = function() return Lines(
 		Y .. "Quests" .. E,
 		"NeverQuest can accept quests and turn in finished ones for you, and pick quests in NPC dialog windows. Gray and repeatable quests are skipped by default.",
-		"\"Which quests\" can be set to only the ones the route will do: quests the guide plans to do, class and profession quests, quests for your chosen dungeons and attunement, and others worth their time against your route. Elite and group quests wait for a group. Anything else you can still accept by hand.",
+		"\"Which quests\" can be set to only the ones the route will do: quests the guide plans to do, class and profession quests, quests for your chosen dungeons and attunement, and others worth their time against your route. Dungeon and raid quests wait for a group. Anything else you can still accept by hand.",
 		"",
 		Y .. "Quest rewards" .. E,
 		"With several rewards to choose from, NeverQuest checks each one against what you're wearing, using the stats your class cares about, and marks the best with a green arrow. Chat says why (for example \"+6 Agility, +2 Stamina over your old belt\"). With no upgrade it marks the one that sells for the most. Under Options you can let it take upgrades, or always take the highest vendor value.",
@@ -333,6 +337,19 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.14" .. E,
+		"  " .. Y .. "The Dungeons page" .. E .. ": Quests tab > Show > Dungeon quests, or " .. Y .. "/nq dungeons" .. E .. ". Every dungeon near your level (or all of them) with each of its quests, who gives it and where, and what's in the way. Click to point the arrow at the giver or the entrance; right-click a quest to go and get it now, or a dungeon to get all its quests. " .. Y .. "/nq dungeons list" .. E .. " prints the old summary in chat.",
+		"",
+		Y .. "1.28.13" .. E,
+		"  " .. Y .. "Up to date with QuestieDB 1.1.7" .. E .. ", and NeverQuest now reads more of what it knows about each quest:",
+		"  " .. Y .. "Mount quests" .. E .. " wait until you've learned riding, the way the game offers them. Learning a spell has the route worked out again.",
+		"  " .. Y .. "Reputation" .. E .. ": a quest that asks for reputation (Friendly with a Desolace centaur clan, say) waits until you have it, and a faction's early quests drop off once you're past them.",
+		"  " .. Y .. "Quests offered only before, after or while another one is" .. E .. " are held back or let go at the right time.",
+		"  " .. Y .. "Exploration and escort quests" .. E .. ": the route heads for the place to explore, or where the escort ends, and the guide says \"go to\". Steps the quest log doesn't list, like the cage to open or the altar to summon a boss at, are on the map.",
+		"  " .. Y .. "The new dungeons' quests" .. E .. " (The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold) are known as dungeon quests, and the engineering specialization quests are only for engineers.",
+		"  " .. Y .. "Elite and group quests" .. E .. " are planned like any other quest, solo or not: the guide takes it you'll find a group when you get to them. They're no longer marked down, skipped in passing, held back from auto-accept or suggested for dropping. Ctrl-click one in the guide to ask for a group.",
+		"  " .. Y .. "1-60 plans" .. E .. " worked out again on the new data: small changes for dwarves and tauren, and undead now go Thousand Needles, Arathi, Badlands, Riverglades, Stranglethorn and Tanaris through their 20s and 40s.",
+		"",
 		Y .. "1.28.12" .. E,
 		"  " .. Y .. "The guide follows your own path, not your race" .. E .. ": in the Optimized style the zone it picks now goes by where you've actually been questing. Once you've handed in 10 quests over your last few levels, your race's 1-60 plan stops counting, and if most of them were on one continent, zones there count for 30% more. A human who went to Darkshore, or anyone who stayed in the Eastern Kingdoms through their 20s, is guided on from there instead of being pulled back to the plan. Until then the plan still helps, fading as your own path builds up.",
 		"  In the simulator this means two to five fewer trips across the sea for most players on the way to 60, and leveling about as fast or faster. " .. Y .. "/nq zones" .. E .. " says what it's going by.",
@@ -411,7 +428,7 @@ Help.TOPICS = {
 		"  " .. Y .. "The map line" .. E .. ": the yellow line goes through every stop on the route in order, with small unnumbered markers where unfinished quests get handed in. Before, it skipped those turn-ins and could cut straight across the map between stops the route doesn't join.",
 		"  " .. Y .. "Auto-accept only the route's quests" .. E .. ": Options > NeverQuest > Which quests. Quests the guide plans to do, class and profession quests, quests for your chosen dungeons and attunement, and others worth their time are accepted; the rest you can accept by hand.",
 		"  " .. Y .. "New 1-60 plans" .. E .. ": the Optimized routes for Human, Dwarf and Gnome, Night Elf, Orc and Troll, Tauren and Undead are now worked out from QuestieDB's quest data: every quest your race can take, with its level, where it's given, where its work is and where it's handed in, levelled 1-60 in a simulator that routes each zone the way the guide does. The routes keep you questing instead of sending you to zones that have run dry. Skyborne keep their route.",
-		"",
+		"") .. "\n" .. Lines(   -- (split: Lua allows only so many arguments in one call)
 		Y .. "1.26.1" .. E,
 		"  " .. Y .. "Quest icon tooltips" .. E .. ": hover a quest icon on the world map or the minimap (quest givers, known quests, objectives, turn-ins, party icons) and you get the quest's name and level, plus Dungeon, Raid, Elite, Group or PvP when it's one of those. Nothing else, whatever the tooltip setting; party icons also say who needs it.",
 		"",

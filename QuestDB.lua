@@ -231,6 +231,38 @@ end
 -- NeverQuest players passed on, and never reads QuestieDB.
 function D:Bundled() return ns.db.questdb.bundled ~= false end
 
+-- This character's standing with a faction, in reputation points (0 is Neutral, 3000 Friendly,
+-- 9000 Honored), or nil when the game won't say. false: the game reads reputations but doesn't
+-- list this faction for you, so you haven't met it yet.
+function D.Standing(id)
+	if C_Reputation and type(C_Reputation.GetFactionDataByID) == "function" then
+		local d = ns.SafeCall(C_Reputation.GetFactionDataByID, id)
+		if type(d) == "table" and ns.Num(d.currentStanding) then return d.currentStanding end
+		if type(GetFactionInfoByID) ~= "function" then return false end
+	end
+	if type(GetFactionInfoByID) == "function" then
+		local ok, name, _, _, _, _, value = pcall(GetFactionInfoByID, id)
+		if ok and name and not ns.IsSecret(name) and ns.Num(value) then return value end
+		return false
+	end
+	return nil
+end
+
+-- Whether this character knows a spell: true, false, or nil when the game won't say.
+function D.KnowsSpell(id)
+	local any = false
+	local ways = { IsSpellKnownOrOverridesKnown, IsSpellKnown, IsPlayerSpell }
+	for i = 1, 3 do   -- not ipairs: any of them can be missing
+		local f = ways[i]
+		if type(f) == "function" then
+			any = true
+			if ns.SafeCall(f, id) == true then return true end
+		end
+	end
+	if any then return false end
+	return nil
+end
+
 -- Where QuestieDB puts a quest's giver and its turn-in, whatever NeverQuest itself knows:
 -- Fixes.lua holds these up against what the game shows you. Nil when it has none.
 function D:BundledStart(qid)
@@ -249,7 +281,8 @@ local function Placeless(e)
 	if not e then return nil end
 	return { t = e.t, l = e.l, f = e.f, c = e.c, z = e.z, zm = e.zm, s = e.s, o = e.o, n = e.n,
 		rl = e.rl, pre = e.pre, any = e.any, bar = e.bar, shut = e.shut, twins = e.twins, again = e.again,
-		skill = e.skill, xl = e.xl, parent = e.parent, lib = e.lib, fixed = true }
+		skill = e.skill, xl = e.xl, parent = e.parent, spell = e.spell, rep = e.rep, repMax = e.repMax,
+		untilDone = e.untilDone, startsWith = e.startsWith, pausedBy = e.pausedBy, lib = e.lib, fixed = true }
 end
 
 local function Borrow(qid, q)
@@ -268,8 +301,9 @@ local function Borrow(qid, q)
 	if not s then return q end
 	return { t = q.t, l = q.l, f = q.f or known.f, c = q.c, z = q.z, zm = q.zm, s = q.s, o = q.o, n = q.n,
 		rl = known.rl, pre = known.pre, any = known.any, bar = known.bar, shut = known.shut, twins = known.twins,
-		again = known.again, skill = known.skill, xl = known.xl, parent = known.parent,
-		m = s.m, x = s.x, y = s.y, lib = true }
+		again = known.again, skill = known.skill, xl = known.xl, parent = known.parent, spell = known.spell,
+		rep = known.rep, repMax = known.repMax, untilDone = known.untilDone, startsWith = known.startsWith,
+		pausedBy = known.pausedBy, m = s.m, x = s.x, y = s.y, lib = true }
 end
 
 function D:Get(qid)
@@ -885,6 +919,20 @@ function D:Status(qid, q)
 		if has == false then return "other" end
 		if has == "low" then return "locked" end
 	end
+	-- A spell it asks for: riding for the mount quests, which the game only offers once you've
+	-- learned it. Below zero: one you must not know yet. Left alone when the game won't say.
+	if r.spell then
+		local knows = D.KnowsSpell(math.abs(r.spell))
+		if r.spell > 0 and knows == false then return "locked" end
+		if r.spell < 0 and knows == true then return "other" end
+	end
+	-- Offered only until another quest is done, and that one is.
+	if r.untilDone and ns.SafeCall(C_QuestLog.IsQuestFlaggedCompleted, r.untilDone) == true then return "other" end
+	-- Past the most reputation it's offered at (a faction's early quests, say).
+	if r.repMax then
+		local at = D.Standing(r.repMax[1])
+		if at and at > r.repMax[2] then return "other" end
+	end
 	if r.rl then
 		if r.rl > level then return "later" end
 	elseif q.l and q.l > level then return "later" end
@@ -903,6 +951,18 @@ function D:Status(qid, q)
 	end
 	-- A part of a bigger quest, only handed out while that one is in your log.
 	if r.parent and ns.SafeCall(C_QuestLog.IsOnQuest, r.parent) ~= true then return "locked" end
+	-- Reputation it asks for: Friendly with a Desolace centaur clan, say. A faction you haven't
+	-- met yet counts as having none, so one that asks for more than Neutral waits.
+	if r.rep then
+		local at = D.Standing(r.rep[1])
+		if at == false and r.rep[2] > 0 then return "locked" end
+		if at and at < r.rep[2] then return "locked" end
+	end
+	-- Offered once another quest is taken or done.
+	if r.startsWith and ns.SafeCall(C_QuestLog.IsOnQuest, r.startsWith) ~= true
+		and ns.SafeCall(C_QuestLog.IsQuestFlaggedCompleted, r.startsWith) ~= true then return "locked" end
+	-- Not offered while another quest is in your log.
+	if r.pausedBy and ns.SafeCall(C_QuestLog.IsOnQuest, r.pausedBy) == true then return "locked" end
 	local f = q.f or r.f
 	if f and not f:find(Faction(), 1, true) then return "faction" end
 	if q.c and not q.c:find("," .. Class() .. ",", 1, true) then return "other" end
