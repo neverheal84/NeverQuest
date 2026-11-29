@@ -395,16 +395,15 @@ function UI:Create()
 		function()
 			local n = MissedN()
 			return { { "log", "Your quest log" }, { "missed", n > 0 and ("Missed list (" .. n .. ")") or "Missed list" },
-				{ "dungeons", "Dungeon quests" } }
+				{ "dungeons", "Dungeon quests..." } }
 		end,
-		function()
-			local v = ns.db.window.questsView
-			return (v == "missed" or v == "dungeons") and v or "log"
+		function() return ns.db.window.questsView == "missed" and "missed" or "log" end,
+		function(v)
+			if v == "dungeons" then UI:ShowDungeons() return end   -- its own window
+			ns.db.window.questsView = v UI.list.offset = 0 UI:Refresh()
 		end,
-		function(v) ns.db.window.questsView = v UI.list.offset = 0 UI:Refresh() end,
 		function(v)
 			if v == "missed" then return "Missed list" end
-			if v == "dungeons" then return "Dungeon quests" end
 			local n = MissedN()
 			return n > 0 and ("Quest log (" .. n .. " missed)") or "Quest log"
 		end)
@@ -414,16 +413,6 @@ function UI:Create()
 		function(v) UI.missedGray = v UI:Refresh() end, GrayText)
 	self.btnMissedGray:SetPoint("RIGHT", self.btnMissed, "LEFT", -4, 0)
 	self.btnMissedGray:Hide()
-	-- Quests tab > Dungeon quests (Dungeons.lua): which dungeons, and the picker.
-	self.btnDqRange = Dropdown(f, 120, "Dungeons", { { "near", "Near my level" }, { "all", "All dungeons" } },
-		function() return ns.db.window.dungeonsAll and "all" or "near" end,
-		function(v) ns.db.window.dungeonsAll = (v == "all") or nil UI.list.offset = 0 UI:Refresh() end,
-		function(v) return v == "all" and "All dungeons" or "Near my level" end)
-	self.btnDqRange:SetPoint("RIGHT", self.btnMissed, "LEFT", -4, 0)
-	self.btnDqRange:Hide()
-	self.btnDqPick = Button(f, "Choose", 70, function() if ns.Dungeons then ns.Dungeons:OpenPicker() end end)
-	self.btnDqPick:SetPoint("RIGHT", self.btnDqRange, "LEFT", -4, 0)
-	self.btnDqPick:Hide()
 	self.btnLive:SetPoint("BOTTOMRIGHT", -10, 10)
 	self.btnSkip:SetPoint("RIGHT", self.btnLive, "LEFT", -4, 0)
 	self.btnBack:SetPoint("RIGHT", self.btnSkip, "LEFT", -4, 0)
@@ -621,12 +610,9 @@ function UI:QuestMenu(item)
 	return true
 end
 
--- The Dungeons page (Quests tab > Show > Dungeon quests).
+-- The Dungeons window (DungeonsUI.lua).
 function UI:ShowDungeons()
-	if not self.frame then return end
-	self.frame:Show()
-	ns.db.window.questsView = "dungeons"
-	self:SetTab("quests")
+	if ns.DungeonsUI then ns.DungeonsUI:Open() end
 end
 
 function UI:DungeonMenu(item)
@@ -637,12 +623,12 @@ function UI:DungeonMenu(item)
 		root:CreateCheckbox("Gather its quests on the route", function() return DQ:Wanted(name) end, function()
 			DQ:SetWanted(name, not DQ:Wanted(name))
 			UI:Refresh()
+			if ns.DungeonsUI then ns.DungeonsUI:Refresh() end
 		end)
 		root:CreateButton("Go get all its quests now", function()
-			local n = DQ:GetAll(name)
-			ns.Print(n > 0 and string.format("%s: %d quest%s on your route now.", name, n, n == 1 and "" or "s")
-				or (name .. ": nothing you can pick up right now."))
+			DQ:GetAll(name)
 			UI:Refresh()
+			if ns.DungeonsUI then ns.DungeonsUI:Refresh() end
 		end)
 		if item.m and item.x then
 			root:CreateButton("Point the arrow at the entrance", function() ns.Guide:Pin(item) end)
@@ -661,14 +647,14 @@ function UI:DungeonQuestMenu(item)
 		if target and AD then
 			local what = (target == qid) and "this quest" or ns.Dungeons:Title(target)
 			if AD:IsGoingBack(target) then
-				root:CreateButton("Stop going for it", function() AD:GoBack(target, false) UI:Refresh() end)
+				root:CreateButton("Stop going for it", function() AD:GoBack(target, false) UI:Refresh() if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end)
 			else
-				root:CreateButton("Go get it now (" .. what .. ")", function() AD:GoBack(target, true) UI:Refresh() end)
+				root:CreateButton("Go get it now (" .. what .. ")", function() AD:GoBack(target, true) UI:Refresh() if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end)
 			end
 			if AD:IsSkipped(target) then
-				root:CreateButton("Take it back (stop skipping)", function() AD:Unskip(target) UI:Refresh() end)
+				root:CreateButton("Take it back (stop skipping)", function() AD:Unskip(target) UI:Refresh() if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end)
 			else
-				root:CreateButton("Skip it (the route leaves it out)", function() AD:Skip(target) UI:Refresh() end)
+				root:CreateButton("Skip it (the route leaves it out)", function() AD:Skip(target) UI:Refresh() if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end)
 			end
 		end
 		if ns.SafeCall(C_QuestLog.IsOnQuest, qid) == true and QuestMapFrame_OpenToQuestDetails then
@@ -814,8 +800,6 @@ function UI:Refresh()
 	self.btnClassQ:Hide()
 	self.btnMissed:Hide()
 	self.btnMissedGray:Hide()
-	self.btnDqRange:Hide()
-	self.btnDqPick:Hide()
 	self.btnPlan:Hide()
 	self.btnRace:Hide()
 	self.btnClass:Hide()
@@ -875,24 +859,6 @@ function UI:Refresh()
 			self.footer:SetText("")
 		end
 		self.list:SetItems(GuideItems())
-	elseif tab == "quests" and ns.db.window.questsView == "dungeons" and ns.Dungeons then
-		local DQ = ns.Dungeons
-		self.btnMissed:Show()
-		self.btnMissed:Update()
-		self.btnDqRange:Show()
-		self.btnDqRange:Update()
-		self.btnDqPick:Show()
-		self.list.hint = "Click: point the arrow (quest giver, or the entrance).  Right-click a quest: go get it now, or skip it.  Right-click a dungeon: tick it, or go get all its quests."
-		local items = DQ:Items(ns.db.window.dungeonsAll)
-		local open, inLog = 0, 0
-		for _, it in ipairs(items) do
-			if it.dungeonQuest and it.dungeonTarget then open = open + 1 end
-			if it.dungeonQuest and it.questID then inLog = inLog + 1 end
-		end
-		-- (the footer's room goes to the three buttons)
-		self.header:SetText(string.format("Dungeon quests: %d you can go and get, %d in your log. Right-click for more.", open, inLog))
-		self.footer:SetText("")
-		self.list:SetItems(items)
 	elseif tab == "quests" and ns.db.window.questsView == "missed" and ns.Advisor then
 		local AD = ns.Advisor
 		self.btnMissed:Show()

@@ -77,9 +77,9 @@ Help.TOPICS = {
 		"With \"Get dungeon quests and their pre-quests first\" on (Options > Guide & Routes, or the setup wizard), the route picks up the quests for each dungeon you've ticked a couple of levels before its window. A quest that isn't open to you yet sends you to the first quest of the chain that opens it. These count for a lot more on the route than ordinary quests, and the steps say what they're for (\"pre-quest for Red Silk Bandanas (The Deadmines)\"). Dungeon quests in your log wait for the dungeon instead of sending you to its entrance alone.",
 		"Choose dungeons with " .. Y .. "/nq dungeons pick" .. E .. ", the Choose dungeons button in Options, or the wizard page. " .. Y .. "/nq dungeons list" .. E .. " lists them in chat with what's waiting, and " .. Y .. "/nq dungeons <name>" .. E .. " ticks or unticks one.",
 		"",
-		Y .. "The Dungeons page" .. E,
-		"Quests tab > Show > Dungeon quests (or " .. Y .. "/nq dungeons" .. E .. ", or the minimap button's menu) lists every dungeon near your level, or all of them, with each of its quests: who gives it and where, the earlier quest that opens it, whether it's in your log, opens later, or is done. Click a quest to point the arrow at its giver (one in your log points at the dungeon's entrance), or a dungeon to point at its entrance.",
-		"Right-click a quest to go and get it now: it goes on your route like a quest you went back for, whatever level the dungeon is. Right-click a dungeon to tick or untick it, go and get all its quests at once, or choose dungeons.")
+		Y .. "The Dungeons window" .. E,
+		Y .. "/nq dungeons" .. E .. " (or the minimap button's menu, or Quests tab > Show > Dungeon quests) opens it. On the left, every dungeon near your level, or all of them, each with a tick: ticked dungeons have their quests gathered by the route. Click a dungeon to see its quests on the right: who gives each one and where, the earlier quest that opens it, or whether it's in your log, opens at a later level, or is done.",
+		"Tick a quest to go and get it now: it goes on your route like a quest you went back for, whatever level the dungeon is. Get all does that for the whole dungeon, and Entrance points the arrow at it. Click a quest to point the arrow at its giver (one in your log points at the entrance); right-click to skip it or open it in your quest log.")
 	end },
 	{ key = "arrow", title = "Arrow and waypoints", text = function() return Lines(
 		Y .. "Waypoint arrow" .. E,
@@ -337,8 +337,9 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
-		Y .. "1.28.14" .. E,
-		"  " .. Y .. "The Dungeons page" .. E .. ": Quests tab > Show > Dungeon quests, or " .. Y .. "/nq dungeons" .. E .. ". Every dungeon near your level (or all of them) with each of its quests, who gives it and where, and what's in the way. Click to point the arrow at the giver or the entrance; right-click a quest to go and get it now, or a dungeon to get all its quests. " .. Y .. "/nq dungeons list" .. E .. " prints the old summary in chat.",
+		Y .. "1.28.15" .. E,
+		"  " .. Y .. "The Dungeons window" .. E .. " (" .. Y .. "/nq dungeons" .. E .. ", the minimap button's menu, or Quests tab > Show > Dungeon quests): every dungeon near your level, or all of them, on the left, each with a tick for the route to gather its quests. Click one to see its quests on the right: who gives each one and where, the earlier quest that opens it, or whether it's in your log, opens later or is done.",
+		"  Tick a quest to go and get it now, whatever level the dungeon is; Get all does the whole dungeon. Click a quest to point the arrow at its giver, or Entrance to point at the dungeon. " .. Y .. "/nq dungeons list" .. E .. " prints the old summary in chat.",
 		"",
 		Y .. "1.28.13" .. E,
 		"  " .. Y .. "Up to date with QuestieDB 1.1.7" .. E .. ", and NeverQuest now reads more of what it knows about each quest:",

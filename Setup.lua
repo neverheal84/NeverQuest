@@ -57,7 +57,7 @@ Setup.PAGES = {
 	},
 	{
 		key = "dungeons", title = "Dungeon quests",
-		text = "Dungeon quests are some of the best XP and rewards while leveling. With this on, the route picks up the quests for the dungeons you tick a couple of levels before you're ready, and first does any quests that have to come before them. Untick the dungeons you don't plan to run. The Dungeons page (Quests tab > Show > Dungeon quests, or /nq dungeons) lists every dungeon's quests so you can go and get any of them yourself.",
+		text = "Dungeon quests are some of the best XP and rewards while leveling. With this on, the route picks up the quests for the dungeons you tick a couple of levels before you're ready, and first does any quests that have to come before them. Untick the dungeons you don't plan to run. The Dungeons window (/nq dungeons) lists every dungeon's quests so you can tick any of them to go and get it yourself.",
 		build = function(p, U, row)
 			local db = Cfg()
 			U.Check(p, 0, row(30), "Get dungeon quests and their pre-quests first", function() return db.guide.dungeonQuests ~= false end,

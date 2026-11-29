@@ -539,7 +539,7 @@ function G:PlanInfoSteps(level)
 				if row.inLog > 0 then table.insert(parts, row.inLog .. " in your log") end
 				table.insert(rows, { kind = "dungeon", icon = "Dungeon", key = "tip:dq:" .. row.name, openDungeons = true,
 					title = string.format("%s quests: %s", row.name, table.concat(parts, ", ")),
-					sub = string.format("Picked up before you run it (levels %d-%d). Click for the Dungeons page.", row.from, row.to),
+					sub = string.format("Picked up before you run it (levels %d-%d). Click for the Dungeons window.", row.from, row.to),
 					color = { 0.85, 0.7, 1 } })
 			end
 		end

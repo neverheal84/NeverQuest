@@ -491,7 +491,7 @@ end
 
 -- Go back for a quest on the missed list: it is no longer skipped, and the route counts it for
 -- a lot more until it's handed in.
-function A:GoBack(qid, on)
+function A:GoBack(qid, on, quiet)
 	qid = ns.Num(qid)
 	if not qid then return false end
 	if on == false then
@@ -500,7 +500,7 @@ function A:GoBack(qid, on)
 		ns.char.goBack[qid] = true
 		ns.char.skipped[qid] = nil
 		ns.char.missedHidden[qid] = nil
-		ns.Print(string.format("going back for |cffffd100%s|r: it's on your route now.", Title(qid)))
+		if not quiet then ns.Print(string.format("going back for |cffffd100%s|r: it's on your route now.", Title(qid))) end
 	end
 	Changed()
 	return true
