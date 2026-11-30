@@ -41,6 +41,12 @@ function G:MakeStep(kind, e)
 	local parts = {}
 	local catchupNote = ns.Catchup and ns.Catchup:Note(e.questID, kind)
 	if catchupNote then table.insert(parts, "|cff66ccff" .. catchupNote .. "|r") end
+	-- Bags getting full: say what handing this one in frees (that's why it moved up the route).
+	local U = ns.Upkeep
+	if kind ~= "pickup" and U and U.BagPressure and U:BagPressure() > 0 then
+		local held = (U:BagState().questSlots or {})[e.questID]
+		if held and held > 0 then table.insert(parts, "|cffffd200frees " .. held .. " bag slot" .. (held == 1 and "" or "s") .. "|r") end
+	end
 	if kind == "turnin" then
 		s.title = "Turn in: " .. tag .. e.title
 		local key, gives
@@ -444,10 +450,23 @@ function G:MoveOnStep(steps)
 	if waiting > 0 then
 		sub = sub .. string.format(" %d %s open to you there.", waiting, waiting == 1 and "quest" or "quests")
 	end
+	-- (1.28.21) Finished quests handed in in the zone you're in come before the move, however far
+	-- across the zone: the arrow follows the top row, and going on first meant a trip back for
+	-- them (and carrying their quest items around in the meantime).
+	local pm = ns.Nav.GetPlayerPosition()
+	local hereZone = pm and ns.Nav.GetZoneMap(pm)
+	local function HandInHere(st)
+		return st.kind == "turnin" and not st.predicted and st.m and hereZone and ns.Nav.GetZoneMap(st.m) == hereZone
+	end
+	local handIns = 0
+	for _, st in ipairs(steps) do if HandInHere(st) then handIns = handIns + 1 end end
+	if handIns > 0 then
+		sub = sub .. string.format(" First hand in your %d finished %s here.", handIns, handIns == 1 and "quest" or "quests")
+	end
 	local step = { kind = "zone", key = "zone:" .. f.primaryID, m = f.primaryID, x = 0.5, y = 0.5,
 		title = title, navTitle = f.primary, sub = sub, color = { 0.6, 1, 0.6 }, moveOn = true }
 	local at = 1
-	while steps[at] and (steps[at].milestoneKey or ((steps[at].kind == "turnin" or steps[at].kind == "pickup")
+	while steps[at] and (steps[at].milestoneKey or HandInHere(steps[at]) or ((steps[at].kind == "turnin" or steps[at].kind == "pickup")
 		and not steps[at].predicted and steps[at].dist and steps[at].dist <= 300)) do
 		at = at + 1
 	end

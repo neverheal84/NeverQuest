@@ -341,6 +341,13 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.21" .. E,
+		"  " .. Y .. "Dungeon quests stay off the route" .. E .. ": a dungeon quest in your log whose work is inside the dungeon no longer turns into a stop at the dungeon's door once you're past the dungeon's levels, or when the dungeon is unticked or dungeon quests are off. The game's waypoint for it points at the entrance, and that sent players back across the map (from Camp Taurajo to Blackfathom Deeps at 27, and round again). The guide lists it under later; inside the dungeon it's routed as usual, and once it's done the hand-in is a stop.",
+		"  " .. Y .. "No quests from the other faction's capitals" .. E .. ": a quest whose giver stands in Stormwind, Ironforge or Darnassus is never offered to the Horde, nor one in Orgrimmar, Thunder Bluff or the Undercity to the Alliance, even where QuestieDB marks the giver as friendly to both (In Search of Thaelrid sent Horde characters to Darnassus).",
+		"  " .. Y .. "Bags and quest items" .. E .. ": quests holding items in your bags count for more on the route once your free bag space drops below a share you choose (15% to start) or quest items pile up (more than 4 slots of them, even with room to spare), and new quests that collect items count for less. With your bags all but full and items still to collect, hand-ins that free bag slots within 2,000 yards come first. The guide says \"frees 3 bag slots\" on those steps.",
+		"  The setting is Options > Guide & Routes > " .. Y .. "Free bag space" .. E .. " (Off, or below 10% to 50%), or " .. Y .. "/nq bags 20" .. E .. " / " .. Y .. "/nq bags off" .. E .. "; " .. Y .. "/nq bags" .. E .. " on its own shows where you stand.",
+		"  " .. Y .. "Hand in before you move on" .. E .. ": when the guide sends you to another zone, finished quests handed in in the zone you're in come first, however far across the zone, and the move-on row says how many. Before, only ones within 300 yards did, so the arrow could send you on and you'd come back for the rest.",
+		"",
 		Y .. "1.28.19" .. E,
 		"  " .. Y .. "Travel times on the arrow" .. E .. ": how long it takes at your speed, standing still or not. On foot with a mount you've ridden, it says how long mounted too, when that saves time.",
 		"  On a flight leg it adds the flight (\"+ 1m 17s flight\") and the \"then:\" line has the whole trip: the walk to the flight master, the flight and the way from where you land.",

@@ -455,12 +455,37 @@ end
 -- that only marks the NPC you hand it to. The work is inside the instance, so it's no stop on
 -- the route and nothing for the arrow until it's done.
 local INSIDE_YARDS = 80
+local DOOR_YARDS = 250   -- a spot this close to a dungeon quest's own dungeon entrance is the way in, not work outside
+-- A spot that is really the dungeon: on the dungeon's own map, or at its door. The game's
+-- waypoint for a dungeon quest points at the entrance, and once the dungeon's levels were past
+-- (or it was unticked) that made it a stop out in the world (1.28.10: from Camp Taurajo back to
+-- Blackfathom Deeps at 27, and round again).
+local function AtDungeon(questID, pos)
+	if not (pos and pos.m) then return false end
+	local info = C_Map and C_Map.GetMapInfo and ns.SafeCall(C_Map.GetMapInfo, pos.m)
+	local dungeonType = Enum and Enum.UIMapType and Enum.UIMapType.Dungeon or 4
+	if info and info.mapType == dungeonType then return true end
+	local D = ns.Dungeons
+	local name = D and D.QuestDungeon and D:QuestDungeon(questID)
+	local door = name and D:Entrance(name)
+	if door and door.m then
+		local d = ns.Nav.DistanceBetween(pos.m, pos.x, pos.y, door.m, door.x, door.y)
+		if d and d <= DOOR_YARDS then return true end
+	end
+	return false
+end
+Q.AtDungeon = AtDungeon
+
 function Q:Inside(e)
 	if not e or e.complete or e.failed or not e.questID then return false end
 	local kind = self:Kind(e.questID)
 	if kind ~= "Dungeon" and kind ~= "Raid" then return false end
 	local pos = e.pos
 	if not pos or pos.npc then return true end
+	-- (in the dungeon itself it's routed like any other quest)
+	local D = ns.Dungeons
+	local name = D and D.QuestDungeon and D:QuestDungeon(e.questID)
+	if not (name and D:Inside(name)) and AtDungeon(e.questID, pos) then return true end
 	if pos.spawn or pos.rough then return false end  -- a spot out in the world: one you've learned, or QuestieDB's rough area
 	for _, at in ipairs({ self:TurnInSpot(e.questID) or false, ns.db.npcs.giverAt[e.questID] or false }) do
 		if at and at.m and at.x and at.source ~= "zone"

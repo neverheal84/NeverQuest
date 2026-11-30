@@ -1583,6 +1583,13 @@ function UI:CreateOptions()
 	Check(g, L1.x, L1:Next(), "Get instance keys first", function() return db.guide.dungeonKeys ~= false end,
 		function(v) ns.Dungeons:SetKeysOn(v) if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end,
 		"The keys a quest gives (Shadowforge Key, Scepter of Celebras, Krol'dok Compound Key, Skeleton Key, Seal of Ascension): from each key's level the route picks up the quest that gives it, or the first open quest of its chain, ahead of other quests, and the guide says which quests lead to a key. Off: no key gathering and no key notes. Works with dungeon quests on or off. /nq dungeons keys switches it too.")
+	local bagValues = {}
+	for _, pct in ipairs(ns.Upkeep.BAG_CHOICES) do
+		bagValues[#bagValues + 1] = { pct, pct == 0 and "Off" or string.format("Below %d%%", pct) }
+	end
+	Cycle(g, L1.x, L1:Next(30), "Free bag space:", bagValues, function() return ns.Upkeep:BagSetting() end,
+		function(v) ns.Upkeep:SetBagSetting(v) end,
+		"When your free bag space drops below this share of your bags, quests holding items in them (what you've collected, and items a quest gave you) count for more on the route, and new quests that collect items count for less; with your bags all but full and items still to collect, hand-ins that free slots come first. Quest items piling up (more than 4 slots of them) counts too, even with room to spare. The guide says \"frees 3 bag slots\" on those steps. Off: bag space doesn't change the route. /nq bags shows where you stand.")
 	Check(g, L1.x + 16, L1:Next(), "Choose zones from the quest data (follows you)", function() return db.guide.smartZones ~= false end,
 		function(v) db.guide.smartZones = v ns.Guide.focusKey = nil ns.Planner.dirty = true Guide() end,
 		"At every level and in both styles: works from wherever you are, stays while your zone has quests for you, and picks the next zone by XP per hour from every quest you can take there (its XP, where its work is, and the trip). Your 1-60 plan breaks ties and takes over when too little is known. /nq zones lists the zones.")

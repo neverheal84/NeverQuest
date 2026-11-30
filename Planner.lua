@@ -50,6 +50,7 @@ local FLIGHT_MIN = 1200      -- yards apart before a flight is thought of (Route
 local FLIGHT_GAIN = 0.75     -- ...and it has to take under three quarters of the walk
 local FLY_SPEED, FLY_OVERHEAD = 30, 25  -- yards a second in the air; seconds to talk, take off and land
 local TALK = 8               -- of those, seconds at the flight master (Route.lua's TALK)
+local LEAVE_FIRST = 1.25    -- moving on to another zone: a finished quest handed in where you are counts this much over the new zone's quests
 local LEFT_BEHIND = 0.35     -- an unfinished quest in a zone you've moved on from and nearly outgrown counts for this share more
 local NEAR_PICKUP = 100      -- yards: a quest you may do, given this close to you or to the last stop here, is picked up whatever it's worth
 local NEAR_ROUTE = 60        -- ...and one this small a detour off the route, likewise
@@ -76,6 +77,9 @@ local KEY_FLOOR = 4         -- an instance key's quests are worth at least this 
 local DUNGEON_SHARE = 1.0   -- a dungeon quest, or the pre-quest that opens it: worth the dungeon quest's XP
 local PREP_BOOST = 2.0      -- and doubled, so they're done before the dungeon (Dungeons.lua)
 local GOBACK = 6            -- a quest you chose to go back for from the missed list (Advisor.lua): next, unless something is right beside you
+local BAG_SLOT = 0.25       -- with your bags all but full, each bag slot a quest frees on hand-in is worth this many average quests
+local BAG_NEW_CUT = 0.25    -- ...and a new quest that collects items counts for this much less
+local BAG_TRIP = 2000       -- yards: with no room left and items to collect, hand-ins that free slots this close go first
 -- Seconds per objective unit, by objective type, until Pace.lua has measured yours.
 local WORK = { monster = 22, item = 30, object = 15, event = 30, log = 20, progressbar = 150 }
 
@@ -216,6 +220,11 @@ local function StyleWeight(questID, zoneName, focus, complete)
 	end
 	local prev = ns.Chains and ns.db.guide.chains and ns.Chains:Prev(questID)
 	if prev and ns.SafeCall(C_QuestLog.IsQuestFlaggedCompleted, prev) == true then w = w * CHAIN_STARTED end
+	-- (1.28.21) The guide is moving you on to another zone: finished quests handed in here go
+	-- first, so they (and the quest items they hold) aren't left behind for a trip back.
+	if complete and focus.moveOn and zoneName and focus.here and ns.Profiles.SameZone(zoneName, focus.here) then
+		w = max(w, (focus.style == "zone" and 1.6 or 1.4) * LEAVE_FIRST)
+	end
 	-- (1.28.11) An unfinished quest in a zone you've moved on from and nearly outgrown: a trip
 	-- back for it is rarely worth it, so it counts for much less. Finished ones still pull you
 	-- back to hand in: that's XP in the bag.
@@ -260,6 +269,16 @@ function P:Bundles(cont)
 		local d = dplan and not e.complete and dplan.wait[e.questID]
 		return d and not ns.Dungeons:Inside(d)
 	end
+	-- Bag space (Upkeep.lua): as your bags fill up, quests holding items in them are handed in
+	-- sooner, and new ones that collect more count for less.
+	local bagSlots, bagPressure = {}, 0
+	if ns.Upkeep and ns.Upkeep.BagPressure then
+		bagPressure = ns.Upkeep:BagPressure() or 0
+		if bagPressure > 0 then bagSlots = ns.Upkeep:BagState().questSlots or {} end
+	end
+	self.bagPressure = bagPressure
+	-- No room left at all: what you pick up next won't fit (Build puts hand-ins that free slots first).
+	self.bagsFull = ns.Upkeep and ns.Upkeep.SpacePressure and ns.Upkeep:SpacePressure() >= 1 or false
 
 	for _, e in ipairs(ns.Quests.log) do
 		-- A finished quest is never dropped for being gray. Its XP was earned at the level you
@@ -282,6 +301,18 @@ function P:Bundles(cont)
 				if dplan.prep[e.questID].key then b.value = max(b.value, avg * KEY_FLOOR) end
 			end
 			if Back(e.questID) then b.value = b.value * GOBACK end
+			local held = bagSlots[e.questID]
+			if held and held > 0 then
+				b.value = b.value + avg * BAG_SLOT * held * bagPressure
+				b.frees = held
+			end
+			-- Still has items to collect: needs bag space for them.
+			if not e.complete then
+				local objectives = ns.SafeCall(C_QuestLog.GetQuestObjectives, e.questID)
+				for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
+					if o.type == "item" and not o.finished then b.collects = true break end
+				end
+			end
 			if e.complete then
 				-- Banked XP: a finished quest is worth less every level you gain past its level,
 				-- so the longer it sits the sooner it should be done.
@@ -361,6 +392,9 @@ function P:Bundles(cont)
 					if Back(o.questID) then b.value = b.value * GOBACK end
 					b.value = b.value * StyleWeight(o.questID, ns.Quests:ZoneOf(o), focus, false)
 					if ns.Catchup then b.value = b.value * ns.Catchup:Weight(o.questID, false, true) end
+					if bagPressure > 0 and ns.Library and ns.Library.CollectsItems and ns.Library:CollectsItems(o.questID) then
+						b.value = b.value * (1 - BAG_NEW_CUT * bagPressure)
+					end
 					s.bundle, s.order = b, 1
 					table.insert(bundles, b)
 				end
@@ -808,6 +842,28 @@ local function Build(bundles, start, forced)
 		Apply(route, b, #route + 1)
 		used[b] = true
 		value, work = value + b.value, work + b.work
+	end
+	-- Bags full and something on the route still to collect: there'd be nowhere to put it, so
+	-- first the hand-ins that free bag slots, nearest first, within BAG_TRIP yards of you.
+	if P.bagsFull then
+		local collecting = false
+		for _, b in ipairs(bundles) do if b.collects and not used[b] then collecting = true break end end
+		local at = route[#route] or start
+		while collecting do
+			local best, bestD
+			for _, b in ipairs(bundles) do
+				local s = b.stops[1]
+				if not used[b] and b.frees and #b.stops == 1 and s.kind == "turnin" and D(start, s) <= BAG_TRIP then
+					local d = D(at, s)
+					if not bestD or d < bestD then best, bestD = b, d end
+				end
+			end
+			if not best then break end
+			Apply(route, best, #route + 1)
+			used[best] = true
+			value, work = value + best.value, work + best.work
+			at = best.stops[1]
+		end
 	end
 	local here = #route
 

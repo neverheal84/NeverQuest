@@ -456,9 +456,11 @@ function L:Objectives(questID)
 		ob = type(ob) == "table" and ob or {}
 		local spots, count = {}, 0
 		local killish = 0   -- objectives done by killing things: mobs, and items that mobs drop
+		local items = 0     -- objectives that fill your bags: items to collect
 		local function Add(kind, points, kills)
 			count = count + 1
 			if kills then killish = killish + 1 end
+			if kind == "item" then items = items + 1 end
 			local c = Centre(points)
 			if c then c.kind = kind spots[#spots + 1] = c end
 		end
@@ -514,7 +516,7 @@ function L:Objectives(questID)
 					end
 				end
 			end
-			res = { spots = spots, count = count, units = math.min(60, math.max(units, count)), killShare = killish / count }
+			res = { spots = spots, count = count, units = math.min(60, math.max(units, count)), killShare = killish / count, items = items }
 		end
 	end
 	objCache[questID] = res
@@ -632,6 +634,13 @@ end
 
 -- Only what has been worked out already, so a caller in a hurry never pays for it: the
 -- answer, false (no objectives), or nil (not yet; Advisor.lua works these out in the background).
+-- Whether a quest has you collect items (and so takes bag space), by QuestieDB; nil when unknown.
+function L:CollectsItems(questID)
+	local o = self:Objectives(questID)
+	if o == nil then return nil end
+	return (o and o.items or 0) > 0
+end
+
 function L:ObjectivesKnown(questID)
 	return objCache[ns.Num(questID) or 0]
 end
@@ -741,8 +750,14 @@ local function Entry(qid)
 	if title:find("^%s*<") or title:upper():find("^REUSE ?ME") then return nil end
 	local e = L:Ends(qid)
 	-- No place to stand is still worth having: a quest with a name and a level is enough to
-	-- search and to plan by.
+	-- search and to plan by. A giver in the other faction's capital is used only when there's
+	-- no other.
 	local s = e and e.start[1] or {}
+	if e and ns.EnemyCity(s.m) then
+		for _, other in ipairs(e.start) do
+			if not ns.EnemyCity(other.m) then s = other break end
+		end
+	end
 	local level = ns.Num(q.questLevel)
 	local rl = ns.Num(q.requiredLevel)
 	local pre, any = Pre(q)

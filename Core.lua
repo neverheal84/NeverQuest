@@ -41,6 +41,7 @@ local DEFAULTS = {
 	guide  = { autoTrack = true, showGray = false, nearbyYards = 200, maxOffers = 4,
 	           profile = true, milestones = true, dungeonTips = true,
 	           dungeonQuests = true, dungeonSkip = {}, dungeonKeys = true,   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
+	           bagFreePct = 15,   -- Upkeep.lua/Planner.lua: below this share of free bag space, quests holding items are handed in sooner (0 = off)
 	           style = "optimized", planner = true, chains = true, planPickups = true, showPredicted = true, routeSummary = true, learnPace = true, walk = true,
 	           nearbyFirst = true, zoneAdvice = true, outleveledTip = true, restedTip = true,
 	           partyInSteps = true, xpInSteps = true, viaInSteps = true, attunements = true, attuneAt = 50,
@@ -415,6 +416,19 @@ end
 
 -- Calls a game function and returns its first result, or nil when it errors or the game
 -- hides the answer (a secret value can't even be tested, so this checks first).
+-- The other faction's capitals: a quest giver standing there is no quest for you, whatever
+-- QuestieDB says about the giver (1.28.10 sent a Horde character to Darnassus for In Search of
+-- Thaelrid, whose giver QuestieDB marks as friendly to both sides).
+local ENEMY_CITIES = {
+	Horde = { [1453] = true, [1455] = true, [1457] = true },      -- Stormwind, Ironforge, Darnassus
+	Alliance = { [1454] = true, [1456] = true, [1458] = true },   -- Orgrimmar, Thunder Bluff, Undercity
+}
+function ns.EnemyCity(m)
+	if not m then return false end
+	local set = ENEMY_CITIES[UnitFactionGroup and UnitFactionGroup("player") or ""]
+	return set and set[m] or false
+end
+
 function ns.SafeCall(fn, ...)
 	if type(fn) ~= "function" then return nil end
 	local ok, v = pcall(fn, ...)

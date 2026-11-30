@@ -91,15 +91,22 @@ end
 U.EachBagItem = EachBagItem
 
 function U:FreeSlots()
-	local free = 0
+	return (self:BagSpace())
+end
+
+-- Free and total slots in your general bags (bag family 0, not quivers or soul bags).
+function U:BagSpace()
 	if not (C_Container and C_Container.GetContainerNumFreeSlots) then return nil end
+	local free, total = 0, 0
 	for bag = 0, LAST_BAG do
-		-- Only general bags count (bag family 0), not quivers or soul bags.
 		local ok, n, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
 		n = ok and ns.Num(n)
-		if n and (not family or family == 0) then free = free + n end
+		if n and (not family or family == 0) then
+			free = free + n
+			total = total + (ns.SafeCall(C_Container.GetContainerNumSlots, bag) or 0)
+		end
 	end
-	return free
+	return free, total
 end
 
 -- Food & drink and ammo (projectiles) in your bags. Food is the "Food & Drink" consumable type,
@@ -160,13 +167,112 @@ function U:Leftovers()
 	return sure, maybe
 end
 
+-- Bag slots each quest in your log holds with its items (1.28.20): the items its objectives
+-- collect ("Fathom Core: 0/1": an item of that name), and the item the quest gives you to use.
+-- Handing the quest in frees them. { [questID] = slots }, and the total.
+function U:QuestItemSlots()
+	local by, total, wants = {}, 0, {}
+	for _, e in ipairs(ns.Quests and ns.Quests.log or {}) do
+		local objectives = ns.SafeCall(C_QuestLog.GetQuestObjectives, e.questID)
+		for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
+			if o.type == "item" and type(o.text) == "string" and not ns.IsSecret(o.text) then
+				wants[#wants + 1] = { text = o.text:lower(), qid = e.questID }
+			end
+		end
+		if e.item and e.item.id then wants[#wants + 1] = { id = e.item.id, qid = e.questID } end
+	end
+	if #wants == 0 then return by, 0 end
+	EachBagItem(function(_, _, info)
+		local name = type(info.itemName) == "string" and not ns.IsSecret(info.itemName) and info.itemName:lower() or nil
+		for _, w in ipairs(wants) do
+			-- The objective reads "<item name>: 2/5".
+			if (w.id and w.id == info.itemID) or (name and w.text and w.text:sub(1, #name + 1) == name .. ":") then
+				by[w.qid] = (by[w.qid] or 0) + 1
+				total = total + 1
+				break
+			end
+		end
+	end)
+	return by, total
+end
+
+-- How much bag space matters right now, 0 to 1. The route hands in quests that free slots sooner
+-- as it rises (Planner.lua). Two things raise it: running out of room (SpacePressure: 0 while
+-- your free bag space is at or above your setting, guide.bagFreePct, 1 when your bags are all
+-- but full), and quest items piling up even with room to spare (ClutterPressure: from a handful
+-- of slots of them to a dozen), which is what makes bags a chore. A setting of 0 turns both off.
+local BAG_FULL = 2   -- free slots at which bags count as full: what you loot next may not fit
+local CLUTTER_FROM, CLUTTER_FULL = 4, 12   -- slots of quest items: more than this many starts to count; this many counts fully
+U.BAG_FULL, U.CLUTTER_FROM, U.CLUTTER_FULL = BAG_FULL, CLUTTER_FROM, CLUTTER_FULL
+U.BAG_CHOICES = { 0, 10, 15, 20, 25, 30, 40, 50 }
+
+-- The free share of your bags (percent) below which bag space counts, 0 when switched off.
+function U:BagSetting()
+	local pct = ns.Num(ns.db and ns.db.guide and ns.db.guide.bagFreePct)
+	if not pct then return 15 end
+	return math.max(0, math.min(90, pct))
+end
+
+function U:SpacePressure()
+	local setting = self:BagSetting()
+	if setting <= 0 then return 0 end
+	local c = self:BagState()
+	local free, total = c.free, c.total
+	if not free or not total or total <= 0 then return 0 end
+	if free <= BAG_FULL then return 1 end
+	local pct = free / total * 100
+	if pct >= setting then return 0 end
+	local fullPct = BAG_FULL / total * 100
+	if setting <= fullPct then return 0 end
+	return math.max(0, math.min(1, (setting - pct) / (setting - fullPct)))
+end
+function U:ClutterPressure()
+	if self:BagSetting() <= 0 then return 0 end
+	local held = self:BagState().questSlotTotal or 0
+	if held <= CLUTTER_FROM then return 0 end
+	return math.min(1, (held - CLUTTER_FROM) / (CLUTTER_FULL - CLUTTER_FROM))
+end
+function U:BagPressure()
+	return math.max(self:SpacePressure(), self:ClutterPressure())
+end
+
+function U:SetBagSetting(pct)
+	ns.db.guide.bagFreePct = math.max(0, math.min(90, math.floor((ns.Num(pct) or 0) + 0.5)))
+	self.bagStep = nil
+	if ns.Planner then ns.Planner.dirty = true end
+	if ns.Guide then ns.Guide:Refresh() end
+end
+
+-- /nq bags [off | <percent>]
+ns:AddSlash("bags", function(rest)
+	rest = (rest or ""):lower():gsub("%%", "")
+	if rest == "off" or rest == "0" then
+		U:SetBagSetting(0)
+		ns.Print("bag space no longer changes the route.")
+		return
+	end
+	local n = tonumber(rest)
+	if n then
+		U:SetBagSetting(n)
+		ns.Print(string.format("quests holding items are handed in sooner once your free bag space drops below %d%% (or quest items pile up).", U:BagSetting()))
+		return
+	end
+	local c = U:BagState()
+	local setting = U:BagSetting()
+	local now = (c.free and c.total and c.total > 0) and string.format("%d of %d slots free (%d%%)", c.free, c.total, math.floor(c.free / c.total * 100 + 0.5)) or "bag space unknown"
+	ns.Print(string.format("%s, %d slots of quest items. %s Change it with /nq bags <percent> or /nq bags off.", now, c.questSlotTotal or 0,
+		setting > 0 and string.format("Quests holding items are handed in sooner below %d%% free.", setting) or "Bag space doesn't change the route (off)."))
+end, "/nq bags [off | <percent>] - hand in quests holding items sooner once free bag space drops below this share (default 15%)")
+
 -- Bag contents only change on BAG_UPDATE_DELAYED, so the guide (which refreshes often) reads
 -- a cached answer.
 function U:BagState()
 	local c = self.bagCache
 	if c then return c end
 	local food, ammo = self:Supplies()
-	c = { food = food, ammo = ammo, free = self:FreeSlots() }
+	c = { food = food, ammo = ammo }
+	c.free, c.total = self:BagSpace()
+	c.questSlots, c.questSlotTotal = self:QuestItemSlots()
 	c.upgrade, c.junk = self:BagFinds()
 	self.bagCache = c
 	return c
@@ -197,8 +303,17 @@ function U:BagFinds()
 	return best, cheap
 end
 
+-- Which quest holds which items depends on the log too.
+ns:RegisterEvent("QUEST_LOG_UPDATE", function() U.bagCache = nil end)
+
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 	U.bagCache = nil
+	-- The route weighs bag space in steps; it's worked out again when that changes.
+	local step = math.floor(U:BagPressure() * 4 + 0.5)
+	if step ~= U.bagStep then
+		U.bagStep = step
+		if ns.Planner then ns.Planner.dirty = true end
+	end
 	ns.Debounce("upkeep:bags", 1, function() if ns.Guide then ns.Guide:Refresh() end end)
 end)
 

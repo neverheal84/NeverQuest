@@ -965,6 +965,7 @@ function D:Status(qid, q)
 	if r.pausedBy and ns.SafeCall(C_QuestLog.IsOnQuest, r.pausedBy) == true then return "locked" end
 	local f = q.f or r.f
 	if f and not f:find(Faction(), 1, true) then return "faction" end
+	if ns.EnemyCity(q.m or r.m) then return "faction" end
 	if q.c and not q.c:find("," .. Class() .. ",", 1, true) then return "other" end
 	return "available"
 end
@@ -1051,7 +1052,7 @@ function D:MapPoints(mapID, offered)
 	end
 	local shown = Zone(mapID)
 	for qid, q in self:Each() do
-		if q.m and q.t and not offered[qid] and (q.m == mapID or Zone(q.m) == shown) and (not q.f or q.f:find(mine, 1, true)) then
+		if q.m and q.t and not offered[qid] and (q.m == mapID or Zone(q.m) == shown) and (not q.f or q.f:find(mine, 1, true)) and not ns.EnemyCity(q.m) then
 			local lv = q.l
 			-- Both ceilings answer to the same two checkboxes the live offers use, so ticking
 			-- "include red (too high)" actually reveals what your guild has sent you from ahead.
