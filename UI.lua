@@ -1580,6 +1580,9 @@ function UI:CreateOptions()
 	local dqRow = L1:Next(26)
 	local dqPick = Button(g, "Choose dungeons...", 150, function() ns.Dungeons:OpenPicker() end)
 	dqPick:SetPoint("TOPLEFT", g, "TOPLEFT", L1.x + 16, dqRow)
+	Check(g, L1.x, L1:Next(), "Get instance keys first", function() return db.guide.dungeonKeys ~= false end,
+		function(v) ns.Dungeons:SetKeysOn(v) if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end,
+		"The keys a quest gives (Shadowforge Key, Scepter of Celebras, Krol'dok Compound Key, Skeleton Key, Seal of Ascension): from each key's level the route picks up the quest that gives it, or the first open quest of its chain, ahead of other quests, and the guide says which quests lead to a key. Off: no key gathering and no key notes. Works with dungeon quests on or off. /nq dungeons keys switches it too.")
 	Check(g, L1.x + 16, L1:Next(), "Choose zones from the quest data (follows you)", function() return db.guide.smartZones ~= false end,
 		function(v) db.guide.smartZones = v ns.Guide.focusKey = nil ns.Planner.dirty = true Guide() end,
 		"At every level and in both styles: works from wherever you are, stays while your zone has quests for you, and picks the next zone by XP per hour from every quest you can take there (its XP, where its work is, and the trip). Your 1-60 plan breaks ties and takes over when too little is known. /nq zones lists the zones.")
@@ -1732,7 +1735,8 @@ function UI:CreateOptions()
 	Check(d, L2.x, L2:Next(), "Show waypoint arrow", function() return db.arrow.shown end, function(v) db.arrow.shown = v ns.Nav:Update() end)
 	Check(d, L2.x, L2:Next(), "Keep it visible with no waypoint", function() return db.arrow.alwaysShow end, function(v) db.arrow.alwaysShow = v ns.Nav:Update() end)
 	Check(d, L2.x, L2:Next(), "Coordinates line", function() return not db.arrow.compact end, function(v) db.arrow.compact = not v ns.Nav:Update() end)
-	Check(d, L2.x, L2:Next(), "Arrival time (ETA)", function() return db.arrow.showETA end, function(v) db.arrow.showETA = v end)
+	Check(d, L2.x, L2:Next(), "Travel times (on foot, mounted, flights)", function() return db.arrow.showETA end, function(v) db.arrow.showETA = v ns.Nav:Update() end,
+		"How long it takes at your speed: on foot (and mounted, when you have a mount and it saves time), the flight on a flight leg, and the whole trip on the \"then:\" line. Flights are timed on your own flights and counted down while you fly; ~ means an estimate.")
 	Check(d, L2.x, L2:Next(), "\"then:\" line for the final target", function() return db.arrow.showThen end, function(v) db.arrow.showThen = v ns.Nav:Update() end)
 	local pl = db.plates
 	local function Plates() ns.Plates:RefreshAll() end

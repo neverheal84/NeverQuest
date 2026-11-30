@@ -57,12 +57,16 @@ Setup.PAGES = {
 	},
 	{
 		key = "dungeons", title = "Dungeon quests",
-		text = "Dungeon quests are some of the best XP and rewards while leveling. With this on, the route picks up the quests for the dungeons you tick a couple of levels before you're ready, and first does any quests that have to come before them. Untick the dungeons you don't plan to run. The Dungeons window (/nq dungeons) lists every dungeon's quests so you can tick any of them to go and get it yourself.",
+		text = "Dungeon quests are some of the best XP and rewards while leveling. The route gathers the quests for the dungeons you tick a couple of levels early, instance keys first. /nq dungeons shows every dungeon's quests.",
 		build = function(p, U, row)
 			local db = Cfg()
-			U.Check(p, 0, row(30), "Get dungeon quests and their pre-quests first", function() return db.guide.dungeonQuests ~= false end,
+			local y = row(30)
+			U.Check(p, 0, y, "Get dungeon quests first", function() return db.guide.dungeonQuests ~= false end,
 				function(v) ns.Dungeons:SetOn(v) end,
-				"These count for a lot more on the route than ordinary quests. Dungeon quests in your log wait for the dungeon: they're off the route (and the arrow) until they're done, then handed in like any other. /nq dungeons lists them.")
+				"Dungeon quests and their pre-quests count for a lot more on the route than ordinary quests. Dungeon quests in your log wait for the dungeon: they're off the route (and the arrow) until they're done, then handed in like any other. /nq dungeons lists them.")
+			U.Check(p, 262, y, "Get instance keys first", function() return db.guide.dungeonKeys ~= false end,
+				function(v) ns.Dungeons:SetKeysOn(v) end,
+				"The Shadowforge Key, the Skeleton Key and the other keys a quest gives: the route gets each one from its level, ahead of other quests, and the guide says which quests lead to one. Off: no key gathering and no key notes.")
 			local top = row(4)
 			local rows = ns.Dungeons:BuildChecks(p, U, top, 22)
 			for _ = 1, rows do row(22) end

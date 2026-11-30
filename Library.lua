@@ -164,6 +164,19 @@ function L:DungeonName(areaID)
 	return dungeonOf[areaID]
 end
 
+-- The quests that reward an item (an instance key, say), from QuestieDB.
+function L:ItemRewardQuests(itemID)
+	if not itemID or not self:Get() then return nil end
+	local list = Field("Item", itemID, "questRewards")
+	if type(list) ~= "table" then return nil end
+	local out = {}
+	for _, q in ipairs(list) do
+		q = ns.Num(q)
+		if q and q > 0 then out[#out + 1] = q end
+	end
+	return out
+end
+
 -- Where a dungeon's entrance is, from QuestieDB's dungeon list: { m, x, y } or nil. Keyed by the
 -- name NeverQuest uses for the dungeon (Dungeons.lua's ByName).
 function L:DungeonEntrance(name)

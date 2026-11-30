@@ -40,7 +40,7 @@ local DEFAULTS = {
 	             raid = false, sharedOnly = false, links = true, tag = true },
 	guide  = { autoTrack = true, showGray = false, nearbyYards = 200, maxOffers = 4,
 	           profile = true, milestones = true, dungeonTips = true,
-	           dungeonQuests = true, dungeonSkip = {},   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
+	           dungeonQuests = true, dungeonSkip = {}, dungeonKeys = true,   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
 	           style = "optimized", planner = true, chains = true, planPickups = true, showPredicted = true, routeSummary = true, learnPace = true, walk = true,
 	           nearbyFirst = true, zoneAdvice = true, outleveledTip = true, restedTip = true,
 	           partyInSteps = true, xpInSteps = true, viaInSteps = true, attunements = true, attuneAt = 50,
@@ -55,6 +55,7 @@ local DEFAULTS = {
 	tooltips = { units = true, items = true, party = true, npcs = true },   -- quest lines on mob and item tooltips
 	plates = { enabled = true, count = true, skull = true, npcs = true, scale = 1, side = "left" },   -- quest icons on nameplates (drawn by us; not raid markers)
 	flightTimes = {},   -- seconds each flight took, learned from your own flights
+	flightCalib = { yd = 0, s = 0 },  -- straight-line yards and seconds of your timed flights, for estimating the rest
 	minimapButton = { shown = true, locked = false, angle = 210 },
 	givers = { worldmap = true, otherZones = true, gray = false, red = false, dailies = true, levels = true, turnins = false },
 	spawns = { learn = true, nameplates = true, rares = true, share = true, worldmap = true, minimap = true, library = true, dotSize = 1,
@@ -97,6 +98,7 @@ local CHAR_DEFAULTS = {
 	visited = {},                            -- [zone map] = highest level you quested there at
 	missedHidden = {},                       -- [quest] = true taken off the missed list
 	pace = {},                               -- what Pace.lua has learned: seconds per kill/item/object, XP per kill, kills per item
+	mountSpeed = false,                      -- yards a second on your mount, once you've ridden it
 }
 
 local function Merge(dst, src)

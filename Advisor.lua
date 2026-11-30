@@ -441,7 +441,7 @@ function A:WorthTaking(qid, title)
 	if self:IsGoingBack(qid) then return true end
 	local plan = ns.Planner and ns.Planner.plan
 	if plan and plan.rank and plan.rank[qid] then return true end
-	local dplan = ns.Dungeons and ns.Dungeons:On() and ns.Dungeons:Plan() or nil
+	local dplan = ns.Dungeons and ns.Dungeons:Active() and ns.Dungeons:Plan() or nil
 	if dplan and (dplan.byQuest[qid] or dplan.wait[qid] or dplan.prep[qid]) then return true end
 	local followed = ns.Attune and ns.Attune:Following()
 	if followed and title and ns.Attune.Matches then
@@ -607,7 +607,7 @@ function A:DropCandidates(limit)
 	local plan = ns.Planner and ns.Planner.plan
 	local planRate = plan and (plan.plainRate or plan.rate) or 0
 	local focus = ns.Guide and ns.Guide.focus
-	local dplan = ns.Dungeons and ns.Dungeons:On() and ns.Dungeons:Plan() or nil
+	local dplan = ns.Dungeons and ns.Dungeons:Active() and ns.Dungeons:Plan() or nil
 	local followed = ns.Attune and ns.Attune:Following()
 	local level = UnitLevel("player") or 1
 	local tight = not (ns.Planner and ns.Planner.LogRoom) or ns.Planner.LogRoom() <= DROP_ROOM

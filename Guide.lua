@@ -43,6 +43,9 @@ function G:MakeStep(kind, e)
 	if catchupNote then table.insert(parts, "|cff66ccff" .. catchupNote .. "|r") end
 	if kind == "turnin" then
 		s.title = "Turn in: " .. tag .. e.title
+		local key, gives
+		if ns.Dungeons and ns.Dungeons:KeysOn() then key, gives = ns.Dungeons:KeyFor(e.questID) end
+		if key and gives then table.insert(parts, "|cffd8a8ffgives the " .. key.name .. " (" .. key.dungeon .. ")|r") end
 		if e.knownSpot and e.pos and e.pos.known then
 			-- Handed in at an object, often in another zone: say what to click and how to get there.
 			table.insert(parts, "at the " .. e.pos.label .. ", " .. e.pos.zone)

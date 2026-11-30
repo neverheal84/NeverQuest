@@ -10,7 +10,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="${OUT_DIR:-$here/..}"
 harness="${HARNESS:-$here/../test/harness.lua}"
-lua="${LUA:-/tmp/luabuild/lua51/lua51}"
+lua="${LUA:-/home/claude/tools/lua515}"   # Lua 5.1.5: the 5.1.0 build miscompiles some arithmetic in big chunks
 cd "$here"
 
 version() { sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' NeverQuest.toc | head -1; }

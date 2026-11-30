@@ -148,7 +148,8 @@ local function Add(name, qid)
 	ofQuest[qid] = name
 end
 
-function DQ:Forget() index, ofQuest, areaName = nil, nil, {} self.plan = nil end
+local keyChain   -- [qid] = { key, gives }: the instance key a quest leads to (DQ:KeyFor)
+function DQ:Forget() index, ofQuest, areaName = nil, nil, {} self.plan = nil keyChain = nil end
 
 function DQ:Index()
 	if index then return index end
@@ -305,6 +306,122 @@ local function FirstOpen(qid, depth, seen)
 	return nil
 end
 
+---------------------------------------------------------------------------
+-- Instance keys: the ones a quest gives you. Each is gathered from its level like a dungeon's
+-- quests, ahead of them: the quest that gives it, or the first open quest before it, and the
+-- quests of its chain in your log count for more. Quests that lead to a key say so.
+---------------------------------------------------------------------------
+-- quests: the ones that give it (QuestieDB's own list of quests that reward the item is added).
+-- from: the level the route starts on it.
+DQ.KEYS = {
+	{ item = 267089, name = "Krol'dok Compound Key", dungeon = "Krol'dok Stronghold", from = 38, quests = { 94974, 94981 } },
+	{ item = 17191, name = "Scepter of Celebras", dungeon = "Maraudon", from = 46, quests = { 7046 } },
+	{ item = 11000, name = "Shadowforge Key", dungeon = "Blackrock Depths", from = 50, quests = { 3802 } },
+	{ item = 13704, name = "Skeleton Key", dungeon = "Scholomance", from = 56, quests = { 5505, 5511 } },
+	{ item = 12344, name = "Seal of Ascension", dungeon = "Upper Blackrock Spire", from = 56, quests = { 4743 } },
+}
+local KEY_DEPTH = 12   -- how far back a key's chain is followed
+
+-- Its own switch, apart from dungeon quests: keys can be gathered with dungeon quests off, and the
+-- other way round.
+function DQ:KeysOn() return ns.db.guide.dungeonKeys ~= false end
+-- Either of them on: the route has a plan to follow.
+function DQ:Active() return self:On() or self:KeysOn() end
+function DQ:SetKeysOn(v)
+	ns.db.guide.dungeonKeys = v and true or false
+	self.plan = nil
+	if ns.Guide then ns.Guide:Refresh() end
+end
+
+-- Every quest that gives this key.
+function DQ:KeyQuests(k)
+	local out, seen = {}, {}
+	for _, q in ipairs(k.quests or {}) do if not seen[q] then seen[q] = true out[#out + 1] = q end end
+	local L = ns.Library
+	local more = L and L.ItemRewardQuests and L:ItemRewardQuests(k.item)
+	for _, q in ipairs(more or {}) do if not seen[q] then seen[q] = true out[#out + 1] = q end end
+	return out
+end
+
+-- The quest that gives this character the key (the right one for your side), or nil.
+function DQ:KeyQuest(k)
+	local D = ns.QuestDB
+	if not D then return nil end
+	for _, qid in ipairs(self:KeyQuests(k)) do
+		local st = D:Status(qid)
+		if st ~= "faction" and st ~= "other" then return qid, st end
+	end
+	return nil
+end
+
+function DQ:HasKey(k)
+	for _, qid in ipairs(self:KeyQuests(k)) do if Done(qid) then return true end end
+	local n = GetItemCount and ns.SafeCall(GetItemCount, k.item, true)
+	return (ns.Num(n) or 0) > 0
+end
+
+-- The keys this character can get, by level.
+function DQ:KeyList()
+	local out = {}
+	for _, k in ipairs(self.KEYS) do if self:KeyQuest(k) then out[#out + 1] = k end end
+	table.sort(out, function(a, b) return a.from < b.from end)
+	return out
+end
+
+-- The key a quest leads to: it gives the key, or it comes before the quest that does.
+-- Returns the key and whether this quest gives it.
+function DQ:KeyFor(qid)
+	if not qid then return nil end
+	if not keyChain then
+		keyChain = {}
+		local D = ns.QuestDB
+		local function Walk(q, k, depth, seen)
+			for _, pre in ipairs(Pres(q, D and D:Get(q))) do
+				if not seen[pre] then
+					seen[pre] = true
+					keyChain[pre] = keyChain[pre] or { key = k }
+					if depth < KEY_DEPTH then Walk(pre, k, depth + 1, seen) end
+				end
+			end
+		end
+		for _, k in ipairs(self.KEYS) do
+			for _, kq in ipairs(self:KeyQuests(k)) do
+				keyChain[kq] = { key = k, gives = true }
+				if D then Walk(kq, k, 1, { [kq] = true }) end
+			end
+		end
+	end
+	local c = keyChain[qid]
+	if c then return c.key, c.gives end
+	return nil
+end
+
+-- "gives the Shadowforge Key (Blackrock Depths)" or "leads to ...".
+function DQ:KeyNote(qid)
+	local k, gives = self:KeyFor(qid)
+	if not k then return nil end
+	return string.format("%s the %s (%s)", gives and "gives" or "leads to", k.name, k.dungeon)
+end
+
+-- Where a key stands for you: { key, have, quest, status, target, preInLog }.
+function DQ:KeyRows()
+	local D, out = ns.QuestDB, {}
+	for _, k in ipairs(self:KeyList()) do
+		local kq, st = self:KeyQuest(k)
+		local r = { key = k, quest = kq, status = st, have = self:HasKey(k) }
+		if not r.have and kq and D then
+			local q = D:Get(kq)
+			if st == "available" and q and q.m and q.x then
+				r.target = kq
+			elseif st == "available" or st == "locked" then
+				r.target, r.preInLog = FirstOpen(kq, 1, { [kq] = true })
+			end
+		end
+		out[#out + 1] = r
+	end
+	return out
+end
+
 -- The plan for the dungeons ahead, worked out every few seconds:
 --   picks    { qid, forQid, dungeon, pre } quests to pick up, dungeon quests and pre-quests
 --   wait     [qid] = dungeon   dungeon quests in your log, done in the dungeon
@@ -315,11 +432,12 @@ function DQ:Plan()
 	if self.plan and now - self.planAt < PLAN_TTL then return self.plan end
 	local plan = { picks = {}, wait = {}, prep = {}, rows = {}, byQuest = {} }
 	self.plan, self.planAt = plan, now
-	if not self:On() or not ns.QuestDB then return plan end
+	if not self:Active() or not ns.QuestDB then return plan end
+	local dungeonsOn = self:On()
 	local D = ns.QuestDB
 	local level = UnitLevel("player") or 1
 	local taken = {}
-	for _, d in ipairs(self:List()) do
+	for _, d in ipairs(dungeonsOn and self:List() or {}) do
 		local quests = self:QuestsFor(d.name)
 		local row = { name = d.name, from = d.from, to = d.to, inLog = 0, open = 0, pre = 0, later = 0, done = 0, total = 0 }
 		local active = self:Wanted(d.name) and level >= d.from - LEAD and level <= d.to
@@ -357,14 +475,44 @@ function DQ:Plan()
 		row.active = active
 		plan.rows[#plan.rows + 1] = row
 	end
+	-- Keys you don't have yet, from their level: ahead of the dungeon quests.
+	if self:KeysOn() then
+		for _, r in ipairs(self:KeyRows()) do
+			local k = r.key
+			if not r.have and r.quest and level >= k.from then
+				if r.target then
+					local pick = plan.byQuest[r.target]
+					if pick then
+						pick.key = pick.key or k
+					else
+						pick = { qid = r.target, forQid = r.quest, dungeon = k.dungeon, pre = r.target ~= r.quest, key = k }
+						taken[r.target] = true
+						plan.picks[#plan.picks + 1] = pick
+						plan.byQuest[r.target] = pick
+					end
+				end
+				-- The key quest or a quest before it, in your log: done first (unless it's done inside).
+				local inLog = (r.status == "log") and r.quest or r.preInLog
+				if inLog and not plan.wait[inLog] and not self:QuestDungeon(inLog) then
+					local prep = plan.prep[inLog]
+					if prep then prep.key = prep.key or k
+					else plan.prep[inLog] = { dungeon = k.dungeon, forQid = r.quest, key = k } end
+				end
+			end
+		end
+	end
 	return plan
 end
 
 -- What the guide says about a quest: a pickup for a dungeon, a quest that opens one, or a
 -- dungeon quest waiting for its dungeon. Nil when it is none of those.
 function DQ:Note(qid)
-	if not (qid and self:On()) then return nil end
+	if not (qid and self:Active()) then return nil end
 	local plan = self:Plan()
+	-- A quest that gives an instance key, or leads to one, says so first.
+	local keyNote = self:KeysOn() and self:KeyNote(qid)
+	if keyNote then return keyNote end
+	if not self:On() then return nil end
 	local pick = plan.byQuest[qid]
 	if pick then
 		return pick.pre and string.format("pre-quest for %s (%s)", self:Title(pick.forQid), pick.dungeon)
@@ -435,6 +583,21 @@ function DQ:Details(name)
 		return a.qid < b.qid
 	end)
 	return out
+end
+
+-- Go and get every instance key you can work on now: each one's next quest goes on the route.
+function DQ:GetAllKeys()
+	local n = 0
+	if not ns.Advisor then return 0 end
+	for _, r in ipairs(self:KeyRows()) do
+		if r.target and not ns.Advisor:IsGoingBack(r.target) then
+			ns.Advisor:GoBack(r.target, true, true)
+			n = n + 1
+		end
+	end
+	ns.Print(n > 0 and string.format("instance keys: %d quest%s on your route now.", n, n == 1 and "" or "s")
+		or "instance keys: nothing you can pick up right now.")
+	return n
 end
 
 local function Place(qid)
@@ -508,23 +671,7 @@ function DQ:QuestLine(r, ent, plan)
 	elseif r.status == "later" then
 		line.sub = "|cffff9933opens at level " .. (q.rl or q.l or "?") .. "|r"
 	elseif r.target then
-		local m, x, y, zone = Place(r.target)
-		line.m, line.x, line.y = m, x, y
-		local giver = ns.Quests:GiverName(r.target)
-		local where = (giver and ("from " .. giver) or "") .. (zone and ((giver and ", " or "in ") .. zone) or "")
-		if r.target == r.qid then
-			line.sub = "pick up " .. where
-		else
-			line.sub = "first: " .. self:Title(r.target) .. (where ~= "" and (" " .. where) or "")
-			line.navTitle = "Pick up: " .. self:Title(r.target)
-		end
-		line.canGet = true
-		line.going = AD and AD:IsGoingBack(r.target) or false
-		line.skipped = AD and AD:IsSkipped(r.target) or false
-		line.routed = (plan and plan.byQuest[r.target]) and true or false
-		if line.skipped then line.sub = line.sub .. "  ·  |cff999999skipped|r"
-		elseif line.going then line.sub = line.sub .. "  ·  |cff99ccffon your route|r"
-		elseif line.routed then line.sub = line.sub .. "  ·  |cff66ff66the route is getting it|r" end
+		self:PickupLine(line, r.target, r.target == r.qid, plan)
 	elseif r.preInLog then
 		line.sub = "first finish " .. self:Title(r.preInLog) .. " (in your log)"
 		local pe = ns.Quests.byID[r.preInLog]
@@ -535,7 +682,80 @@ function DQ:QuestLine(r, ent, plan)
 	local xp = AD and AD:XP(r.qid)
 	line.xp = (not line.done and xp and xp > 0) and xp or nil
 	line.navTitle = line.navTitle or line.title
+	-- An instance key it gives, or leads to.
+	local k, gives
+	if self:KeysOn() then k, gives = self:KeyFor(r.qid) end
+	if not k and r.target and self:KeysOn() then k = self:KeyFor(r.target) end
+	if k and not line.done then
+		line.sub = line.sub .. "  ·  |cffd8a8ff" .. (gives and "gives" or "leads to") .. " the " .. k.name .. "|r"
+		line.key = k
+	end
 	return line
+end
+
+-- The pickup part of a line: where to get the quest, and whether it's on the route.
+function DQ:PickupLine(line, target, isSelf, plan)
+	local AD = ns.Advisor
+	local m, x, y, zone = Place(target)
+	line.m, line.x, line.y = m, x, y
+	local giver = ns.Quests:GiverName(target)
+	local where = (giver and ("from " .. giver) or "") .. (zone and ((giver and ", " or "in ") .. zone) or "")
+	if isSelf then
+		line.sub = "pick up " .. (line.what and (line.what .. " ") or "") .. where
+	else
+		line.sub = "first: " .. self:Title(target) .. (where ~= "" and (" " .. where) or "")
+		line.navTitle = "Pick up: " .. self:Title(target)
+	end
+	line.canGet = true
+	line.going = AD and AD:IsGoingBack(target) or false
+	line.skipped = AD and AD:IsSkipped(target) or false
+	line.routed = (plan and plan.byQuest and plan.byQuest[target]) and true or false
+	if line.skipped then line.sub = line.sub .. "  ·  |cff999999skipped|r"
+	elseif line.going then line.sub = line.sub .. "  ·  |cff99ccffon your route|r"
+	elseif line.routed then line.sub = line.sub .. "  ·  |cff66ff66the route is getting it|r" end
+	return line
+end
+
+-- What a key's line says, for the Dungeons window's Instance keys: { title, sub, right, m, x, y, ... }
+function DQ:KeyLine(r, plan)
+	local k = r.key
+	local line = { title = k.name .. "  |cff999999(" .. k.dungeon .. ")|r", right = "from level " .. k.from }
+	if r.have then
+		line.sub, line.done = "|cff66ff66you have it|r", true
+		return line
+	end
+	local kq = r.quest
+	local q = ns.QuestDB and ns.QuestDB:Get(kq)
+	if r.status == "log" then
+		local e = ns.Quests.byID[kq]
+		line.sub = "|cff66ccffin your log|r: " .. self:Title(kq) .. ((e and e.complete) and ", ready to hand in" or "")
+		if e and e.pos then line.m, line.x, line.y = e.pos.m, e.pos.x, e.pos.y end
+	elseif r.status == "later" then
+		line.sub = "|cffff9933" .. self:Title(kq) .. " opens at level " .. ((q and (q.rl or q.l)) or "?") .. "|r"
+	elseif r.target then
+		line.what = self:Title(kq)
+		self:PickupLine(line, r.target, r.target == kq, plan)
+	elseif r.preInLog then
+		line.sub = "first finish " .. self:Title(r.preInLog) .. " (in your log), then " .. self:Title(kq)
+		local pe = ns.Quests.byID[r.preInLog]
+		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
+	else
+		line.sub = "|cff999999" .. self:Title(kq) .. ": needs an earlier quest NeverQuest can't place yet|r"
+	end
+	line.navTitle = line.navTitle or ("Key: " .. k.name)
+	return line
+end
+
+-- A dungeon's key, in a few words, or nil.
+function DQ:KeyText(name)
+	for _, k in ipairs(self:KeyList()) do
+		if k.dungeon == name and self:KeysOn() then
+			if self:HasKey(k) then return "Key: " .. k.name .. ", |cff66ff66you have it|r" end
+			local kq = self:KeyQuest(k)
+			return "Key: |cffd8a8ff" .. k.name .. "|r, from " .. (kq and self:Title(kq) or "a quest")
+		end
+	end
+	return nil
 end
 
 -- Go and get every quest of a dungeon you can pick up now (or the step that opens it): each one
@@ -671,6 +891,12 @@ ns:AddSlash("dungeons", function(rest)
 	elseif low == "list" then
 		for _, line in ipairs(DQ:StatusLines()) do ns.Print(line) end
 		return
+	elseif low == "keys" or low == "keys on" or low == "keys off" then
+		local on = (low == "keys") and not DQ:KeysOn() or low == "keys on"
+		DQ:SetKeysOn(on)
+		ns.Print(on and "instance keys: the route gets each one from its level, ahead of other quests."
+			or "instance keys: left to you. /nq dungeons keys brings them back.")
+		return
 	elseif rest ~= "" then
 		local name = DQ:ByName(rest)
 		if not name then ns.Print("no dungeon called " .. rest .. ". /nq dungeons list lists them.") return end
@@ -679,7 +905,7 @@ ns:AddSlash("dungeons", function(rest)
 		return
 	end
 	for _, line in ipairs(DQ:StatusLines()) do ns.Print(line) end
-end, "/nq dungeons [list | on | off | pick | <dungeon>] - the Dungeons window (every dungeon and its quests); list prints it in chat, pick chooses dungeons")
+end, "/nq dungeons [list | on | off | keys | pick | <dungeon>] - the Dungeons window (every dungeon and its quests, and the instance keys); list prints it in chat, keys switches key gathering, pick chooses dungeons")
 
 ---------------------------------------------------------------------------
 -- Events

@@ -49,6 +49,7 @@ local MAX_STOPS = 30
 local FLIGHT_MIN = 1200      -- yards apart before a flight is thought of (Route.lua's MIN_FLIGHT_TRIP)
 local FLIGHT_GAIN = 0.75     -- ...and it has to take under three quarters of the walk
 local FLY_SPEED, FLY_OVERHEAD = 30, 25  -- yards a second in the air; seconds to talk, take off and land
+local TALK = 8               -- of those, seconds at the flight master (Route.lua's TALK)
 local LEFT_BEHIND = 0.35     -- an unfinished quest in a zone you've moved on from and nearly outgrown counts for this share more
 local NEAR_PICKUP = 100      -- yards: a quest you may do, given this close to you or to the last stop here, is picked up whatever it's worth
 local NEAR_ROUTE = 60        -- ...and one this small a detour off the route, likewise
@@ -71,6 +72,7 @@ local STOP_WORK = 8         -- seconds to talk to an NPC
 local PICKUP_SHARE = 0.4    -- a pickup is worth part of its quest's XP: the rest comes later
 local AHEAD_SHARE = 0.8     -- a pickup in the zone you're heading to, planned before you get there
 local AHEAD_MAX = 6         -- of those, at most this many per zone, nearest first
+local KEY_FLOOR = 4         -- an instance key's quests are worth at least this many average quests
 local DUNGEON_SHARE = 1.0   -- a dungeon quest, or the pre-quest that opens it: worth the dungeon quest's XP
 local PREP_BOOST = 2.0      -- and doubled, so they're done before the dungeon (Dungeons.lua)
 local GOBACK = 6            -- a quest you chose to go back for from the missed list (Advisor.lua): next, unless something is right beside you
@@ -132,9 +134,19 @@ local function D(a, b)
 		local na, da = NearNode(a)
 		local nb, db = NearNode(b)
 		if na and nb and na ~= nb then
-			local hx, hy = na.cx - nb.cx, na.cy - nb.cy
+			-- Seconds in the air: your own timing of this flight when you've taken it, else an
+			-- estimate (Route.lua), worked out once per pair of masters for each route made.
+			na.air = na.air or {}
+			local air = na.air[nb]
+			if not air then
+				local hx, hy = na.cx - nb.cx, na.cy - nb.cy
+				local hop = sqrt(hx * hx + hy * hy)
+				local R = ns.Route
+				air = (R and R.FlightSecs and R.FlightSecs(na.name, nb.name, hop)) or (hop / FLY_SPEED + FLY_OVERHEAD - TALK)
+				na.air[nb] = air
+			end
 			-- (in yards of walking: the planner turns yards into seconds with DETOUR / speed)
-			fly = da + db + (FLY_OVERHEAD + sqrt(hx * hx + hy * hy) / FLY_SPEED) * flightSpeed / DETOUR
+			fly = da + db + (TALK + air) * flightSpeed / DETOUR
 			if fly >= d * FLIGHT_GAIN then fly = nil end
 		end
 	end
@@ -243,7 +255,7 @@ function P:Bundles(cont)
 	self.avgXP = avg
 	-- Dungeon quests (Dungeons.lua): what to pick up before the dungeons ahead, which quests in
 	-- your log open one, and which wait for the dungeon itself.
-	local dplan = ns.Dungeons and ns.Dungeons:On() and ns.Dungeons:Plan() or nil
+	local dplan = ns.Dungeons and ns.Dungeons:Active() and ns.Dungeons:Plan() or nil
 	local function WaitsForDungeon(e)
 		local d = dplan and not e.complete and dplan.wait[e.questID]
 		return d and not ns.Dungeons:Inside(d)
@@ -265,7 +277,10 @@ function P:Bundles(cont)
 			b.value = b.value * StyleWeight(e.questID, ns.Quests:ZoneOf(e), focus, e.complete)
 			if ns.Catchup then b.value = b.value * ns.Catchup:Weight(e.questID, e.complete, false) end
 			-- A quest that opens a dungeon quest you're gathering: done first.
-			if dplan and dplan.prep[e.questID] then b.value = b.value * PREP_BOOST end
+			if dplan and dplan.prep[e.questID] then
+				b.value = b.value * PREP_BOOST
+				if dplan.prep[e.questID].key then b.value = max(b.value, avg * KEY_FLOOR) end
+			end
 			if Back(e.questID) then b.value = b.value * GOBACK end
 			if e.complete then
 				-- Banked XP: a finished quest is worth less every level you gain past its level,
@@ -399,6 +414,8 @@ function P:DungeonBundles(bundles, cont, avg, dplan)
 			pcall(C_QuestLog.RequestLoadQuestByID, pick.forQid)
 		end
 		local worth = ((xp and xp > 0) and xp or avg) * DUNGEON_SHARE * PREP_BOOST
+		-- An instance key comes first: worth at least a few quests, however little its quest gives.
+		if pick.key then worth = max(worth, avg * KEY_FLOOR) end
 		local b = byQuest[pick.qid]
 		if b then
 			b.value = max(b.value, worth)

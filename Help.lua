@@ -79,11 +79,15 @@ Help.TOPICS = {
 		"",
 		Y .. "The Dungeons window" .. E,
 		Y .. "/nq dungeons" .. E .. " (or the minimap button's menu, or Quests tab > Show > Dungeon quests) opens it. On the left, every dungeon near your level, or all of them, each with a tick: ticked dungeons have their quests gathered by the route. Click a dungeon to see its quests on the right: who gives each one and where, the earlier quest that opens it, or whether it's in your log, opens at a later level, or is done.",
-		"Tick a quest to go and get it now: it goes on your route like a quest you went back for, whatever level the dungeon is. Get all does that for the whole dungeon, and Entrance points the arrow at it. Click a quest to point the arrow at its giver (one in your log points at the entrance); right-click to skip it or open it in your quest log.")
+		"Tick a quest to go and get it now: it goes on your route like a quest you went back for, whatever level the dungeon is. Get all does that for the whole dungeon, and Entrance points the arrow at it. Click a quest to point the arrow at its giver (one in your log points at the entrance); right-click to skip it or open it in your quest log.",
+		"",
+		Y .. "Instance keys" .. E,
+		"The keys a quest gives you (Shadowforge Key, Scepter of Celebras, Krol'dok Compound Key, Skeleton Key, Seal of Ascension) are gathered from each key's level, ahead of other quests: the quest that gives it, or the first open quest of its chain. Quests that lead to a key say so in the guide. The Dungeons window lists them first under Instance keys, with a tick each to go and get it now. To switch it off, untick " .. Y .. "Get instance keys first" .. E .. " (Options > Guide & Routes, or the setup wizard), the Instance keys tick in the Dungeons window, or use " .. Y .. "/nq dungeons keys" .. E .. "; it works apart from dungeon quests. Keys that only drop inside a dungeon aren't on the list.")
 	end },
 	{ key = "arrow", title = "Arrow and waypoints", text = function() return Lines(
 		Y .. "Waypoint arrow" .. E,
-		"Points at the guide's top step, your own waypoints (they come first), or your corpse after you release. It shows distance, ETA and coordinates, and when a target needs a special path it says what to do (enter a cave, take a tunnel, fly).",
+		"Points at the guide's top step, your own waypoints (they come first), or your corpse after you release. It shows distance, how long it takes and coordinates, and when a target needs a special path it says what to do (enter a cave, take a tunnel, fly).",
+		"Times are at your speed: on foot, and mounted too when you have a mount and it saves time. On a flight leg it adds the flight, and the \"then:\" line has the whole trip. Every flight you take is timed and counted down from then on; ~ means an estimate. " .. Y .. "/nq flights" .. E .. " lists the timed ones.",
 		"The arrow itself is NeverQuest's own art, drawn well above the size it shows at, so it stays clean at any size and at every angle. Four sizes under Options > Display & Maps, and the whole panel scales separately under Scale & Text.",
 		"",
 		"  Right-click: clear the current waypoint.  Shift+right-click: clear all.  Drag: move it.",
@@ -337,6 +341,18 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.19" .. E,
+		"  " .. Y .. "Travel times on the arrow" .. E .. ": how long it takes at your speed, standing still or not. On foot with a mount you've ridden, it says how long mounted too, when that saves time.",
+		"  On a flight leg it adds the flight (\"+ 1m 17s flight\") and the \"then:\" line has the whole trip: the walk to the flight master, the flight and the way from where you land.",
+		"  Every flight you take is timed, the ones you choose yourself too, for all your characters. From then on the arrow shows its own time and counts it down while you fly; a flight you haven't taken is estimated at the pace of the ones you have (~ marks an estimate). The route planner weighs flights by the same times. " .. Y .. "/nq flights" .. E .. " lists them.",
+		"  The switch is Options > Display & Maps > " .. Y .. "Travel times" .. E .. ".",
+		"",
+		Y .. "1.28.18" .. E,
+		"  " .. Y .. "Instance keys first" .. E .. ": the Shadowforge Key (Blackrock Depths), the Scepter of Celebras (Maraudon), the Krol'dok Compound Key, the Skeleton Key (Scholomance) and the Seal of Ascension (Upper Blackrock Spire). From each key's level the route picks up the quest that gives it, or the first open quest of its chain, ahead of other quests, and the quests of its chain in your log count for more. Once you have the key it stops.",
+		"  Quests that lead to a key say so in the guide (\"leads to the Shadowforge Key (Blackrock Depths)\", \"gives the ...\"), on hand-in steps too.",
+		"  The Dungeons window lists Instance keys first, with what to do next for each and a tick to go and get it now; a dungeon's own page names its key.",
+		"  It has its own switch, " .. Y .. "Get instance keys first" .. E .. " (Options > Guide & Routes, the setup wizard's dungeon page, the Instance keys tick in the Dungeons window, or " .. Y .. "/nq dungeons keys" .. E .. "): off means no key gathering and no key notes. It works with dungeon quests on or off.",
+		"",
 		Y .. "1.28.15" .. E,
 		"  " .. Y .. "The Dungeons window" .. E .. " (" .. Y .. "/nq dungeons" .. E .. ", the minimap button's menu, or Quests tab > Show > Dungeon quests): every dungeon near your level, or all of them, on the left, each with a tick for the route to gather its quests. Click one to see its quests on the right: who gives each one and where, the earlier quest that opens it, or whether it's in your log, opens later or is done.",
 		"  Tick a quest to go and get it now, whatever level the dungeon is; Get all does the whole dungeon. Click a quest to point the arrow at its giver, or Entrance to point at the dungeon. " .. Y .. "/nq dungeons list" .. E .. " prints the old summary in chat.",

@@ -392,6 +392,31 @@ local function Put(fs, text)
 	end
 end
 
+-- Travel times (arrow.showETA). Worked out from how fast you can go (running, mounted, in travel
+-- form) over the walk when the ground is known, so they hold still while you stand or turn,
+-- instead of from how fast you happen to be closing in. Whole seconds, -1 for none.
+local function Secs(v) return v and floor(v + 0.5) or -1 end
+
+-- Walk yards from you to a point on the map you're on, when the ground there is known.
+local function WalkTo(m, x, y)
+	local P = ns.Paths
+	if not (P and P.Yards) then return nil end
+	local pm, px, py = Nav.GetPlayerPosition()
+	if not pm or pm ~= m then return nil end
+	return P:Yards(m, px, py, x, y)
+end
+
+-- On foot with a mount you've ridden before: how long it'd take mounted, when that's a real saving.
+local function MountedSecs(yards, walk, onFoot)
+	local R = ns.Route
+	local mount = R.MountSpeed()
+	if not mount or not onFoot or R.Mounted() or (IsIndoors and ns.SafeCall(IsIndoors)) then return nil end
+	if mount < R.GroundSpeed() * 1.15 then return nil end
+	local t = R.GroundSecs(yards, walk, mount) + R.MOUNT_CAST
+	if onFoot - t < 10 then return nil end
+	return t
+end
+
 local function CreateArrow()
 	local f = CreateFrame("Button", "NeverQuestArrow", UIParent)
 	f:SetSize(150, 110)
@@ -421,7 +446,7 @@ local function CreateArrow()
 
 	f.next = f:CreateFontString(nil, "OVERLAY", "NeverQuestFontSmall")
 	f.next:SetPoint("TOP", f.dist, "BOTTOM", 0, -2)
-	f.next:SetWidth(260)
+	f.next:SetWidth(320)
 	f.next:SetWordWrap(false)
 	f.next:SetTextColor(0.75, 0.75, 0.75)
 
@@ -444,6 +469,9 @@ local function CreateArrow()
 		GameTooltip:AddLine("Right-click: clear this waypoint", 1, 1, 1)
 		GameTooltip:AddLine("Shift+Right-click: clear all /way waypoints", 1, 1, 1)
 		GameTooltip:AddLine("Drag: move (unless locked)", 1, 1, 1)
+		if ns.db.arrow.showETA then
+			GameTooltip:AddLine("Times are at your speed, mounted if you have a mount; ~ means an estimate. Flight times are timed on your own flights.", 0.75, 0.75, 0.75, true)
+		end
 		-- The arrow already shows where it points; in one-line mode hovering shows nothing.
 		ns.TipShow(false)
 	end)
@@ -524,25 +552,25 @@ local function CreateArrow()
 				self.distKey, self.distYards = "fly", finalYards
 				Put(self.dist, finalDist and (ns.Yards(finalDist) .. " to go") or "")
 			end
-			if self.thenFor ~= finalTitle or self.thenYards ~= -2 then
-				self.thenFor, self.thenYards = finalTitle, -2
-				Put(self.next, "then: " .. finalTitle)
+			-- The whole trip: the rest of the flight, then from where you land to the target.
+			local total
+			local dest = leg.dest
+			if ns.db.arrow.showETA and leg.left and dest and dest.m then
+				local after = Nav.DistanceBetween(dest.m, dest.x, dest.y, wp.m, wp.x, wp.y)
+				if after and after < math.huge then total = leg.left + ns.Route.GroundSecs(after) end
+			end
+			local secs = Secs(total)
+			if self.thenFor ~= finalTitle or self.thenYards ~= -2 or self.thenSecs ~= secs then
+				self.thenFor, self.thenYards, self.thenSecs = finalTitle, -2, secs
+				Put(self.next, "then: " .. finalTitle .. (total and ("  (~" .. ns.Duration(total) .. " in all)") or ""))
 			end
 			return
 		end
 		local aimM, aimX, aimY = wp.m, wp.x, wp.y
 		local viaLeg = leg and leg.m and true or false
 		if viaLeg then aimM, aimX, aimY = leg.m, leg.x, leg.y end
-		if aimM ~= Nav.aimM or aimX ~= Nav.aimX or aimY ~= Nav.aimY then
-			Nav.aimM, Nav.aimX, Nav.aimY = aimM, aimX, aimY
-			Nav.speed, Nav.lastDist, Nav.lastTime = 0, nil, nil
-		end
 		if leg then
 			Put(self.title, leg.text or "Next waypoint")
-			if self.thenFor ~= finalTitle or self.thenYards ~= finalYards then
-				self.thenFor, self.thenYards = finalTitle, finalYards
-				Put(self.next, "then: " .. finalTitle .. (finalDist and ("  (" .. ns.Yards(finalDist) .. ")") or ""))
-			end
 		else
 			Put(self.title, finalTitle)
 			Put(self.next, "")
@@ -555,6 +583,10 @@ local function CreateArrow()
 		if not dist then
 			self.tex:Hide()
 			self.distKey = nil
+			if leg and (self.thenFor ~= finalTitle or self.thenYards ~= finalYards or self.thenSecs ~= -1) then
+				self.thenFor, self.thenYards, self.thenSecs = finalTitle, finalYards, -1
+				Put(self.next, "then: " .. finalTitle .. (finalDist and ("  (" .. ns.Yards(finalDist) .. ")") or ""))
+			end
 			if elsewhere or finalElsewhere then
 				local cont = Nav.GetContinentMap(wp.m)
 				Put(self.dist, "On " .. (cont and Nav.MapName(cont) or "another continent") .. ": take a boat, zeppelin or portal")
@@ -584,21 +616,56 @@ local function CreateArrow()
 			self.tex:Hide()
 		end
 
-		-- Smoothed approach speed for the ETA.
-		local now = GetTime()
-		if Nav.lastDist and Nav.lastTime and now - Nav.lastTime >= 0.5 then
-			local v = (Nav.lastDist - dist) / (now - Nav.lastTime)
-			Nav.speed = (Nav.speed or 0) * 0.7 + v * 0.3
-			Nav.lastDist, Nav.lastTime = dist, now
-		elseif not Nav.lastDist then
-			Nav.lastDist, Nav.lastTime = dist, now
+		-- How long: to what the arrow points at, mounted instead when that'd save time, the
+		-- flight when it's a flight leg, and the whole trip for the "then:" line.
+		local eta, mounted, air, timed, total
+		if ns.db.arrow.showETA then
+			local R = ns.Route
+			local speed = R.GroundSpeed()
+			local walk = WalkTo(aimM, aimX, aimY)
+			eta = R.GroundSecs(dist, walk, speed)
+			mounted = MountedSecs(dist, walk, eta)
+			local here = mounted or eta
+			if leg and leg.kind == "flight" and leg.node and leg.dest then
+				local a, b = leg.node, leg.dest
+				-- Looked up once per leg (the route hands out a new leg when anything changes).
+				if leg.air == nil then
+					local hop = (a.m and b.m) and Nav.DistanceBetween(a.m, a.x, a.y, b.m, b.x, b.y) or nil
+					local secs, wasTimed = R.FlightSecs(a.name, b.name, hop)
+					leg.air, leg.timed = secs or false, wasTimed
+				end
+				air, timed = leg.air or nil, leg.timed
+				if air and b.m then
+					local after = Nav.DistanceBetween(b.m, b.x, b.y, wp.m, wp.x, wp.y)
+					if after and after < math.huge then total = here + R.TALK + air + R.GroundSecs(after, nil, R.MountSpeed() or speed) end
+				end
+			elseif viaLeg then
+				local after = Nav.DistanceBetween(aimM, aimX, aimY, wp.m, wp.x, wp.y)
+				if after and after < math.huge then total = here + R.GroundSecs(after, nil, mounted and R.MountSpeed() or speed) end
+			end
 		end
-		local eta = ns.db.arrow.showETA and (Nav.speed or 0) > 1 and (dist / Nav.speed) or nil
 		-- Shown to the yard and to the second, so that is how often the text is rebuilt.
-		local yards, secs = floor(dist + 0.5), eta and floor(eta + 0.5) or -1
-		if self.distKey ~= "go" or self.distYards ~= yards or self.distSecs ~= secs then
-			self.distKey, self.distYards, self.distSecs = "go", yards, secs
-			Put(self.dist, ns.Yards(dist) .. (eta and ("  ~" .. ns.Duration(eta)) or ""))
+		local yards, secs, msecs, fsecs = floor(dist + 0.5), Secs(eta), Secs(mounted), Secs(air)
+		if self.distKey ~= "go" or self.distYards ~= yards or self.distSecs ~= secs or self.distMount ~= msecs or self.distFly ~= fsecs then
+			self.distKey, self.distYards, self.distSecs, self.distMount, self.distFly = "go", yards, secs, msecs, fsecs
+			local text = ns.Yards(dist)
+			if eta then text = text .. "  ~" .. ns.Duration(eta) end
+			if mounted then text = text .. "  (" .. ns.Duration(mounted) .. " mounted)" end
+			if air then text = text .. "  +  " .. (timed and "" or "~") .. ns.Duration(air) .. " flight" end
+			Put(self.dist, text)
+		end
+		if leg then
+			local tsecs = Secs(total)
+			if self.thenFor ~= finalTitle or self.thenYards ~= finalYards or self.thenSecs ~= tsecs then
+				self.thenFor, self.thenYards, self.thenSecs = finalTitle, finalYards, tsecs
+				local how
+				if total and leg.kind == "flight" then
+					how = "~" .. ns.Duration(total) .. " in all"
+				elseif finalDist then
+					how = ns.Yards(finalDist) .. (total and (", ~" .. ns.Duration(total) .. " in all") or "")
+				end
+				Put(self.next, "then: " .. finalTitle .. (how and ("  (" .. how .. ")") or ""))
+			end
 		end
 
 		local remaining = leg and finalDist or dist
