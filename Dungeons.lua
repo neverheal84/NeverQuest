@@ -356,7 +356,8 @@ end
 
 function DQ:HasKey(k)
 	for _, qid in ipairs(self:KeyQuests(k)) do if Done(qid) then return true end end
-	local n = GetItemCount and ns.SafeCall(GetItemCount, k.item, true)
+	local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+	local n = count and ns.SafeCall(count, k.item, true)
 	return (ns.Num(n) or 0) > 0
 end
 

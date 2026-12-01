@@ -176,7 +176,9 @@ function U:QuestItemSlots()
 		local objectives = ns.SafeCall(C_QuestLog.GetQuestObjectives, e.questID)
 		for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
 			if o.type == "item" and type(o.text) == "string" and not ns.IsSecret(o.text) then
-				wants[#wants + 1] = { text = o.text:lower(), qid = e.questID }
+				-- "Gnoll Paw: 2/5", or "2/5 Gnoll Paw" on clients that put the count first.
+				local named = ns.Bank and ns.Bank.ItemName(o.text)
+				wants[#wants + 1] = { text = o.text:lower(), name = named and named:lower() or nil, qid = e.questID }
 			end
 		end
 		if e.item and e.item.id then wants[#wants + 1] = { id = e.item.id, qid = e.questID } end
@@ -186,7 +188,7 @@ function U:QuestItemSlots()
 		local name = type(info.itemName) == "string" and not ns.IsSecret(info.itemName) and info.itemName:lower() or nil
 		for _, w in ipairs(wants) do
 			-- The objective reads "<item name>: 2/5".
-			if (w.id and w.id == info.itemID) or (name and w.text and w.text:sub(1, #name + 1) == name .. ":") then
+			if (w.id and w.id == info.itemID) or (name and (w.name == name or (w.text and w.text:sub(1, #name + 1) == name .. ":"))) then
 				by[w.qid] = (by[w.qid] or 0) + 1
 				total = total + 1
 				break
@@ -305,6 +307,8 @@ end
 
 -- Which quest holds which items depends on the log too.
 ns:RegisterEvent("QUEST_LOG_UPDATE", function() U.bagCache = nil end)
+-- (and once the log has been read again: the cache may have been rebuilt from the old log)
+ns:RegisterMessage("QUESTS_UPDATED", function() U.bagCache = nil end)
 
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 	U.bagCache = nil

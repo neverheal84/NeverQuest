@@ -836,6 +836,47 @@ function L:NextInChain(questID)
 	return known or nil
 end
 
+-- Bankers QuestieDB knows (subName "Banker", or the banker NPC flag), friendly to side ("A" or
+-- "H"; any when nil), as spots { m, x, y, name, npcID }. Every NPC is read in the background, a
+-- few hundred a frame; done(spots) when finished. False when QuestieDB can't list its NPCs.
+function L:FindBankers(side, done)
+	local l = self:Get()
+	local ND = l and l.Npc
+	if type(ND) ~= "table" or type(ND.GetAllIds) ~= "function" then return false end
+	local ok, ids = pcall(ND.GetAllIds)
+	if not ok or type(ids) ~= "table" then return false end
+	local out, i = {}, 1
+	-- The banker flag's value differs between game flavors (256 or 131072): QuestieDB's own
+	-- constant for this client, or none, and then only the "Banker" title counts.
+	local bit = ns.Num(type(l.Enum) == "table" and type(l.Enum.npcFlags) == "table" and l.Enum.npcFlags.BANKER)
+	if bit and bit <= 0 then bit = nil end
+	local function step()
+		if InCombatLockdown() then ns.After(2, step) return end
+		local began = debugprofilestop and debugprofilestop()
+		for n = 1, 400 do
+			if began and n > 20 and debugprofilestop() - began > 4 then break end
+			local id = ns.Num(ids[i])
+			if not id then
+				L:ReleaseCache()
+				if done then done(out) end
+				return
+			end
+			i = i + 1
+			local sub = Field("Npc", id, "subName")
+			local flags = ns.Num(Field("Npc", id, "npcFlags")) or 0
+			if sub == "Banker" or (bit and flags % (bit * 2) >= bit) then
+				local f = Field("Npc", id, "friendlyToFaction")
+				if not side or type(f) ~= "string" or f == "" or f:find(side, 1, true) then
+					Places(id, Name("Npc", id), out)
+				end
+			end
+		end
+		ns.After(0.05, step)
+	end
+	step()
+	return true
+end
+
 -- Every quest number QuestieDB has a row for, ascending.
 function L:QuestIds()
 	local l = self:Get()

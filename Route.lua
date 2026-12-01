@@ -426,16 +426,32 @@ end
 
 -- Which flight you chose at the flight map, so any flight is timed and counted down, not only
 -- the ones the route suggested. The master you're at is the known one nearest you.
+-- The flight map and the world map can name a master a little differently ("Goldshire, Elwynn"
+-- and "Goldshire, Elwynn Forest"): the same name, or failing that the only one with the same
+-- place before the comma.
 local function NodeNamed(nodes, name)
 	for _, n in ipairs(nodes) do if n.name == name then return n end end
+	local place = name:match("^([^,]+)")
+	local found
+	for _, n in ipairs(nodes) do
+		if type(n.name) == "string" and n.name:match("^([^,]+)") == place then
+			if found then return nil end
+			found = n
+		end
+	end
+	return found
 end
+local AT_MASTER = 200   -- yards: the master you're flying from is one you're standing at
 function R.OnTakeTaxi(slot)
 	local name = TaxiNodeName and Text(ns.SafeCall(TaxiNodeName, slot))
 	if not name then return end
 	local pm, px, py = ns.Nav.GetPlayerPosition()
 	local cont = pm and ns.Nav.GetContinentMap(pm)
 	local nodes = cont and R.KnownNodes(cont) or {}
-	local from = pm and Nearest(nodes, pm, px, py)
+	local from, fromD
+	if pm then from, fromD = Nearest(nodes, pm, px, py) end
+	-- (a flight from a master that isn't among the ones known isn't timed under another's name)
+	if not fromD or fromD > AT_MASTER then from = nil end
 	local to = NodeNamed(nodes, name) or { name = name }
 	R.taking = { from = from, to = to, at = GetTime() }
 end

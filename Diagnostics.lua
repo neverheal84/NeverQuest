@@ -234,6 +234,8 @@ function D:Check()
 	local paused = {}
 	for name in pairs(ns.paused) do table.insert(paused, name) end
 	Line(out, #paused == 0 and "OK" or "FAIL", "Paused features", #paused == 0 and "none" or table.concat(paused, ", "))
+	local unknown = ns.unknownEvents or {}
+	if #unknown > 0 then Line(out, "WARN", "Events this client lacks", table.concat(unknown, ", ") .. " (the features that wait for them won't act)") end
 	Line(out, #ns.db.errors == 0 and "OK" or "WARN", "Errors logged", #ns.db.errors == 0 and "none" or (#ns.db.errors .. " (see /nq report)"))
 	return out
 end
@@ -274,6 +276,7 @@ function D:Report()
 	local paused = {}
 	for name in pairs(ns.paused) do table.insert(paused, name) end
 	table.insert(lines, "Paused: " .. (#paused > 0 and table.concat(paused, ", ") or "none"))
+	if ns.unknownEvents and #ns.unknownEvents > 0 then table.insert(lines, "Events this client lacks: " .. table.concat(ns.unknownEvents, ", ")) end
 	table.insert(lines, "")
 	if #db.errors == 0 then
 		table.insert(lines, "No errors logged.")

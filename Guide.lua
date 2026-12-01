@@ -108,6 +108,9 @@ function G:MakeStep(kind, e)
 		end
 		local party = cfg.partyInSteps and ns.Party and ns.Party:Summary(e.questID)
 		if party then table.insert(parts, "|cff66ccffparty: " .. party .. "|r") end
+		-- (1.28.22) Some of what it collects is in your bank.
+		local banked = ns.Bank and ns.Bank:ForQuest(e.questID)
+		if banked then table.insert(parts, "|cff66ccffin your bank: " .. ns.Bank:Text(banked) .. "|r") end
 	end
 	local chain = cfg.chains and ((ns.Chains and ns.Chains:Label(e.questID)) or (ns.QuestSpots and ns.QuestSpots:ChainLabel(e)))
 	if chain then table.insert(parts, "|cffc8a2ff" .. chain .. "|r") end
@@ -240,6 +243,15 @@ function G:BuildPlanned(steps, plan)
 			elseif stop.kind == "turnin" and not stop.e.dist then
 				local d = ns.Nav.Distance(stop.m, stop.x, stop.y)
 				s.right = d and ns.Yards(d) or s.right
+			elseif stop.bank then
+				-- (1.28.22) Everything this quest still needs is in your bank.
+				s.key = stop.key
+				s.bank = true
+				s.title = "Bank: take " .. ns.Bank:Text(stop.bank)
+				s.sub = "for " .. (stop.e.title or "your quest") .. "  ·  |cff66ccff" .. (stop.bankName or "nearest bank") .. ": it's all in your bank|r"
+				s.color = { 0.55, 0.85, 1 }
+				local d = ns.Nav.Distance(stop.m, stop.x, stop.y)
+				s.right = d and ns.Yards(d) or ""
 			end
 			table.insert(steps, s)
 		end

@@ -343,7 +343,18 @@ function P:Bundles(cont)
 				-- (the dungeon planner, Dungeons.lua, says when to run it).
 				-- (Quests:Inside. One with a marker of its own, away from the NPC, keeps its stop.)
 				local inside = ns.Quests:Inside(e)
-				local s1 = not inside and Stop("objective", e.questID, e, e.pos, cont, WorkFor(e))
+				-- (1.28.22) Everything it still needs is in your bank: it's done at the nearest bank.
+				local bankSpot, bankItems
+				if ns.Bank then bankSpot, bankItems = ns.Bank:Covers(e.questID) end
+				local s1 = bankSpot and Stop("objective", e.questID, e, bankSpot, cont, ns.Bank.WORK, { bank = bankItems, bankName = bankSpot.name, key = "bank:" .. e.questID })
+				if s1 then
+					table.insert(b.stops, s1)
+					local spot = ns.Quests:TurnInSpot(e.questID)
+					if spot and spot.source == "zone" then spot = nil end
+					local s2 = spot and Stop("turnin", e.questID, e, spot, cont, STOP_WORK, { predicted = true, key = "then:" .. e.questID })
+					if s2 then table.insert(b.stops, s2) end
+				end
+				s1 = not s1 and not inside and Stop("objective", e.questID, e, e.pos, cont, WorkFor(e)) or nil
 				if s1 then
 					table.insert(b.stops, s1)
 					if e.pos.waypoint then b.value = b.value * 0.8 end  -- the real area is past this point

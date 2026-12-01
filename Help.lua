@@ -341,6 +341,12 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.24" .. E,
+		"  " .. Y .. "Quest items in your bank" .. E .. ": NeverQuest remembers what's in your bank each time you open it. At the bank it lists what to take for the quests in your log (\"8 Linen Cloth for Cloth for the Hungry, enough to finish it\"), and items there that start a quest.",
+		"  The guide notes \"in your bank: 5 Linen Cloth\" on a quest that collects something you've banked. When everything a quest still needs is in your bank, the route sends you to the nearest bank for it instead of out to farm (the banks you've opened, and the bankers QuestieDB knows). It only ever sends you for items it saw in your bank on your last visit: never before you've opened your bank, and never for something that isn't there or that you've taken out.",
+		"  The switch is Options > Guide & Routes > " .. Y .. "Check my bank for quest items" .. E .. ", or " .. Y .. "/nq bank on" .. E .. " / " .. Y .. "off" .. E .. "; " .. Y .. "/nq bank" .. E .. " shows what it knows.",
+		"  " .. Y .. "Sturdier" .. E .. ": an instance key you already hold (in your bags or bank) is no longer gathered again. A flight is only timed from a flight master you're standing at, and the flight map's shorter names find the same master. Quest items are matched to their quests on clients that write objectives count first (\"2/10 Linen Cloth\"). A game event this client doesn't have can no longer stop part of the addon loading (/nq check lists any).",
+		"",
 		Y .. "1.28.21" .. E,
 		"  " .. Y .. "Dungeon quests stay off the route" .. E .. ": a dungeon quest in your log whose work is inside the dungeon no longer turns into a stop at the dungeon's door once you're past the dungeon's levels, or when the dungeon is unticked or dungeon quests are off. The game's waypoint for it points at the entrance, and that sent players back across the map (from Camp Taurajo to Blackfathom Deeps at 27, and round again). The guide lists it under later; inside the dungeon it's routed as usual, and once it's done the hand-in is a stop.",
 		"  " .. Y .. "No quests from the other faction's capitals" .. E .. ": a quest whose giver stands in Stormwind, Ironforge or Darnassus is never offered to the Horde, nor one in Orgrimmar, Thunder Bluff or the Undercity to the Alliance, even where QuestieDB marks the giver as friendly to both (In Search of Thaelrid sent Horde characters to Darnassus).",

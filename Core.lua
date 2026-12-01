@@ -41,6 +41,7 @@ local DEFAULTS = {
 	guide  = { autoTrack = true, showGray = false, nearbyYards = 200, maxOffers = 4,
 	           profile = true, milestones = true, dungeonTips = true,
 	           dungeonQuests = true, dungeonSkip = {}, dungeonKeys = true,   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
+	           bankScan = true,   -- Bank.lua: remember your bank and use what's in it for your quests
 	           bagFreePct = 15,   -- Upkeep.lua/Planner.lua: below this share of free bag space, quests holding items are handed in sooner (0 = off)
 	           style = "optimized", planner = true, chains = true, planPickups = true, showPredicted = true, routeSummary = true, learnPace = true, walk = true,
 	           nearbyFirst = true, zoneAdvice = true, outleveledTip = true, restedTip = true,
@@ -212,10 +213,16 @@ local function Dispatch(where, list, ...)
 	for i = 1, #list do ns.Call(where, list[i], ...) end
 end
 
+-- An event this client doesn't have makes the game's RegisterEvent throw, which would stop the
+-- rest of the file that asked from loading. It's noted instead (/nq report lists them), and
+-- that handler simply never runs.
+ns.unknownEvents = {}
 function ns:RegisterEvent(event, fn)
 	if not eventHandlers[event] then
 		eventHandlers[event] = {}
-		eventFrame:RegisterEvent(event)
+		if not pcall(eventFrame.RegisterEvent, eventFrame, event) then
+			ns.unknownEvents[#ns.unknownEvents + 1] = event
+		end
 	end
 	table.insert(eventHandlers[event], fn)
 end
