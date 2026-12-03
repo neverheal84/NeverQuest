@@ -12,6 +12,7 @@
 -- bags, and steps you tick yourself (right-click a step in the Raids tab).
 
 local ADDON, ns = ...
+local TR = ns.L
 local A = { lastCount = {} }
 ns.Attune = A
 
@@ -262,10 +263,10 @@ end
 ns:RegisterMessage("ATTUNE_STEP", function(_, att, p, slot)
 	if not ns.db.alerts.complete then return end
 	if p.complete then
-		ns.Alert(att.raid .. ": attuned!", 0.85, 0.7, 1)
+		ns.Alert(ns.Lf("%s: attuned!", att.raid), 0.85, 0.7, 1)
 		ns.PlaySound(SOUNDKIT.UI_70_ARTIFACT_FORGE_TRAIT_RANKUP or SOUNDKIT.IG_QUEST_LIST_COMPLETE)
 	else
-		ns.Alert(string.format("%s attunement: %d of %d done", att.raid, p.count, p.total), 0.85, 0.7, 1)
+		ns.Alert(ns.Lf("%s attunement: %d of %d done", att.raid, p.count, p.total), 0.85, 0.7, 1)
 	end
 end)
 
@@ -359,7 +360,7 @@ local function Detail(slot)
 	local step = slot.step
 	local who = Giver(slot) or step.from or "?"
 	local parts = { who .. ", " .. step.where, step.what }
-	if step.group then table.insert(parts, "|cffff8040Group: " .. step.group .. "|r") end
+	if step.group then table.insert(parts, "|cffff8040" .. ns.Lf("Group: %s", step.group) .. "|r") end
 	return table.concat(parts, "  ·  ")
 end
 
@@ -372,13 +373,13 @@ function A:Items(faction)
 		table.insert(items, {
 			key = "att:" .. att.key, attune = att, icon = "Raid",
 			title = string.format("%s: %s (%s)", att.raid, att.reward, att.faction),
-			sub = att.about .. (not mine and "" or saved.follow and "  ·  |cff66ff66following in the guide|r (click to stop)" or "  ·  click to follow in the guide"),
+			sub = att.about .. (not mine and "" or "  ·  " .. (saved.follow and TR["|cff66ff66following in the guide|r (click to stop)"] or TR["click to follow in the guide"])),
 			right = p.complete and "|cff66ff66attuned|r" or string.format("%d/%d", p.count, p.total),
 			color = { 0.85, 0.7, 1 },
 		})
 		for i, slot in ipairs(p.slots) do
 			local isCurrent = i == p.current
-			local state = p.done[i] and "|cff66ff66done|r" or (i == p.inLog and "|cffffd100on it|r") or (isCurrent and "|cffffd100next|r") or ""
+			local state = p.done[i] and "|cff66ff66done|r" or (i == p.inLog and TR["|cffffd100on it|r"]) or (isCurrent and "|cffffd100next|r") or ""
 			local npc = TargetFor(slot, i == p.inLog)
 			local m, x, y = AimFor(slot, npc)
 			table.insert(items, {
@@ -393,7 +394,7 @@ function A:Items(faction)
 	end
 	for _, r in ipairs(self.OPEN) do
 		table.insert(items, { key = "att:open:" .. r.raid, icon = "Raid",
-			title = r.raid .. ": no attunement", sub = r.about, right = "|cff66ff66open|r", color = { 0.85, 0.7, 1 } })
+			title = ns.Lf("%s: no attunement", r.raid), sub = r.about, right = "|cff66ff66" .. TR["open"] .. "|r", color = { 0.85, 0.7, 1 } })
 	end
 	return items
 end
@@ -410,7 +411,7 @@ function A:GuideStep()
 	local npc = TargetFor(slot, onIt)
 	local s = { kind = "objective", key = "attune:" .. att.key .. ":" .. p.current, attuneFor = att.key,
 		title = string.format("%s: %s", att.raid, A.SlotTitle(slot)),
-		sub = string.format("Step %d of %d  ·  %s", p.current, p.total, Detail(slot)),
+		sub = ns.Lf("Step %d of %d  ·  %s", p.current, p.total, Detail(slot)),
 		npc = npc, color = { 0.85, 0.7, 1 } }
 	-- On the quest already: aim where the game puts it.
 	for _, e in ipairs(ns.Quests.log) do
@@ -437,8 +438,8 @@ function A:GuideTip(level)
 		local p = self:Progress(att)
 		if not p.complete and not (Char()[att.key] or {}).dismissed then
 			return { kind = "tip", icon = "Raid", key = "tip:attune:" .. att.key, followAttune = att.key,
-				title = string.format("%s attunement: %d of %d done", att.raid, p.count, p.total),
-				sub = "Click to add its next step to your guide. The Raids tab lists every step.", color = { 0.85, 0.7, 1 } }
+				title = ns.Lf("%s attunement: %d of %d done", att.raid, p.count, p.total),
+				sub = TR["Click to add its next step to your guide. The Raids tab lists every step."], color = { 0.85, 0.7, 1 } }
 		end
 	end
 end
@@ -455,7 +456,7 @@ function A:StatusText()
 		table.insert(out, string.format("%s %s%s", att.raid, p.complete and "attuned" or (p.count .. "/" .. p.total),
 			saved.follow and " (following)" or ""))
 	end
-	return #out > 0 and table.concat(out, ", ") or "none for your faction"
+	return #out > 0 and table.concat(out, ", ") or TR["none for your faction"]
 end
 
 ns:AddSlash("raids", function(arg)

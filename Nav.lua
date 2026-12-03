@@ -1,6 +1,7 @@
 -- NeverQuest Nav: waypoint arrow, /way command and position math.
 
 local ADDON, ns = ...
+local TR = ns.L
 local Nav = {}
 ns.Nav = Nav
 
@@ -149,7 +150,13 @@ local function BuildZoneIndex()
 	end
 end
 
-function Nav.FindZone(name)
+-- Read the game's map names again (tests; the names don't change while you play).
+function Nav.ForgetZones() zoneIndex = nil end
+
+-- strict: only the same name (or the same but for "The", spaces and punctuation), not the
+-- nearest-starting one.
+function Nav.FindZone(name, strict)
+	if type(name) ~= "string" then return nil end
 	if not zoneIndex then BuildZoneIndex() end
 	name = name:lower():gsub("^%s+", ""):gsub("%s+$", "")
 	local exact = zoneIndex.byName[name]
@@ -158,6 +165,7 @@ function Nav.FindZone(name)
 	if norm == "" then return nil end
 	local same = zoneIndex.byNorm[norm]
 	if same then return same.id end
+	if strict then return nil end
 	local best, bestLen
 	for key, entry in pairs(zoneIndex.byNorm) do
 		if key:sub(1, #norm) == norm and (not bestLen or #key < bestLen) then
@@ -203,7 +211,7 @@ function Nav:CorpseTarget()
 				local d = Nav.Distance(id, x, y)
 				local close = d and d <= RESURRECT_YARDS
 				self.corpse = { m = id, x = x, y = y, src = "corpse", key = "corpse", arrive = false,
-					title = close and "Your corpse: close enough to resurrect" or "Your corpse" }
+					title = close and TR["Your corpse: close enough to resurrect"] or TR["Your corpse"] }
 				return self.corpse
 			end
 		end
@@ -218,7 +226,7 @@ end
 function Nav:AddUser(m, x, y, title, silent)
 	table.insert(ns.char.waypoints, { m = m, x = x, y = y, title = title, src = "user", arrive = true })
 	if not silent then
-		ns.Print(string.format("waypoint added: %s %.1f, %.1f%s", Nav.MapName(m), x * 100, y * 100, title and (" (" .. title .. ")") or ""))
+		ns.Print(ns.Lf("waypoint added: %s %.1f, %.1f%s", Nav.MapName(m), x * 100, y * 100, title and (" (" .. title .. ")") or ""))
 	end
 	self:Update()
 	return #ns.char.waypoints
@@ -232,9 +240,9 @@ function Nav:MakeClosestActive()
 		local d = Nav.Distance(wp.m, wp.x, wp.y)
 		if d and (not bestDist or d < bestDist) then best, bestDist = i, d end
 	end
-	if not best then return ns.Print("no reachable waypoints on this continent.") end
+	if not best then return ns.Print(TR["no reachable waypoints on this continent."]) end
 	if best > 1 then table.insert(q, 1, table.remove(q, best)) end
-	ns.Print(string.format("heading to the closest waypoint (%s).", ns.Yards(bestDist)))
+	ns.Print(ns.Lf("heading to the closest waypoint (%s).", ns.Yards(bestDist)))
 	self:Update()
 end
 
@@ -281,7 +289,7 @@ function Nav:Arrived(wp)
 	if ns.db.arrow.sound then ns.PlaySound(SOUNDKIT.MAP_PING) end
 	if wp.src == "user" then
 		table.remove(ns.char.waypoints, 1)
-		ns.Print("arrived" .. (wp.title and (": " .. wp.title) or "."))
+		ns.Print(wp.title and ns.Lf("arrived: %s", wp.title) or TR["arrived."])
 	else
 		self.guideTarget = nil
 		ns:SendMessage("NAV_ARRIVED", wp)
@@ -348,7 +356,7 @@ end
 ns:RegisterEvent("PLAYER_DEAD", DeathChanged)
 ns:RegisterEvent("PLAYER_ALIVE", function()
 	DeathChanged()
-	if ns.ready and ns.db.arrow.corpse and Nav.corpse then ns.Print("the arrow points to your corpse.") end
+	if ns.ready and ns.db.arrow.corpse and Nav.corpse then ns.Print(TR["the arrow points to your corpse."]) end
 end)
 ns:RegisterEvent("PLAYER_UNGHOST", DeathChanged)
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() ns.After(1, DeathChanged) end)
@@ -368,7 +376,7 @@ ns:RegisterEvent("USER_WAYPOINT_UPDATED", function()
 	for _, wp in ipairs(ns.char.waypoints) do
 		if wp.m == point.uiMapID and math.abs(wp.x - x) < 0.002 and math.abs(wp.y - y) < 0.002 then return end
 	end
-	table.insert(ns.char.waypoints, 1, { m = point.uiMapID, x = x, y = y, title = "Map pin", src = "user", arrive = true })
+	table.insert(ns.char.waypoints, 1, { m = point.uiMapID, x = x, y = y, title = TR["Map pin"], src = "user", arrive = true })
 	Nav.ownsUserWaypoint = true
 	Nav.appliedKey = Key(ns.char.waypoints[1])
 	Nav:Update()
@@ -457,7 +465,7 @@ local function CreateArrow()
 		if button == "RightButton" then
 			if IsShiftKeyDown() then
 				Nav:ClearUser()
-				ns.Print("all waypoints cleared.")
+				ns.Print(TR["all waypoints cleared."])
 			else
 				Nav:SkipActive()
 			end
@@ -465,12 +473,12 @@ local function CreateArrow()
 	end)
 	f:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:AddLine("NeverQuest waypoint")
-		GameTooltip:AddLine("Right-click: clear this waypoint", 1, 1, 1)
-		GameTooltip:AddLine("Shift+Right-click: clear all /way waypoints", 1, 1, 1)
-		GameTooltip:AddLine("Drag: move (unless locked)", 1, 1, 1)
+		GameTooltip:AddLine(TR["NeverQuest waypoint"])
+		GameTooltip:AddLine(TR["Right-click: clear this waypoint"], 1, 1, 1)
+		GameTooltip:AddLine(TR["Shift+Right-click: clear all /way waypoints"], 1, 1, 1)
+		GameTooltip:AddLine(TR["Drag: move (unless locked)"], 1, 1, 1)
 		if ns.db.arrow.showETA then
-			GameTooltip:AddLine("Times are at your speed, mounted if you have a mount; ~ means an estimate. Flight times are timed on your own flights.", 0.75, 0.75, 0.75, true)
+			GameTooltip:AddLine(TR["Times are at your speed, mounted if you have a mount; ~ means an estimate. Flight times are timed on your own flights."], 0.75, 0.75, 0.75, true)
 		end
 		-- The arrow already shows where it points; in one-line mode hovering shows nothing.
 		ns.TipShow(false)
@@ -524,7 +532,7 @@ local function CreateArrow()
 		local wp = Nav:GetActive()
 		if not wp then
 			self.tex:Hide()
-			Put(self.title, "No waypoint")
+			Put(self.title, TR["No waypoint"])
 			Put(self.dist, "")
 			Put(self.next, "")
 			self.distKey = nil
@@ -562,7 +570,7 @@ local function CreateArrow()
 			local secs = Secs(total)
 			if self.thenFor ~= finalTitle or self.thenYards ~= -2 or self.thenSecs ~= secs then
 				self.thenFor, self.thenYards, self.thenSecs = finalTitle, -2, secs
-				Put(self.next, "then: " .. finalTitle .. (total and ("  (~" .. ns.Duration(total) .. " in all)") or ""))
+				Put(self.next, ns.Lf("then: %s", finalTitle) .. (total and ("  (" .. ns.Lf("~%s in all", ns.Duration(total)) .. ")") or ""))
 			end
 			return
 		end
@@ -570,7 +578,7 @@ local function CreateArrow()
 		local viaLeg = leg and leg.m and true or false
 		if viaLeg then aimM, aimX, aimY = leg.m, leg.x, leg.y end
 		if leg then
-			Put(self.title, leg.text or "Next waypoint")
+			Put(self.title, leg.text or TR["Next waypoint"])
 		else
 			Put(self.title, finalTitle)
 			Put(self.next, "")
@@ -585,13 +593,13 @@ local function CreateArrow()
 			self.distKey = nil
 			if leg and (self.thenFor ~= finalTitle or self.thenYards ~= finalYards or self.thenSecs ~= -1) then
 				self.thenFor, self.thenYards, self.thenSecs = finalTitle, finalYards, -1
-				Put(self.next, "then: " .. finalTitle .. (finalDist and ("  (" .. ns.Yards(finalDist) .. ")") or ""))
+				Put(self.next, ns.Lf("then: %s", finalTitle) .. (finalDist and ("  (" .. ns.Yards(finalDist) .. ")") or ""))
 			end
 			if elsewhere or finalElsewhere then
 				local cont = Nav.GetContinentMap(wp.m)
-				Put(self.dist, "On " .. (cont and Nav.MapName(cont) or "another continent") .. ": take a boat, zeppelin or portal")
+				Put(self.dist, ns.Lf("On %s: take a boat, zeppelin or portal", cont and Nav.MapName(cont) or TR["another continent"]))
 			else
-				Put(self.dist, "No position here")
+				Put(self.dist, TR["No position here"])
 			end
 			return
 		end
@@ -650,8 +658,8 @@ local function CreateArrow()
 			self.distKey, self.distYards, self.distSecs, self.distMount, self.distFly = "go", yards, secs, msecs, fsecs
 			local text = ns.Yards(dist)
 			if eta then text = text .. "  ~" .. ns.Duration(eta) end
-			if mounted then text = text .. "  (" .. ns.Duration(mounted) .. " mounted)" end
-			if air then text = text .. "  +  " .. (timed and "" or "~") .. ns.Duration(air) .. " flight" end
+			if mounted then text = text .. "  (" .. ns.Lf("%s mounted", ns.Duration(mounted)) .. ")" end
+			if air then text = text .. "  +  " .. ns.Lf("%s flight", (timed and "" or "~") .. ns.Duration(air)) end
 			Put(self.dist, text)
 		end
 		if leg then
@@ -660,11 +668,11 @@ local function CreateArrow()
 				self.thenFor, self.thenYards, self.thenSecs = finalTitle, finalYards, tsecs
 				local how
 				if total and leg.kind == "flight" then
-					how = "~" .. ns.Duration(total) .. " in all"
+					how = ns.Lf("~%s in all", ns.Duration(total))
 				elseif finalDist then
-					how = ns.Yards(finalDist) .. (total and (", ~" .. ns.Duration(total) .. " in all") or "")
+					how = ns.Yards(finalDist) .. (total and (", " .. ns.Lf("~%s in all", ns.Duration(total))) or "")
 				end
-				Put(self.next, "then: " .. finalTitle .. (how and ("  (" .. how .. ")") or ""))
+				Put(self.next, ns.Lf("then: %s", finalTitle) .. (how and ("  (" .. how .. ")") or ""))
 			end
 		end
 
@@ -683,7 +691,7 @@ end
 local function ListWaypoints()
 	local q = ns.char.waypoints
 	if #q == 0 and not Nav.guideTarget then
-		ns.Print("no waypoints.")
+		ns.Print(TR["no waypoints."])
 		return
 	end
 	ns.Print("waypoints:")
@@ -704,14 +712,14 @@ local function WayCommand(msg)
 	if not first or first == "list" then return ListWaypoints() end
 	if first == "clear" or first == "reset" then
 		Nav:ClearUser()
-		return ns.Print("waypoints cleared.")
+		return ns.Print(TR["waypoints cleared."])
 	end
 	if first == "next" or first == "skip" then return Nav:SkipActive() end
 	if first == "closest" or first == "nearest" then return Nav:MakeClosestActive() end
 	if first == "remove" and tonumber(tokens[2]) then return Nav:Remove(tonumber(tokens[2])) end
 	if first == "here" then
 		local m, x, y = Nav.GetPlayerPosition()
-		if not m then return ns.Print("no position available here.") end
+		if not m then return ns.Print(TR["no position available here."]) end
 		return Nav:AddUser(m, x, y, table.concat(tokens, " ", 2) ~= "" and table.concat(tokens, " ", 2) or nil)
 	end
 
@@ -724,17 +732,17 @@ local function WayCommand(msg)
 		if i > 1 then
 			local zoneName = table.concat(tokens, " ", 1, i - 1)
 			mapID = Nav.FindZone(zoneName)
-			if not mapID then return ns.Print("unknown zone: " .. zoneName) end
+			if not mapID then return ns.Print(ns.Lf("unknown zone: %s", zoneName)) end
 		end
 	end
 	local x, y = tonumber(tokens[i]), tonumber(tokens[i + 1])
 	if not x or not y or x < 0 or x > 100 or y < 0 or y > 100 then
-		ns.Print("usage: /way [zone] x y [note]   e.g. /way 45.2 63.8 Innkeeper")
+		ns.Print(TR["usage: /way [zone] x y [note]   e.g. /way 45.2 63.8 Innkeeper"])
 		DEFAULT_CHAT_FRAME:AddMessage("   /way list | clear | next | closest | remove N | here [note]")
 		return
 	end
 	mapID = mapID or C_Map.GetBestMapForUnit("player")
-	if not mapID then return ns.Print("can't tell which map you're on; add a zone name.") end
+	if not mapID then return ns.Print(TR["can't tell which map you're on; add a zone name."]) end
 	local title = table.concat(tokens, " ", i + 2)
 	Nav:AddUser(mapID, x / 100, y / 100, title ~= "" and title or nil)
 end
@@ -759,7 +767,7 @@ SlashCmdList["NEVERQUESTWAY"] = WayCommand
 ns:AddSlash("arrow", function()
 	ns.db.arrow.shown = not ns.db.arrow.shown
 	Nav:Update()
-	ns.Print(ns.db.arrow.shown and "arrow shown." or "arrow hidden.")
+	ns.Print(ns.db.arrow.shown and TR["arrow shown."] or TR["arrow hidden."])
 end, "/nq arrow - show or hide the waypoint arrow")
 table.insert(ns.slashHelp, "/way [zone] x y [note] - add a waypoint (/way list, clear, next, closest, here)")
 

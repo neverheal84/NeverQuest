@@ -2,6 +2,7 @@
 -- Core: saved variables, event/message dispatch, shared helpers, slash commands.
 
 local ADDON, ns = ...
+local TR = ns.L
 _G.NeverQuest = ns
 
 ns.name = ADDON
@@ -13,6 +14,7 @@ ns.LOGO = ns.MEDIA .. "Logo"   -- 256x256 TGA
 ns.ICON = ns.MEDIA .. "Icon"   -- 64x64 TGA
 
 local DEFAULTS = {
+	language = "auto",   -- NeverQuest's own text: "auto" (the game's language) or enUS, deDE, frFR, esES, ruRU
 	hud    = { shown = true, locked = false, scale = 1, showRested = true, showRate = true, showToLevel = true, showFooter = true },
 	arrow  = { shown = true, locked = false, arrival = 10, alwaysShow = false, scale = 1, compact = false,
 	           size = 54, showETA = true, showThen = true, sound = true, corpse = true },
@@ -186,7 +188,7 @@ function ns.Guard(name, fn)
 			if fails >= 3 then
 				paused = true
 				ns.paused[name] = true
-				ns.Print(name .. " hit repeated errors and was paused. /nq report shows details; /reload resumes it.")
+				ns.Print(ns.Lf("%s hit repeated errors and was paused. /nq report shows details; /reload resumes it.", name))
 			end
 		end
 	end
@@ -316,11 +318,51 @@ ns:RegisterEvent("ADDON_LOADED", function(_, name)
 	NeverQuestDB = Merge(type(NeverQuestDB) == "table" and NeverQuestDB or {}, DEFAULTS)
 	NeverQuestCharDB = Merge(type(NeverQuestCharDB) == "table" and NeverQuestCharDB or {}, CHAR_DEFAULTS)
 	ns.db, ns.char = NeverQuestDB, NeverQuestCharDB
+	-- Your language choice, before anything builds its windows.
+	ns.SetLanguage(ns.db.language)
+	if ns.Style and ns.Style.LanguageFonts then ns.Style:LanguageFonts() end
 	for _, e in ipairs(pendingErrors) do RecordError(e.where, e.msg, e.stack) end
 	wipe(pendingErrors)
 	for i, fn in ipairs(ns.inits) do ns.Call("startup " .. i, fn) end
 	ns.ready = true
 end)
+
+-- Pick NeverQuest's language now (Options, the setup wizard or /nq lang). The guide, tracker,
+-- arrow and XP panel switch at once; the settings pages and the main window's tabs after /reload.
+function ns.ChooseLanguage(code)
+	ns.db.language = code or "auto"
+	local now = ns.SetLanguage(ns.db.language)
+	if ns.Style and ns.Style.LanguageFonts then ns.Style:LanguageFonts() end
+	ns:SendMessage("LANGUAGE_CHANGED", now)
+	if ns.Planner then ns.Planner.dirty = true end
+	local function Try(fn) pcall(fn) end
+	Try(function() ns.Guide:Refresh() end)
+	Try(function() ns.Tracker:Refresh() end)
+	Try(function() ns.XP:Refresh() end)
+	Try(function() ns.Nav:Update() end)
+	Try(function() ns.UI:Refresh() end)
+	Try(function() ns:SendMessage("STYLE_CHANGED") end)
+	ns.Print(ns.Lf("language: %s. /reload switches the settings pages and the main window's tabs too.", ns.LanguageName(now)))
+	return now
+end
+
+local LANG_ALIASES = { auto = "auto", game = "auto", en = "enUS", english = "enUS", de = "deDE", deutsch = "deDE", german = "deDE",
+	fr = "frFR", ["français"] = "frFR", francais = "frFR", french = "frFR", es = "esES", ["español"] = "esES", espanol = "esES",
+	spanish = "esES", mx = "esES", pt = "ptBR", br = "ptBR", ptbr = "ptBR", portuguese = "ptBR", portugues = "ptBR", ["português"] = "ptBR",
+	ru = "ruRU", russian = "ruRU", ["русский"] = "ruRU" }
+local function LanguageSlash(rest)
+	local want = (rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	if want == "" then
+		ns.Print(ns.Lf("language: %s (game: %s). /nq lang auto | en | de | fr | es | pt | ru", ns.LanguageName(ns.language), ns.LanguageName(ns.locale)))
+		return
+	end
+	local code = LANG_ALIASES[want] or (ns.localeTables[want] and want) or (want == "enus" and "enUS")
+	for k in pairs(ns.localeTables) do if k:lower() == want then code = k end end
+	if not code then ns.Print(TR["/nq lang auto | en | de | fr | es | pt | ru"]) return end
+	ns.ChooseLanguage(code)
+	if ns.Setup and ns.Setup.frame and ns.Setup.frame:IsShown() then ns.Setup:Rebuild() end
+end
+ns.LanguageSlash = LanguageSlash
 
 -- QuestMax ran alongside this session: say what happened and offer the reload that turns it off.
 local function OfferReload()
@@ -333,17 +375,17 @@ local function OfferReload()
 	t:SetPoint("TOPLEFT", 14, -14)
 	t:SetPoint("TOPRIGHT", -14, -14)
 	t:SetJustifyH("LEFT")
-	t:SetText((ns.migrated and "QuestMax is now NeverQuest. Your settings, guides and learned spots came over. " or "QuestMax is now NeverQuest. ") ..
-		"QuestMax has been switched off for this character; reload once so only NeverQuest runs.")
+	t:SetText(ns.migrated and TR["QuestMax is now NeverQuest. Your settings, guides and learned spots came over. QuestMax has been switched off for this character; reload once so only NeverQuest runs."]
+		or TR["QuestMax is now NeverQuest. QuestMax has been switched off for this character; reload once so only NeverQuest runs."])
 	local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	ok:SetSize(120, 22)
 	ok:SetPoint("BOTTOMLEFT", 14, 12)
-	ok:SetText("Reload now")
+	ok:SetText(TR["Reload now"])
 	ok:SetScript("OnClick", function() if C_UI and C_UI.Reload then C_UI.Reload() elseif ReloadUI then ReloadUI() end end)
 	local later = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	later:SetSize(90, 22)
 	later:SetPoint("BOTTOMRIGHT", -14, 12)
-	later:SetText("Later")
+	later:SetText(TR["Later"])
 	later:SetScript("OnClick", function() f:Hide() end)
 	f:Show()
 	return f
@@ -352,12 +394,13 @@ ns.OfferReload = OfferReload
 
 ns:RegisterEvent("PLAYER_LOGIN", function()
 	if ns.oldAddonRunning then
-		ns.Print("QuestMax is now NeverQuest" .. (ns.migrated and "; your settings came over" or "") .. ". QuestMax is switched off for this character from your next reload.")
+		ns.Print(ns.migrated and TR["QuestMax is now NeverQuest; your settings came over. QuestMax is switched off for this character from your next reload."]
+			or TR["QuestMax is now NeverQuest. QuestMax is switched off for this character from your next reload."])
 		ns.Call("rename dialog", OfferReload)
 	end
 	if not ns.db.quietLogin then
-		ns.Print(ns.version .. " by " .. ns.AUTHOR .. " loaded. /nq opens it, /nq help explains everything."
-			.. ((ns.db.questdb.bundled ~= false and ns.Library and ns.Library:Installed()) and " Quest data by the Questie team (QuestieDB): /nq credits." or ""))
+		ns.Print(ns.Lf("%s by %s loaded. /nq opens it, /nq help explains everything.", ns.version, ns.AUTHOR)
+			.. ((ns.db.questdb.bundled ~= false and ns.Library and ns.Library:Installed()) and (" " .. TR["Quest data by the Questie team (QuestieDB): /nq credits."]) or ""))
 	end
 	-- Planning by walking distance: off for everyone in 1.28.2 to 1.28.4 while the path data was
 	-- put right, on from 1.28.5. Switched on once; a choice made after that is kept.
@@ -387,13 +430,13 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
 	-- After an update: one line pointing at what changed.
 	if ns.db.lastVersion ~= ns.version then
 		if ns.db.lastVersion or not ns.freshInstall then
-			ns.Print("updated to " .. ns.version .. ". /nq news shows what's new.")
+			ns.Print(ns.Lf("updated to %s. /nq news shows what's new.", ns.version))
 		end
 		ns.db.lastVersion = ns.version
 	end
 	if ns.QuestieOverlap() and not ns.db.compat.questieNoted then
 		ns.db.compat.questieNoted = true
-		ns.Print("Questie is running, so NeverQuest leaves quest givers and spawn spots on the maps to it. Your guide, route and arrow stay. /nq questie switches this.")
+		ns.Print(TR["Questie is running, so NeverQuest leaves quest givers and spawn spots on the maps to it. Your guide, route and arrow stay. /nq questie switches this."])
 	end
 end)
 
@@ -533,24 +576,24 @@ function ns.Duration(sec)
 	if not sec or sec ~= sec or sec == math.huge or sec < 0 or sec > 360000 then return "--" end
 	sec = math.floor(sec + 0.5)
 	if sec >= 3600 then
-		return string.format("%dh %02dm", math.floor(sec / 3600), math.floor((sec % 3600) / 60))
+		return ns.Lf("%dh %02dm", math.floor(sec / 3600), math.floor((sec % 3600) / 60))
 	elseif sec >= 60 then
-		return string.format("%dm %02ds", math.floor(sec / 60), sec % 60)
+		return ns.Lf("%dm %02ds", math.floor(sec / 60), sec % 60)
 	end
 	return string.format("%ds", sec)
 end
 
 function ns.Yards(y)
 	if not y then return "" end
-	if y >= 1000 then return string.format("%.1fk yd", y / 1000) end
+	if y >= 1000 then return ns.Lf("%.1fk yd", y / 1000) end
 	return string.format("%d yd", math.floor(y + 0.5))
 end
 
 function ns.Money(copper)
 	copper = math.floor(copper or 0)
 	local g, s, c = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
-	if g > 0 then return string.format("%dg %ds", g, s) end
-	if s > 0 then return string.format("%ds %dc", s, c) end
+	if g > 0 then return ns.Lf("%dg %ds", g, s) end
+	if s > 0 then return ns.Lf("%ds %dc", s, c) end
 	return string.format("%dc", c)
 end
 
@@ -842,8 +885,8 @@ end
 
 ns:AddSlash("questie", function()
 	ns.db.compat.questie = not ns.db.compat.questie
-	ns.Print(ns.db.compat.questie and "with Questie running, NeverQuest's quest giver and spawn pins stay hidden."
-		or "NeverQuest shows its quest giver and spawn pins even with Questie running.")
+	ns.Print(ns.db.compat.questie and TR["with Questie running, NeverQuest's quest giver and spawn pins stay hidden."]
+		or TR["NeverQuest shows its quest giver and spawn pins even with Questie running."])
 	ns:SendMessage("MAP_OFFERS_UPDATED")
 end, "/nq questie - with Questie running, hide or show NeverQuest's own quest giver and spawn pins")
 
@@ -856,21 +899,24 @@ ns:AddSlash("reset", function()
 	wipe(ns.db.positions)
 	ns:SendMessage("POSITIONS_RESET")
 	if ns.UI and ns.UI.ResetSize then ns.UI:ResetSize() end
-	ns.Print("frame positions and the main window's size reset.")
+	ns.Print(TR["frame positions and the main window's size reset."])
 end, "/nq reset - move all NeverQuest frames back to their default spots, and the main window to its standard size")
 
 ns:AddSlash("debug", function()
 	ns.db.debug = not ns.db.debug
-	ns.Print(ns.db.debug and "debug messages on." or "debug messages off.")
+	ns.Print(ns.db.debug and TR["debug messages on."] or TR["debug messages off."])
 end, "/nq debug - show what NeverQuest is doing in chat (for testing)")
 
 ns:AddSlash("quiet", function()
 	ns.db.quietLogin = not ns.db.quietLogin
-	ns.Print(ns.db.quietLogin and "login message off." or "login message on.")
+	ns.Print(ns.db.quietLogin and TR["login message off."] or TR["login message on."])
 end)
 
 ns:AddSlash("lock", function()
 	local lock = not ns.db.hud.locked
 	ns.db.hud.locked, ns.db.arrow.locked = lock, lock
-	ns.Print(lock and "frames locked." or "frames unlocked (drag to move).")
+	ns.Print(lock and TR["frames locked."] or TR["frames unlocked (drag to move)."])
 end, "/nq lock - lock or unlock the XP panel and arrow")
+
+ns:AddSlash("lang", ns.LanguageSlash, "/nq lang [auto|en|de|fr|es|pt|ru] - NeverQuest's language (auto: the game's)")
+ns:AddSlash("language", ns.LanguageSlash)

@@ -29,6 +29,7 @@
 --    away to make room for it while the route still wants what's kept.
 
 local ADDON, ns = ...
+local TR = ns.L
 local P = {}
 ns.Paths = P
 
@@ -437,18 +438,19 @@ ns:AddSlash("paths", function(rest)
 		if rest == "off" and not P:Lines() then P:Reset() end
 		if ns.Planner then ns.Planner.dirty = true end
 		ns:SendMessage("PATHS_READY")
-		ns.Print("planning the route by walking distance is " .. rest .. (rest == "off" and ": it measures in straight lines." or "."))
+		ns.Print(rest == "off" and TR["planning the route by walking distance is off: it measures in straight lines."] or TR["planning the route by walking distance is on."])
 		return
 	elseif rest == "line" then
 		ns.db.pins.pathLine = not P:Lines()
 		if not P:On() then P:Reset() end
 		ns:SendMessage("PATHS_READY")
-		ns.Print("route lines " .. (ns.db.pins.pathLine and "follow the walkable way." or "are straight."))
+		ns.Print(ns.db.pins.pathLine and TR["route lines follow the walkable way."] or TR["route lines are straight."])
 		return
 	end
 	local m = ns.Nav.GetPlayerPosition()
 	local n = 0
 	for _ in pairs(ns.PathData or {}) do n = n + 1 end
-	ns.Print(string.format("route lines %s (/nq paths line). Planning by walking distance is %s (/nq paths on|off). %d zones have path data; this zone %s.",
-		P:Lines() and "follow the walkable way" or "are straight", P:Planning() and "on" or "off", n, (m and ns.PathData and ns.PathData[m]) and "does" or "doesn't"))
+	ns.Print((P:Lines() and TR["route lines follow the walkable way (/nq paths line)."] or TR["route lines are straight (/nq paths line)."]) .. " "
+		.. (P:Planning() and TR["Planning by walking distance is on (/nq paths on|off)."] or TR["Planning by walking distance is off (/nq paths on|off)."]) .. " "
+		.. ((m and ns.PathData and ns.PathData[m]) and ns.Lf("%d zones have path data; this zone does.", n) or ns.Lf("%d zones have path data; this zone doesn't.", n)))
 end, "/nq paths [line|on|off] - route lines along walkable ground; plan the route by walking distance")

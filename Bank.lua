@@ -13,6 +13,7 @@
 -- Switch: Options > Guide & Routes > "Check my bank for quest items" (guide.bankScan), /nq bank.
 
 local ADDON, ns = ...
+local TR = ns.L
 local B = {}
 ns.Bank = B
 
@@ -160,7 +161,7 @@ function B:Starters()
 		local q = it.starts
 		if q and ns.SafeCall(C_QuestLog.IsQuestFlaggedCompleted, q) ~= true and not (ns.Quests and ns.Quests.byID and ns.Quests.byID[q]) then
 			local title = (ns.QuestDB and ns.QuestDB:Get(q) and ns.QuestDB:Get(q).title) or nil
-			out[#out + 1] = { name = it.name or ("item " .. q), questID = q, title = title }
+			out[#out + 1] = { name = it.name or ns.Lf("item %s", q), questID = q, title = title }
 		end
 	end
 	table.sort(out, function(a, c) return (a.name or "") < (c.name or "") end)
@@ -240,7 +241,7 @@ function B:Nearest()
 		if d and (not bestD or d < bestD) then best, bestD = { m = s.m, x = s.x, y = s.y, name = name or s.name or "Bank" }, d end
 	end
 	for _, s in ipairs(ns.db.bankSpots or {}) do Try(s, "Bank") end
-	for _, s in ipairs(self:Bankers()) do Try(s, s.name and (s.name .. " (Banker)") or "Banker") end
+	for _, s in ipairs(self:Bankers()) do Try(s, s.name and ns.Lf("%s (Banker)", s.name) or TR["Banker"]) end
 	return best, bestD
 end
 
@@ -272,14 +273,14 @@ function B:Tell()
 	if sig == self.toldSig and GetTime() - (self.toldAt or 0) < 600 then return end
 	self.toldSig, self.toldAt = sig, GetTime()
 	if #needs > 0 then
-		ns.Print("take from your bank for your quests:")
+		ns.Print(TR["take from your bank for your quests:"])
 		for _, n in ipairs(needs) do
-			DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s%s%s for %s%s", Y, self:Text(n.found), E, n.title or ("quest " .. n.questID),
-				n.covers and " (enough to finish it)" or ""))
+			DEFAULT_CHAT_FRAME:AddMessage(ns.Lf("   %s%s%s for %s%s", Y, self:Text(n.found), E, n.title or ns.Lf("quest %s", n.questID),
+				n.covers and (" " .. TR["(enough to finish it)"]) or ""))
 		end
 	end
 	for _, s in ipairs(starters) do
-		ns.Print(string.format("your bank has %s%s%s, which starts a quest%s.", Y, s.name, E, s.title and (": " .. s.title) or ""))
+		ns.Print(ns.Lf("your bank has %s%s%s, which starts a quest%s.", Y, s.name, E, s.title and (": " .. s.title) or ""))
 	end
 end
 
@@ -316,32 +317,32 @@ ns:AddSlash("bank", function(rest)
 	rest = (rest or ""):lower()
 	if rest == "off" or rest == "on" then
 		ns.db.guide.bankScan = (rest == "on")
-		ns.Print(rest == "on" and "checking your bank for quest items." or "your bank no longer counts for quests.")
+		ns.Print(rest == "on" and TR["checking your bank for quest items."] or TR["your bank no longer counts for quests."])
 		if ns.Planner then ns.Planner.dirty = true end
 		if ns.Guide then ns.Guide:Refresh() end
 		return
 	end
 	if not B:On() then
-		ns.Print("checking your bank for quest items is off (/nq bank on).")
+		ns.Print(TR["checking your bank for quest items is off (/nq bank on)."])
 		return
 	end
 	local b = B:Contents()
 	if not b then
-		ns.Print("open your bank once and NeverQuest will remember what's in it for your quests.")
+		ns.Print(TR["open your bank once and NeverQuest will remember what's in it for your quests."])
 		return
 	end
 	local needs, starters = B:Needs(), B:Starters()
 	local ago = time() - (b.at or time())
-	ns.Print(string.format("your bank as of %s ago:", ns.Duration(math.max(0, ago))))
+	ns.Print(ns.Lf("your bank as of %s ago:", ns.Duration(math.max(0, ago))))
 	if #needs == 0 and #starters == 0 then
 		DEFAULT_CHAT_FRAME:AddMessage("   nothing in it for the quests in your log.")
 	end
 	for _, n in ipairs(needs) do
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s for %s%s", B:Text(n.found), n.title or ("quest " .. n.questID), n.covers and " (enough to finish it)" or ""))
+		DEFAULT_CHAT_FRAME:AddMessage(ns.Lf("   %s for %s%s", B:Text(n.found), n.title or ns.Lf("quest %s", n.questID), n.covers and (" " .. TR["(enough to finish it)"]) or ""))
 	end
 	for _, s in ipairs(starters) do
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s starts a quest%s", s.name, s.title and (": " .. s.title) or ""))
+		DEFAULT_CHAT_FRAME:AddMessage(ns.Lf("   %s starts a quest%s", s.name, s.title and (": " .. s.title) or ""))
 	end
 	local spot, d = B:Nearest()
-	if spot and d then DEFAULT_CHAT_FRAME:AddMessage(string.format("   nearest bank: %s, %s away", spot.name, ns.Yards(d))) end
+	if spot and d then DEFAULT_CHAT_FRAME:AddMessage(ns.Lf("   nearest bank: %s, %s away", spot.name, ns.Yards(d))) end
 end, "/nq bank [on | off] - quest items in your bank (as of your last visit), and whether the route uses them")

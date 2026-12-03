@@ -12,6 +12,7 @@
 -- gear, group up or start gathering.
 
 local ADDON, ns = ...
+local TR = ns.L
 local Pc = {}
 ns.Pace = Pc
 
@@ -193,32 +194,32 @@ ns:AddSlash("pace", function(rest)
 	rest = (rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
 	if rest == "reset" then
 		Pc:Reset()
-		ns.Print("pace forgotten. The route uses the standard figures until it has watched you again.")
+		ns.Print(TR["pace forgotten. The route uses the standard figures until it has watched you again."])
 		return
 	elseif rest == "on" or rest == "off" then
 		Cfg().learnPace = rest == "on"
 		if ns.Planner then ns.Planner.dirty = true end
 		if ns.Advisor then ns.Advisor:Forget() end
-		ns.Print("learning from your XP and pace is " .. rest .. ".")
+		ns.Print(rest == "on" and TR["learning from your XP and pace is on."] or TR["learning from your XP and pace is off."])
 		return
 	end
 	if not Pc:On() then
-		ns.Print("learning from your XP and pace is off (/nq pace on). The route uses the standard figures.")
+		ns.Print(TR["learning from your XP and pace is off (/nq pace on). The route uses the standard figures."])
 		return
 	end
 	local p = Store()
-	ns.Print("what the route has learned from watching you:")
-	local names = { monster = "a kill", item = "an item", object = "an object" }
+	ns.Print(TR["what the route has learned from watching you:"])
+	local names = { monster = TR["a kill"], item = TR["an item"], object = TR["an object"] }
 	for _, kind in ipairs({ "monster", "item", "object" }) do
 		local s = Pc:Secs(kind)
 		DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s: %s", names[kind], s
-			and string.format("about %d seconds (standard %d), from %d", s + 0.5, DEFAULT[kind], p.n[kind])
-			or string.format("standard %d seconds for now (%d of %d seen)", DEFAULT[kind], p.n[kind] or 0, WARMUP)))
+			and ns.Lf("about %d seconds (standard %d), from %d", s + 0.5, DEFAULT[kind], p.n[kind])
+			or ns.Lf("standard %d seconds for now (%d of %d seen)", DEFAULT[kind], p.n[kind] or 0, WARMUP)))
 	end
 	local k = Pc:KillXP()
-	DEFAULT_CHAT_FRAME:AddMessage("   XP per kill: " .. (k and ns.Comma(math.floor(k + 0.5)) or
-		string.format("not known yet (%d of %d kills seen)", p.killN or 0, KILL_WARMUP)))
+	DEFAULT_CHAT_FRAME:AddMessage("   " .. TR["XP per kill:"] .. " " .. (k and ns.Comma(math.floor(k + 0.5)) or
+		ns.Lf("not known yet (%d of %d kills seen)", p.killN or 0, KILL_WARMUP)))
 	local per = Pc:KillsPer("item")
-	DEFAULT_CHAT_FRAME:AddMessage("   kills per quest item: " .. (per and string.format("%.1f", per) or "not known yet"))
-	DEFAULT_CHAT_FRAME:AddMessage("   /nq pace reset forgets it, /nq pace off stops it.")
+	DEFAULT_CHAT_FRAME:AddMessage("   " .. TR["kills per quest item:"] .. " " .. (per and string.format("%.1f", per) or TR["not known yet"]))
+	DEFAULT_CHAT_FRAME:AddMessage("   " .. TR["/nq pace reset forgets it, /nq pace off stops it."])
 end, "/nq pace [reset|on|off] - what the route has learned from your XP gain and pace")

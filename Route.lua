@@ -9,6 +9,7 @@
 -- With no leg, the arrow points straight at the target.
 
 local ADDON, ns = ...
+local TR = ns.L
 local R = {}
 ns.Route = R
 
@@ -345,9 +346,9 @@ function R:Compute(t)
 		local f = self.flight
 		local air = self.airborne
 		local dest = (air and air.to) or (f and not f.landed and f.to) or nil
-		local text = (dest and dest.name) and ("Flying to " .. dest.name) or "In flight"
+		local text = (dest and dest.name) and ns.Lf("Flying to %s", dest.name) or TR["In flight"]
 		local left, timed = self:FlightLeft()
-		if left then text = text .. "  ~" .. ns.Duration(left) .. " left" end
+		if left then text = text .. "  " .. ns.Lf("~%s left", ns.Duration(left)) end
 		return { inFlight = true, text = text, left = left, timed = timed, dest = dest }
 	end
 	-- Ghosts can't take flights or follow quest routes: only cave and building entrances help.
@@ -355,7 +356,7 @@ function R:Compute(t)
 	local f = self:FlightFor(t)
 	if f and f.from then
 		return { m = f.from.m, x = f.from.x, y = f.from.y, kind = "flight", node = f.from, dest = f.to,
-			text = string.format("Fly from %s to %s", f.from.name, f.to.name) }
+			text = ns.Lf("Fly from %s to %s", f.from.name, f.to.name) }
 	end
 	local leg
 	if t.questID and C_QuestLog.IsOnQuest(t.questID) then
@@ -530,7 +531,7 @@ ns:RegisterEvent("TAXIMAP_OPENED", function()
 		f = nil
 	end
 	if f and f.to and not f.landed then
-		ns.Alert("Fly to " .. f.to.name, 0.4, 0.8, 1)
+		ns.Alert(ns.Lf("Fly to %s", f.to.name), 0.4, 0.8, 1)
 	end
 end)
 
@@ -539,17 +540,17 @@ ns:AddSlash("flights", function(rest)
 	if (rest or ""):lower() == "reset" then
 		wipe(ns.db.flightTimes)
 		ns.db.flightCalib.yd, ns.db.flightCalib.s = 0, 0
-		ns.Print("flight times forgotten. Your next flights are timed again.")
+		ns.Print(TR["flight times forgotten. Your next flights are timed again."])
 		return
 	end
 	local list = {}
 	for k, v in pairs(ns.db.flightTimes) do list[#list + 1] = { k = k, v = v } end
 	table.sort(list, function(a, b) return a.k < b.k end)
 	if #list == 0 then
-		ns.Print("no flights timed yet. Every flight you take is timed, for all your characters, and from then on the arrow shows how long it takes and counts it down.")
+		ns.Print(TR["no flights timed yet. Every flight you take is timed, for all your characters, and from then on the arrow shows how long it takes and counts it down."])
 		return
 	end
-	ns.Print(string.format("%d flight%s timed (others are estimated from these):", #list, #list == 1 and "" or "s"))
+	ns.Print(ns.Pl(#list, "%d flight timed (others are estimated from these):", "%d flights timed (others are estimated from these):", #list))
 	for _, e in ipairs(list) do
 		DEFAULT_CHAT_FRAME:AddMessage("   " .. (e.k:gsub(">", " to ")) .. ": " .. ns.Duration(e.v))
 	end

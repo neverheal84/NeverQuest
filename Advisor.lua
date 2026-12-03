@@ -14,6 +14,7 @@
 -- Planner.lua, Guide.lua, Tracker.lua and UI.lua ask here; nothing here draws anything itself.
 
 local ADDON, ns = ...
+local TR = ns.L
 local A = {}
 ns.Advisor = A
 
@@ -61,7 +62,7 @@ local function Title(qid)
 	local q = ns.QuestDB and ns.QuestDB:Get(qid)
 	if q and q.t then return q.t end
 	local t = ns.SafeCall(C_QuestLog.GetTitleForQuestID, qid)
-	return (type(t) == "string" and t ~= "" and not ns.IsSecret(t)) and t or ("Quest " .. qid)
+	return (type(t) == "string" and t ~= "" and not ns.IsSecret(t)) and t or ns.Lf("Quest %s", qid)
 end
 A.Title = Title
 
@@ -373,10 +374,10 @@ function A:ApplyZones(f, level)
 		f.smart, f.planZone = true, planZone
 		f.primary, f.primaryID = pick.name, pick.id
 		f.zones = { [pick.name] = true }
-		f.reason = string.format("Zone by zone: %s next, with %d %s for you and the most XP per hour from here.",
-			pick.name, pick.n, pick.n == 1 and "quest" or "quests")
+		f.reason = ns.Pl(pick.n, "Zone by zone: %s next, with %d quest for you and the most XP per hour from here.",
+			"Zone by zone: %s next, with %d quests for you and the most XP per hour from here.", pick.name, pick.n)
 		if planZone and not ns.Profiles.SameZone(planZone, pick.name) then
-			f.reason = f.reason .. " Your 1-60 plan has " .. planZone .. "."
+			f.reason = f.reason .. " " .. ns.Lf("Your 1-60 plan has %s.", ns.Profiles.Display(planZone))
 		end
 		return f
 	end
@@ -396,14 +397,14 @@ function A:ApplyZones(f, level)
 	f.nearEnd = pick.secs < THIN
 	f.moveOn = pick.id ~= here
 	f.zoneDone = pick.here and pick.n == 0 or false
-	f.reason = string.format("Most XP per hour for you now: about %s XP/hour from %d %s here.",
-		ns.Comma(math.floor(pick.score / 100 + 0.5) * 100), pick.n, pick.n == 1 and "quest" or "quests")
+	f.reason = ns.Pl(pick.n, "Most XP per hour for you now: about %s XP/hour from %d quest here.",
+		"Most XP per hour for you now: about %s XP/hour from %d quests here.", ns.Comma(math.floor(pick.score / 100 + 0.5) * 100), pick.n)
 	local pat = self:Pattern()
 	if pat.side and ns.Nav.GetContinentMap(pick.id) == pat.side then
-		f.reason = f.reason .. " You've been questing in " .. (ns.Nav.MapName(pat.side) or "this part of the world") .. ", so zones there count for more."
+		f.reason = f.reason .. " " .. ns.Lf("You've been questing in %s, so zones there count for more.", ns.Nav.MapName(pat.side) or TR["this part of the world"])
 	end
 	if planZone and not ns.Profiles.SameZone(planZone, pick.name) then
-		f.reason = f.reason .. " Your 1-60 plan has " .. planZone .. "."
+		f.reason = f.reason .. " " .. ns.Lf("Your 1-60 plan has %s.", ns.Profiles.Display(planZone))
 	end
 	return f
 end
@@ -475,7 +476,7 @@ function A:Skip(qid, silent)
 	ns.char.skipped[qid] = Rec(qid)
 	ns.char.goBack[qid] = nil
 	if not silent then
-		ns.Print(string.format("skipped |cffffd100%s|r. The route leaves it out; it's on your missed list (Quests tab > Missed, or /nq missed) whenever you want it back.", Title(qid)))
+		ns.Print(ns.Lf("skipped |cffffd100%s|r. The route leaves it out; it's on your missed list (Quests tab > Missed, or /nq missed) whenever you want it back.", Title(qid)))
 	end
 	Changed()
 	return true
@@ -500,7 +501,7 @@ function A:GoBack(qid, on, quiet)
 		ns.char.goBack[qid] = true
 		ns.char.skipped[qid] = nil
 		ns.char.missedHidden[qid] = nil
-		if not quiet then ns.Print(string.format("going back for |cffffd100%s|r: it's on your route now.", Title(qid))) end
+		if not quiet then ns.Print(ns.Lf("going back for |cffffd100%s|r: it's on your route now.", Title(qid))) end
 	end
 	Changed()
 	return true
@@ -517,7 +518,7 @@ function A:Hide(qid)
 end
 
 local WHY_ORDER = { back = 0, skipped = 1, dropped = 2, left = 3 }
-local WHY_TEXT = { skipped = "you skipped it", dropped = "you dropped it", left = "left behind" }
+local WHY_TEXT = { skipped = ns.Mark("you skipped it"), dropped = ns.Mark("you dropped it"), left = ns.Mark("left behind") }
 
 -- The missed list: quests you skipped or dropped, and quests still open to you in zones you
 -- have quested in and moved on from. Each { qid, t, l, zone, why, status, gray, back, q }.
@@ -627,7 +628,7 @@ function A:DropCandidates(limit)
 					-- (a slow quest costs nothing sitting in the log: it's only worth dropping for
 					-- being slow once the log is filling up. 1.28.5: quests are picked up in passing.)
 					if planRate > 0 and r < planRate * DROP_SHARE and tight then
-						why[#why + 1] = string.format("about %s XP/hour against %s on your route", ns.Comma(math.floor(r / 100) * 100), ns.Comma(math.floor(planRate / 100) * 100))
+						why[#why + 1] = ns.Lf("about %s XP/hour against %s on your route", ns.Comma(math.floor(r / 100) * 100), ns.Comma(math.floor(planRate / 100) * 100))
 						score = score + 100
 					end
 					local zname = ns.Quests:ZoneOf(e)
@@ -635,7 +636,7 @@ function A:DropCandidates(limit)
 					local inFocus = false
 					for name in pairs(focus and focus.zones or {}) do if ns.Profiles.SameZone(name, zname) then inFocus = true end end
 					if zname and maxL and maxL < level - 1 and not inFocus then
-						why[#why + 1] = "in " .. zname .. ", which you've outleveled"
+						why[#why + 1] = ns.Lf("in %s, which you've outleveled", zname)
 						score = score + 80
 					end
 				end
@@ -685,9 +686,10 @@ function A:GuideRows(steps, plan)
 			end
 			if s then
 				s.key = "back:" .. qid
-				s.title = "Go back for: " .. (s.title:gsub("^Pick up: ", ""):gsub("^Turn in: ", "turn in "))
+				local what = s.baseTitle or s.title
+				s.title = ns.Lf("Go back for: %s", s.kind == "turnin" and ns.Lf("turn in %s", what) or what)
 				local zone = s.m and ns.Nav.MapName(ns.Nav.GetZoneMap(s.m))
-				s.sub = "|cff99ccffon your missed list" .. (zone and (", " .. zone) or "") .. "|r" .. (s.sub and s.sub ~= "" and ("  ·  " .. s.sub) or "")
+				s.sub = "|cff99ccff" .. (zone and ns.Lf("on your missed list, %s", zone) or TR["on your missed list"]) .. "|r" .. (s.sub and s.sub ~= "" and ("  ·  " .. s.sub) or "")
 				s.color = { 0.6, 0.85, 1 }
 				backs[#backs + 1] = s
 			end
@@ -710,8 +712,8 @@ function A:GuideRows(steps, plan)
 		if not (ns.Upkeep and ns.Upkeep.hidden and ns.Upkeep.hidden[key]) then
 		steps[#steps + 1] = { kind = "tip", key = key,
 			openQuest = drops[1].e.questID, dropQuest = drops[1].e.questID, reminder = true,
-			title = #drops == 1 and "Worth dropping: " .. drops[1].e.title or ("Worth dropping: " .. #drops .. " quests"),
-			sub = table.concat(names, "; ") .. ". Click to open the first in your quest log, right-click to hide this note. Right-click a quest in the guide or tracker for Drop or Skip.",
+			title = #drops == 1 and ns.Lf("Worth dropping: %s", drops[1].e.title) or ns.Lf("Worth dropping: %d quests", #drops),
+			sub = table.concat(names, "; ") .. ". " .. TR["Click to open the first in your quest log, right-click to hide this note. Right-click a quest in the guide or tracker for Drop or Skip."],
 			color = { 1, 0.7, 0.4 } }
 		end
 	end
@@ -721,8 +723,8 @@ function A:GuideRows(steps, plan)
 		local n = self:MissedCount(complete)
 		if n > 0 then
 			steps[#steps + 1] = { kind = "tip", key = "tip:missed", openMissed = true,
-				title = n == 1 and "1 quest skipped or left behind" or (n .. " quests skipped or left behind"),
-				sub = "Click to see them on the Quests tab. Right-click one there to go back for it.",
+				title = n == 1 and TR["1 quest skipped or left behind"] or ns.Lf("%d quests skipped or left behind", n),
+				sub = TR["Click to see them on the Quests tab. Right-click one there to go back for it."],
 				color = { 0.6, 0.85, 1 } }
 		end
 	end
@@ -732,11 +734,11 @@ function A:GuideRows(steps, plan)
 		local parts = {}
 		for i = 1, math.min(3, #f.scores) do
 			local z = f.scores[i]
-			if z.n > 0 then parts[#parts + 1] = string.format("%s ~%s/h (%d)", z.name, ns.Comma(math.floor(z.score / 100 + 0.5) * 100), z.n) end
+			if z.n > 0 then parts[#parts + 1] = string.format("%s ~%s/h (%d)", ns.Profiles.Display(z.name), ns.Comma(math.floor(z.score / 100 + 0.5) * 100), z.n) end
 		end
 		if #parts > 1 then
-			steps[#steps + 1] = { kind = "tip", key = "tip:zones", title = "Best zones for you now",
-				sub = table.concat(parts, "  ·  ") .. ". XP per hour from the quests you can take, travel included. /nq zones lists them all.",
+			steps[#steps + 1] = { kind = "tip", key = "tip:zones", title = TR["Best zones for you now"],
+				sub = table.concat(parts, "  ·  ") .. ". " .. TR["XP per hour from the quests you can take, travel included. /nq zones lists them all."],
 				color = { 0.6, 0.85, 1 } }
 		end
 	end
@@ -748,17 +750,17 @@ function A:MenuItems(root, qid, noAbandon)
 	if not qid then return end
 	local inLog = ns.SafeCall(C_QuestLog.IsOnQuest, qid) == true
 	if self:IsSkipped(qid) then
-		root:CreateButton("Take it back (stop skipping)", function() A:Unskip(qid) end)
+		root:CreateButton(TR["Take it back (stop skipping)"], function() A:Unskip(qid) end)
 	else
-		root:CreateButton("Skip it (the route leaves it out)", function() A:Skip(qid) end)
+		root:CreateButton(TR["Skip it (the route leaves it out)"], function() A:Skip(qid) end)
 	end
 	if self:IsGoingBack(qid) then
-		root:CreateButton("Stop going back for it", function() A:GoBack(qid, false) end)
+		root:CreateButton(TR["Stop going back for it"], function() A:GoBack(qid, false) end)
 	elseif not inLog then
-		root:CreateButton("Go back for it", function() A:GoBack(qid, true) end)
+		root:CreateButton(TR["Go back for it"], function() A:GoBack(qid, true) end)
 	end
 	if inLog and not noAbandon then
-		root:CreateButton("Abandon quest...", function() A:Abandon(qid) end)
+		root:CreateButton(TR["Abandon quest..."], function() A:Abandon(qid) end)
 	end
 end
 
@@ -769,21 +771,21 @@ function A:Items(withGray)
 	local items = {}
 	for _, m in ipairs(self:Missed(withGray)) do
 		local parts = {}
-		parts[#parts + 1] = m.back and "|cff99ccffgoing back for it|r" or WHY_TEXT[m.why]
+		parts[#parts + 1] = m.back and ("|cff99ccff" .. TR["going back for it"] .. "|r") or TR[WHY_TEXT[m.why]]
 		local zone = m.zone and ns.Nav.MapName(m.zone)
 		if zone then parts[#parts + 1] = zone end
 		local giver = ns.Quests:GiverName(m.qid)
-		if giver then parts[#parts + 1] = "from " .. giver end
+		if giver then parts[#parts + 1] = ns.Lf("from %s", giver) end
 		if m.status == "log" then
-			parts[#parts + 1] = "|cff66ccffin your log|r"
+			parts[#parts + 1] = "|cff66ccff" .. TR["in your log"] .. "|r"
 		elseif m.status == "later" then
-			parts[#parts + 1] = "|cffff9933opens at level " .. ((m.q and (m.q.rl or m.q.l)) or "?") .. "|r"
+			parts[#parts + 1] = "|cffff9933" .. ns.Lf("opens at level %s", (m.q and (m.q.rl or m.q.l)) or "?") .. "|r"
 		elseif m.status == "locked" then
-			parts[#parts + 1] = "|cff999999needs an earlier quest first|r"
+			parts[#parts + 1] = "|cff999999" .. TR["needs an earlier quest first"] .. "|r"
 		end
-		if m.gray then parts[#parts + 1] = "|cff999999gray now: little XP|r" end
+		if m.gray then parts[#parts + 1] = "|cff999999" .. TR["gray now: little XP"] .. "|r" end
 		local xp = self:XP(m.qid)
-		if xp and xp > 0 then parts[#parts + 1] = "+" .. ns.Comma(xp) .. " XP" end
+		if xp and xp > 0 then parts[#parts + 1] = ns.Lf("+%s XP", ns.Comma(xp)) end
 		local item = { key = "missed:" .. m.qid, questID = m.qid, missedQuest = m.qid,
 			icon = "QuestNormal", title = (m.l and ("[" .. m.l .. "] ") or "") .. m.t,
 			color = m.gray and { 0.6, 0.6, 0.6 } or { ns.QuestColor(m.qid) },
@@ -791,13 +793,13 @@ function A:Items(withGray)
 			right = (m.q and m.q.m and ns.Yards(ns.Nav.Distance(m.q.m, m.q.x, m.q.y))) or "" }
 		if m.q and m.q.m and m.q.x then
 			item.m, item.x, item.y = m.q.m, m.q.x, m.q.y
-			item.navTitle = "Pick up: " .. m.t
+			item.navTitle = ns.Lf("Pick up: %s", m.t)
 		end
 		items[#items + 1] = item
 	end
 	if #items == 0 then
-		items[1] = { kind = "tip", key = "missed:none", title = "Nothing missed",
-			sub = "Quests you skip or drop, and quests still open in zones you've moved on from, show here." }
+		items[1] = { kind = "tip", key = "missed:none", title = TR["Nothing missed"],
+			sub = TR["Quests you skip or drop, and quests still open in zones you've moved on from, show here."] }
 	end
 	return items
 end
@@ -876,55 +878,56 @@ ns:AddSlash("missed", function(rest)
 	local id = tonumber(arg)
 	if cmd == "back" and id then A:GoBack(id, true) return end
 	if (cmd == "unskip" or cmd == "take") and id then
-		ns.Print(A:Unskip(id) and ("taken back: " .. Title(id) .. ".") or "that quest isn't skipped.")
+		ns.Print(A:Unskip(id) and ns.Lf("taken back: %s.", Title(id)) or TR["that quest isn't skipped."])
 		return
 	end
-	if (cmd == "forget" or cmd == "hide") and id then A:Hide(id) ns.Print("off the missed list: " .. Title(id) .. ".") return end
+	if (cmd == "forget" or cmd == "hide") and id then A:Hide(id) ns.Print(ns.Lf("off the missed list: %s.", Title(id))) return end
 	if cmd == "clear" then
 		wipe(ns.char.skipped) wipe(ns.char.dropped) wipe(ns.char.goBack)
 		Changed()
-		ns.Print("cleared the quests you skipped and dropped. Quests left behind in other zones still show while they're open to you.")
+		ns.Print(TR["cleared the quests you skipped and dropped. Quests left behind in other zones still show while they're open to you."])
 		return
 	end
 	local list = A:Missed(A:Completionist())
-	if #list == 0 then ns.Print("nothing on your missed list.") return end
-	ns.Print(string.format("%d %s skipped, dropped or left behind (Quests tab > Missed has them all):", #list, #list == 1 and "quest" or "quests"))
+	if #list == 0 then ns.Print(TR["nothing on your missed list."]) return end
+	ns.Print(ns.Pl(#list, "%d quest skipped, dropped or left behind (Quests tab > Missed has them all):", "%d quests skipped, dropped or left behind (Quests tab > Missed has them all):", #list))
 	for i = 1, math.min(15, #list) do
 		local m = list[i]
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("   |cffffd100%d|r %s%s - %s%s%s", m.qid, m.l and ("[" .. m.l .. "] ") or "", m.t,
-			m.back and "going back for it" or WHY_TEXT[m.why], m.zone and (", " .. (ns.Nav.MapName(m.zone) or "?")) or "",
-			m.gray and " (gray)" or ""))
+		DEFAULT_CHAT_FRAME:AddMessage(ns.Lf("   |cffffd100%d|r %s%s - %s%s%s", m.qid, m.l and ("[" .. m.l .. "] ") or "", m.t,
+			m.back and TR["going back for it"] or TR[WHY_TEXT[m.why]], m.zone and (", " .. (ns.Nav.MapName(m.zone) or "?")) or "",
+			m.gray and (" " .. TR["(gray)"]) or ""))
 	end
-	ns.Print("/nq missed back <id> goes back for one, unskip <id> takes a skipped one back, forget <id> takes one off the list.")
+	ns.Print(TR["/nq missed back <id> goes back for one, unskip <id> takes a skipped one back, forget <id> takes one off the list."])
 end, "/nq missed [back <id> | unskip <id> | forget <id> | clear] - quests you skipped, dropped or left behind")
 
 ns:AddSlash("zones", function()
 	local list = A:ZoneScores()
-	if #list == 0 then ns.Print("no zones fit your level right now.") return end
-	ns.Print("zones for you now, by XP per hour from the quests you can take (travel included):")
+	if #list == 0 then ns.Print(TR["no zones fit your level right now."]) return end
+	ns.Print(TR["zones for you now, by XP per hour from the quests you can take (travel included):"])
 	for i = 1, math.min(10, #list) do
 		local z = list[i]
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("   %d. %s: ~%s XP/hour, %d %s%s%s", i, z.name, ns.Comma(math.floor(z.score / 100 + 0.5) * 100),
-			z.n, z.n == 1 and "quest" or "quests", z.here and " (you're here)" or "", z.travel > 0 and string.format(", %s to get there%s", ns.Duration(z.travel), z.far and " by boat or zeppelin" or "") or ""))
+		DEFAULT_CHAT_FRAME:AddMessage("   " .. i .. ". " .. ns.Pl(z.n, "%s: ~%s XP/hour, %d quest", "%s: ~%s XP/hour, %d quests", z.name, ns.Comma(math.floor(z.score / 100 + 0.5) * 100), z.n)
+			.. (z.here and (" " .. TR["(you're here)"]) or "")
+			.. (z.travel > 0 and (", " .. (z.far and ns.Lf("%s to get there by boat or zeppelin", ns.Duration(z.travel)) or ns.Lf("%s to get there", ns.Duration(z.travel)))) or ""))
 	end
-	if A:Pending() > 0 then ns.Print("still working out where " .. A:Pending() .. " quests' objectives are; these firm up in a moment.") end
+	if A:Pending() > 0 then ns.Print(ns.Lf("still working out where %d quests' objectives are; these firm up in a moment.", A:Pending())) end
 	local pat = A:Pattern()
 	if pat.side then
-		ns.Print(string.format("you've handed in %d quests over your last few levels, %d%% of them in %s: zones there count for more, and your race's 1-60 plan no longer does.",
+		ns.Print(ns.Lf("you've handed in %d quests over your last few levels, %d%% of them in %s: zones there count for more, and your race's 1-60 plan no longer does.",
 			pat.n, math.floor(pat.share * 100 + 0.5), ns.Nav.MapName(pat.side) or "one place"))
 	elseif pat.strong then
-		ns.Print("you've handed in " .. pat.n .. " quests over your last few levels, spread across the world: the guide goes by them, not your race's 1-60 plan.")
+		ns.Print(ns.Lf("you've handed in %d quests over your last few levels, spread across the world: the guide goes by them, not your race's 1-60 plan.", pat.n))
 	else
-		ns.Print("with " .. pat.n .. " quests handed in over your last few levels, your race's 1-60 plan still helps choose; your own path takes over from " .. PATTERN_MIN .. ".")
+		ns.Print(ns.Lf("with %d quests handed in over your last few levels, your race's 1-60 plan still helps choose; your own path takes over from %d.", pat.n, PATTERN_MIN))
 	end
-	if not A:SmartOn() then ns.Print("the guide isn't choosing zones this way right now: turn on \"Choose zones from the quest data\" (and following your 1-60 plan) under Options > Guide & Routes.") end
+	if not A:SmartOn() then ns.Print(TR["the guide isn't choosing zones this way right now: turn on \"Choose zones from the quest data\" (and following your 1-60 plan) under Options > Guide & Routes."]) end
 end, "/nq zones - every zone that fits your level, by XP per hour")
 
 ns:AddSlash("drop", function()
-	if A:Completionist() then ns.Print("Zone by zone finishes every quest, so it doesn't suggest dropping any.") return end
+	if A:Completionist() then ns.Print(TR["Zone by zone finishes every quest, so it doesn't suggest dropping any."]) return end
 	local list = A:DropCandidates(10)
-	if #list == 0 then ns.Print("nothing in your log looks worth dropping.") return end
-	ns.Print("worth dropping:")
+	if #list == 0 then ns.Print(TR["nothing in your log looks worth dropping."]) return end
+	ns.Print(TR["worth dropping:"])
 	for _, c in ipairs(list) do DEFAULT_CHAT_FRAME:AddMessage("   " .. c.e.title .. ": " .. c.why) end
-	ns.Print("right-click a quest in the guide or tracker for Drop or Skip.")
+	ns.Print(TR["right-click a quest in the guide or tracker for Drop or Skip."])
 end, "/nq drop - quests in your log that aren't worth finishing")

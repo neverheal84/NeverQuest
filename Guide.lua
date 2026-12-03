@@ -1,6 +1,7 @@
 -- NeverQuest Guide: live step-by-step guide, zone suggestions, scripted guides and the route recorder.
 
 local ADDON, ns = ...
+local TR = ns.L
 local G = {}
 ns.Guide = G
 
@@ -45,83 +46,85 @@ function G:MakeStep(kind, e)
 	local U = ns.Upkeep
 	if kind ~= "pickup" and U and U.BagPressure and U:BagPressure() > 0 then
 		local held = (U:BagState().questSlots or {})[e.questID]
-		if held and held > 0 then table.insert(parts, "|cffffd200frees " .. held .. " bag slot" .. (held == 1 and "" or "s") .. "|r") end
+		if held and held > 0 then table.insert(parts, "|cffffd200" .. (held == 1 and TR["frees 1 bag slot"] or ns.Lf("frees %d bag slots", held)) .. "|r") end
 	end
 	if kind == "turnin" then
-		s.title = "Turn in: " .. tag .. e.title
+		s.baseTitle = tag .. e.title
+		s.title = ns.Lf("Turn in: %s", s.baseTitle)
 		local key, gives
 		if ns.Dungeons and ns.Dungeons:KeysOn() then key, gives = ns.Dungeons:KeyFor(e.questID) end
-		if key and gives then table.insert(parts, "|cffd8a8ffgives the " .. key.name .. " (" .. key.dungeon .. ")|r") end
+		if key and gives then table.insert(parts, "|cffd8a8ff" .. ns.Lf("gives the %s (%s)", ns.Dungeons:KeyName(key), ns.Dungeons:Display(key.dungeon)) .. "|r") end
 		if e.knownSpot and e.pos and e.pos.known then
 			-- Handed in at an object, often in another zone: say what to click and how to get there.
-			table.insert(parts, "at the " .. e.pos.label .. ", " .. e.pos.zone)
+			table.insert(parts, ns.Lf("at the %s, %s", e.pos.label, e.pos.zone))
 			table.insert(parts, "|cffbbbbbb" .. e.pos.how .. "|r")
 		else
 			local t = e.turnin
 			s.npc = ns.Quests:TurnInName(e.questID) or (t and t.npc)
-			if s.npc then table.insert(parts, "to " .. s.npc) end
+			if s.npc then table.insert(parts, ns.Lf("to %s", s.npc)) end
 			local where = (t and t.source ~= "giver" and (t.zone or (t.m and ns.Nav.MapName(ns.Nav.GetZoneMap(t.m))))) or e.zone
 			if where then table.insert(parts, where) end
 			if not s.m and t and t.m then s.m, s.x, s.y = t.m, t.x, t.y end
 			if t and not e.pos then
 				if t.source == "zone" then
-					table.insert(parts, "|cff999999somewhere in " .. t.zone .. "|r")
+					table.insert(parts, "|cff999999" .. ns.Lf("somewhere in %s", ns.Profiles.Display(t.zone)) .. "|r")
 				elseif t.source == "giver" then
-					table.insert(parts, "|cff999999guess: where you picked it up|r")
+					table.insert(parts, "|cff999999" .. TR["guess: where you picked it up"] .. "|r")
 				elseif t.source == "unknown" then
-					table.insert(parts, "|cff999999where they are isn't known yet|r")
+					table.insert(parts, "|cff999999" .. TR["where they are isn't known yet"] .. "|r")
 				end
 			end
 			if not s.m and e.noObjectives then
-				table.insert(parts, "|cff999999no map marker: the quest text is your only guide|r")
+				table.insert(parts, "|cff999999" .. TR["no map marker: the quest text is your only guide"] .. "|r")
 			end
 		end
 	elseif kind == "pickup" then
-		s.title = "Pick up: " .. tag .. e.title
+		s.baseTitle = tag .. e.title
+		s.title = ns.Lf("Pick up: %s", s.baseTitle)
 		local dungeonNote = ns.Dungeons and ns.Dungeons:Note(e.questID)
 		if dungeonNote then table.insert(parts, "|cffd8a8ff" .. dungeonNote .. "|r") end
 		s.npc = ns.Quests:GiverName(e.questID)
-		if s.npc then table.insert(parts, "from " .. s.npc) end
-		if e.ahead then table.insert(parts, "|cff99ccffnext zone on your route: " .. (ns.Nav.MapName(ns.Nav.GetZoneMap(e.m)) or "ahead") .. "|r") end
-		if e.important then table.insert(parts, "story") end
+		if s.npc then table.insert(parts, ns.Lf("from %s", s.npc)) end
+		if e.ahead then table.insert(parts, "|cff99ccff" .. ns.Lf("next zone on your route: %s", ns.Nav.MapName(ns.Nav.GetZoneMap(e.m)) or TR["ahead"]) .. "|r") end
+		if e.important then table.insert(parts, TR["story"]) end
 	else
 		s.title = tag .. e.title
 		s.icon = ns.ObjectiveIcon(e)
 		local dungeonNote = ns.Dungeons and ns.Dungeons:Note(e.questID)
 		if dungeonNote then table.insert(parts, "|cffd8a8ff" .. dungeonNote .. "|r") end
-		table.insert(parts, e.objective or "Complete the objectives")
+		table.insert(parts, e.objective or TR["Complete the objectives"])
 		if e.pos and e.pos.spawn and e.pos.label then
-			table.insert(parts, "|cffffd070known spot: " .. e.pos.label .. "|r")
+			table.insert(parts, "|cffffd070" .. ns.Lf("known spot: %s", e.pos.label) .. "|r")
 		elseif e.pos and e.pos.rough and e.pos.place then
 			-- (an exploration objective or where an escort ends: QuestieDB gives the place itself)
-			table.insert(parts, "|cffffd070go to: " .. (e.pos.label or "the quest's location") .. "|r")
+			table.insert(parts, "|cffffd070" .. ns.Lf("go to: %s", e.pos.label or TR["the quest's location"]) .. "|r")
 		elseif e.pos and e.pos.rough then
 			-- (the game marks nothing for this one: QuestieDB says roughly where)
-			table.insert(parts, "|cffffd070rough area: " .. (e.pos.label or "from QuestieDB") .. (e.pos.drop and (" (" .. e.pos.drop .. ")") or "") .. "|r")
+			table.insert(parts, "|cffffd070" .. ns.Lf("rough area: %s", (e.pos.label or TR["from QuestieDB"]) .. (e.pos.drop and (" (" .. e.pos.drop .. ")") or "")) .. "|r")
 		elseif ns.Quests:Inside(e) then
 			-- Nothing to walk to: the marker (if any) is the NPC it's handed to. Not for the arrow.
 			s.npcOnly, s.inside, s.noAuto = true, true, true
-			table.insert(parts, "|cff999999done inside the " .. (ns.Quests:Kind(e.questID) or "dungeon"):lower() .. ": on the route once it's finished|r")
+			table.insert(parts, "|cff999999" .. (ns.Quests:Kind(e.questID) == "Raid" and TR["done inside the raid: on the route once it's finished"] or TR["done inside the dungeon: on the route once it's finished"]) .. "|r")
 		elseif e.pos and e.pos.npc then
 			s.npcOnly = true
-			table.insert(parts, "|cff999999the map only marks the quest NPC; NeverQuest learns the objective area as you play|r")
+			table.insert(parts, "|cff999999" .. TR["the map only marks the quest NPC; NeverQuest learns the objective area as you play"] .. "|r")
 		end
 		local party = cfg.partyInSteps and ns.Party and ns.Party:Summary(e.questID)
-		if party then table.insert(parts, "|cff66ccffparty: " .. party .. "|r") end
+		if party then table.insert(parts, "|cff66ccff" .. ns.Lf("party: %s", party) .. "|r") end
 		-- (1.28.22) Some of what it collects is in your bank.
 		local banked = ns.Bank and ns.Bank:ForQuest(e.questID)
-		if banked then table.insert(parts, "|cff66ccffin your bank: " .. ns.Bank:Text(banked) .. "|r") end
+		if banked then table.insert(parts, "|cff66ccff" .. ns.Lf("in your bank: %s", ns.Bank:Text(banked)) .. "|r") end
 	end
 	local chain = cfg.chains and ((ns.Chains and ns.Chains:Label(e.questID)) or (ns.QuestSpots and ns.QuestSpots:ChainLabel(e)))
 	if chain then table.insert(parts, "|cffc8a2ff" .. chain .. "|r") end
-	if cfg.viaInSteps and e.leg and e.leg.text then table.insert(parts, "|cff99ccffvia: " .. e.leg.text .. "|r") end
-	if cfg.xpInSteps and e.xp and e.xp > 0 then table.insert(parts, "+" .. ns.Comma(e.xp) .. " XP") end
-	if e.trivial then table.insert(parts, "|cff999999gray: low XP|r") end
-	if e.elite then table.insert(parts, "|cffff8040elite|r") end
-	if e.group then table.insert(parts, "|cffff8040group " .. e.group .. "|r") end
-	if (e.elite or e.group) and not e.complete and not IsInGroup() then table.insert(parts, "|cff999999Ctrl-click: ask for a group|r") end
+	if cfg.viaInSteps and e.leg and e.leg.text then table.insert(parts, "|cff99ccff" .. ns.Lf("via: %s", e.leg.text) .. "|r") end
+	if cfg.xpInSteps and e.xp and e.xp > 0 then table.insert(parts, ns.Lf("+%s XP", ns.Comma(e.xp))) end
+	if e.trivial then table.insert(parts, "|cff999999" .. TR["gray: low XP"] .. "|r") end
+	if e.elite then table.insert(parts, "|cffff8040" .. TR["elite"] .. "|r") end
+	if e.group then table.insert(parts, "|cffff8040" .. ns.Lf("group %s", e.group) .. "|r") end
+	if (e.elite or e.group) and not e.complete and not IsInGroup() then table.insert(parts, "|cff999999" .. TR["Ctrl-click: ask for a group"] .. "|r") end
 	s.sub = table.concat(parts, "  ·  ")
-	s.right = e.dist and ns.Yards(e.dist) or (s.m and "" or "|cff888888no map pin|r")
+	s.right = e.dist and ns.Yards(e.dist) or (s.m and "" or ("|cff888888" .. TR["no map pin"] .. "|r"))
 	return s
 end
 
@@ -210,7 +213,7 @@ function G:BuildSimple(steps)
 	for _, e in ipairs(inside) do
 		local s = self:MakeStep("objective", e)
 		s.later = true
-		s.sub = "|cff999999later:|r " .. (s.sub or "")
+		s.sub = "|cff999999" .. TR["later:"] .. "|r " .. (s.sub or "")
 		table.insert(steps, s)
 	end
 end
@@ -230,13 +233,13 @@ function G:BuildPlanned(steps, plan)
 			s.plan = n
 			if stop.help then
 				s.key = stop.key
-				s.title = "Help " .. stop.help:gsub(" %d+%%", "") .. ": " .. (stop.e.title or "")
-				s.sub = "Party catch-up: they still need this one (" .. stop.help .. "). Hand it in together."
+				s.title = ns.Lf("Help %s: %s", (stop.help:gsub(" %d+%%", "")), stop.e.title or "")
+				s.sub = ns.Lf("Party catch-up: they still need this one (%s). Hand it in together.", stop.help)
 				s.color = { 0.4, 0.8, 1 }
 			elseif stop.predicted then
 				s.predicted = true
 				s.key = stop.key
-				s.title = s.title:gsub("^Turn in: ", "Then turn in: ")
+				s.title = s.baseTitle and ns.Lf("Then turn in: %s", s.baseTitle) or s.title
 				s.color = { 0.65, 0.65, 0.65 }
 				local d = ns.Nav.Distance(stop.m, stop.x, stop.y)
 				s.right = d and ns.Yards(d) or ""
@@ -247,8 +250,8 @@ function G:BuildPlanned(steps, plan)
 				-- (1.28.22) Everything this quest still needs is in your bank.
 				s.key = stop.key
 				s.bank = true
-				s.title = "Bank: take " .. ns.Bank:Text(stop.bank)
-				s.sub = "for " .. (stop.e.title or "your quest") .. "  ·  |cff66ccff" .. (stop.bankName or "nearest bank") .. ": it's all in your bank|r"
+				s.title = ns.Lf("Bank: take %s", ns.Bank:Text(stop.bank))
+				s.sub = ns.Lf("for %s", stop.e.title or TR["your quest"]) .. "  ·  |cff66ccff" .. ns.Lf("%s: it's all in your bank", stop.bankName or TR["nearest bank"]) .. "|r"
 				s.color = { 0.55, 0.85, 1 }
 				local d = ns.Nav.Distance(stop.m, stop.x, stop.y)
 				s.right = d and ns.Yards(d) or ""
@@ -258,9 +261,9 @@ function G:BuildPlanned(steps, plan)
 	end
 	if cfg.routeSummary and #plan.stops > 0 then
 		table.insert(steps, { kind = "tip", key = "tip:route",
-			title = string.format("Route: %d stops, ~%s", #plan.stops, ns.Duration(plan.seconds)),
-			sub = string.format("~%s XP for the trip (about %s XP/hour)%s", ns.Comma(plan.xp or plan.value), ns.Comma(plan.xpRate or plan.rate),
-				#plan.skipped > 0 and ("  ·  " .. #plan.skipped .. " quest(s) left for later") or ""),
+			title = ns.Lf("Route: %d stops, ~%s", #plan.stops, ns.Duration(plan.seconds)),
+			sub = ns.Lf("~%s XP for the trip (about %s XP/hour)%s", ns.Comma(plan.xp or plan.value), ns.Comma(plan.xpRate or plan.rate),
+				#plan.skipped > 0 and ("  ·  " .. ns.Lf("%d quest(s) left for later", #plan.skipped)) or ""),
 			color = { 0.6, 0.85, 1 } })
 	end
 	-- Quests the route leaves out: too far, another continent, or too little XP for the time.
@@ -293,9 +296,9 @@ function G:BuildPlanned(steps, plan)
 				local ql = ns.Num(e.level)
 				if ns.Planner and ns.Planner.TooHigh and ns.Planner.TooHigh(ql) then
 					-- Too high for now: on the route once you're within a few levels of it.
-					s.sub = string.format("|cff999999later:|r level %d, too high for now: on the route from level %d", ql, ql - ns.Planner.TOO_HIGH)
+					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. ns.Lf("level %d, too high for now: on the route from level %d", ql, ql - ns.Planner.TOO_HIGH)
 				else
-					s.sub = "|cff999999later:|r " .. (s.sub or "")
+					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. (s.sub or "")
 				end
 				table.insert(steps, s)
 			end
@@ -324,9 +327,9 @@ function G:BuildPlanned(steps, plan)
 	-- whatever you are standing next to for. It carries no spot, so the arrow ignores it.
 	if hereCount > 0 then
 		table.insert(steps, 1, { kind = "tip", key = "tip:handin",
-			title = hereCount == 1 and "1 finished quest waiting in this zone"
-				or (hereCount .. " finished quests waiting in this zone"),
-			sub = "Hand these in before you travel: the XP is already earned. NeverQuest doesn't know the spot, so they aren't on the route.",
+			title = hereCount == 1 and TR["1 finished quest waiting in this zone"]
+				or ns.Lf("%d finished quests waiting in this zone", hereCount),
+			sub = TR["Hand these in before you travel: the XP is already earned. NeverQuest doesn't know the spot, so they aren't on the route."],
 			color = { 0.4, 1, 0.5 } })
 	end
 	-- A few more quest givers nearby that aren't on the route.
@@ -375,8 +378,8 @@ function G:BuildLive()
 	local zone = self:CurrentZoneLevels()
 	if cfg.outleveledTip and zone and level > zone.max + 1 then
 		table.insert(steps, { kind = "tip", key = "tip:outleveled",
-			title = "You've outleveled " .. zone.name,
-			sub = string.format("Zone is levels %d-%d; quests here give reduced XP.", zone.min, zone.max) })
+			title = ns.Lf("You've outleveled %s", zone.name),
+			sub = ns.Lf("Zone is levels %d-%d; quests here give reduced XP.", zone.min, zone.max) })
 	end
 	if self:PlanActive() then
 		self:MoveOnStep(steps)
@@ -409,13 +412,13 @@ function G:BuildLive()
 	local rested = ns.Num(GetXPExhaustion())
 	if cfg.restedTip and rested and rested > 0 and open > 0 then
 		table.insert(steps, { kind = "tip", key = "tip:rested",
-			title = "Rested: " .. ns.Comma(rested) .. " XP banked",
-			sub = "Kills give double XP until it runs out. Turn-ins don't use it." })
+			title = ns.Lf("Rested: %s XP banked", ns.Comma(rested)),
+			sub = TR["Kills give double XP until it runs out. Turn-ins don't use it."] })
 	end
 
 	if #steps == 0 then
-		table.insert(steps, { kind = "tip", key = "tip:empty", title = "Nothing to do here yet",
-			sub = "Open the world map for a moment so this zone's quests load, or check the Nearby tab." })
+		table.insert(steps, { kind = "tip", key = "tip:empty", title = TR["Nothing to do here yet"],
+			sub = TR["Open the world map for a moment so this zone's quests load, or check the Nearby tab."] })
 	end
 	return steps
 end
@@ -451,16 +454,16 @@ function G:MoveOnStep(steps)
 	if not f or not f.moveOn or not f.primaryID or not ns.db.guide.zoneAdvice then return end
 	local title
 	if f.style == "optimized" then
-		title = "Time to move on: head to " .. f.primary
+		title = ns.Lf("Time to move on: head to %s", ns.Profiles.Display(f.primary))
 	elseif f.zoneDone then
-		title = "Zone done: head to " .. f.primary
+		title = ns.Lf("Zone done: head to %s", ns.Profiles.Display(f.primary))
 	else
-		title = "Head to " .. f.primary
+		title = ns.Lf("Head to %s", ns.Profiles.Display(f.primary))
 	end
 	local sub = f.reason
 	local waiting = ns.QuestDB and ns.QuestDB:OpenCount(f.primaryID) or 0
 	if waiting > 0 then
-		sub = sub .. string.format(" %d %s open to you there.", waiting, waiting == 1 and "quest" or "quests")
+		sub = sub .. " " .. ns.Pl(waiting, "%d quest open to you there.", "%d quests open to you there.", waiting)
 	end
 	-- (1.28.21) Finished quests handed in in the zone you're in come before the move, however far
 	-- across the zone: the arrow follows the top row, and going on first meant a trip back for
@@ -473,7 +476,7 @@ function G:MoveOnStep(steps)
 	local handIns = 0
 	for _, st in ipairs(steps) do if HandInHere(st) then handIns = handIns + 1 end end
 	if handIns > 0 then
-		sub = sub .. string.format(" First hand in your %d finished %s here.", handIns, handIns == 1 and "quest" or "quests")
+		sub = sub .. " " .. ns.Pl(handIns, "First hand in your %d finished quest here.", "First hand in your %d finished quests here.", handIns)
 	end
 	local step = { kind = "zone", key = "zone:" .. f.primaryID, m = f.primaryID, x = 0.5, y = 0.5,
 		title = title, navTitle = f.primary, sub = sub, color = { 0.6, 1, 0.6 }, moveOn = true }
@@ -498,8 +501,8 @@ function G:ProfileZoneSteps(level, n)
 			if #out >= n then return end
 			if z.id and not z.here then
 				table.insert(out, { kind = "zone", key = "zone:" .. z.id, m = z.id, x = 0.5, y = 0.5,
-					title = "Head to " .. z.name, navTitle = z.name,
-					sub = string.format("Your plan%s: levels %d-%d%s", label, z.min or 0, z.max or 0, b.note and ("  ·  " .. b.note) or "") })
+					title = ns.Lf("Head to %s", ns.Profiles.Display(z.name)), navTitle = ns.Profiles.Display(z.name),
+					sub = ns.Lf("Your plan%s: levels %d-%d%s", label, z.min or 0, z.max or 0, b.note and ("  ·  " .. b.note) or "") })
 			end
 		end
 	end
@@ -517,13 +520,13 @@ function G:MilestoneSteps()
 	local due = P:DueMilestones(P:Mine(), level)
 	for _, ms in ipairs(due) do
 		table.insert(rows, { kind = ms.class and "train" or "level", key = "ms:" .. ms.key, milestoneKey = ms.key,
-			title = string.format("Level %d: %s", ms.level, ms.text),
-			sub = "Click when it's done to hide this.", color = { 0.6, 0.85, 1 } })
+			title = ns.Lf("Level %d: %s", ms.level, TR[ms.text]),
+			sub = TR["Click when it's done to hide this."], color = { 0.6, 0.85, 1 } })
 	end
 	if level >= 4 and level % 2 == 0 and (ns.char.trainedLevel or 0) < level then
 		table.insert(rows, { kind = "train", key = "tip:trainer:" .. level,
-			title = "New abilities at your class trainer (level " .. level .. ")",
-			sub = "Ranks come every even level. This clears when you visit a trainer.", color = { 0.6, 0.85, 1 } })
+			title = ns.Lf("New abilities at your class trainer (level %d)", level),
+			sub = TR["Ranks come every even level. This clears when you visit a trainer."], color = { 0.6, 0.85, 1 } })
 	end
 	return rows
 end
@@ -539,8 +542,8 @@ function G:PlanInfoSteps(level)
 		local nextLeg = leg and P:NextLeg(plan, leg)
 		if leg then
 			table.insert(rows, { kind = "tip", key = "tip:plan", openPlan = true,
-				title = string.format("Optimized route: %s (levels %d-%d)", leg.zone, leg.from, leg.to),
-				sub = (nextLeg and string.format("Then %s at %d. ", nextLeg.zone, nextLeg.from) or "") .. "Click to see the whole route." })
+				title = ns.Lf("Optimized route: %s (levels %d-%d)", leg.zone, leg.from, leg.to),
+				sub = (nextLeg and ns.Lf("Then %s at %d. ", ns.Profiles.Display(nextLeg.zone), nextLeg.from) or "") .. TR["Click to see the whole route."] })
 		end
 		band = nil
 	end
@@ -548,18 +551,18 @@ function G:PlanInfoSteps(level)
 		local nextBand = P:NextBand(plan, band)
 		local text = table.concat(band.zones, " or ", 1, math.min(2, #band.zones))
 		table.insert(rows, { kind = "tip", key = "tip:plan", openPlan = true,
-			title = string.format("Zone by zone: %s (levels %d-%d)", text, band.from, band.to),
+			title = ns.Lf("Zone by zone: %s (levels %d-%d)", text, band.from, band.to),
 			sub = (nextBand and nextBand ~= band and nextBand.zones[1] ~= band.zones[1])
-				and string.format("Then %s at %d. Click to see the whole 1-60 plan.", nextBand.zones[1], nextBand.from)
-				or "Click to see the whole 1-60 plan." })
+				and ns.Lf("Then %s at %d. Click to see the whole 1-60 plan.", nextBand.zones[1], nextBand.from)
+				or TR["Click to see the whole 1-60 plan."] })
 	end
 	if ns.db.guide.dungeonTips then
 		local names = {}
 		for _, d in ipairs(P:DungeonsFor(plan, level)) do table.insert(names, d.name) end
 		if #names > 0 then
 			table.insert(rows, { kind = "dungeon", icon = "Dungeon", key = "tip:dungeons",
-				title = "Dungeons for your level: " .. table.concat(names, ", ", 1, math.min(3, #names)),
-				sub = "Good XP and quest rewards with a group right now.", openPlan = true })
+				title = ns.Lf("Dungeons for your level: %s", table.concat(names, ", ", 1, math.min(3, #names))),
+				sub = TR["Good XP and quest rewards with a group right now."], openPlan = true })
 		end
 	end
 	-- Dungeon quests being gathered (Dungeons.lua): one row per dungeon coming up.
@@ -568,12 +571,12 @@ function G:PlanInfoSteps(level)
 		for _, row in ipairs(DQ:Plan().rows) do
 			if row.active and (row.open + row.pre + row.inLog) > 0 then
 				local parts = {}
-				if row.open > 0 then table.insert(parts, row.open .. " to pick up") end
-				if row.pre > 0 then table.insert(parts, row.pre .. " behind a pre-quest") end
-				if row.inLog > 0 then table.insert(parts, row.inLog .. " in your log") end
+				if row.open > 0 then table.insert(parts, ns.Lf("%d to pick up", row.open)) end
+				if row.pre > 0 then table.insert(parts, ns.Lf("%d behind a pre-quest", row.pre)) end
+				if row.inLog > 0 then table.insert(parts, ns.Lf("%d in your log", row.inLog)) end
 				table.insert(rows, { kind = "dungeon", icon = "Dungeon", key = "tip:dq:" .. row.name, openDungeons = true,
-					title = string.format("%s quests: %s", row.name, table.concat(parts, ", ")),
-					sub = string.format("Picked up before you run it (levels %d-%d). Click for the Dungeons window.", row.from, row.to),
+					title = ns.Lf("%s quests: %s", ns.Dungeons:Display(row.name), table.concat(parts, ", ")),
+					sub = ns.Lf("Picked up before you run it (levels %d-%d). Click for the Dungeons window.", row.from, row.to),
 					color = { 0.85, 0.7, 1 } })
 			end
 		end
@@ -635,8 +638,8 @@ function G:SuggestZones(n)
 	for i = 1, math.min(n, #list) do
 		local z = list[i].z
 		table.insert(out, { kind = "zone", key = "zone:" .. z.id, m = z.id, x = 0.5, y = 0.5,
-			title = "Head to " .. z.name,
-			sub = string.format("Levels %d-%d  ·  %s  ·  check it's your faction's zone", z.min, z.max, z.continentName),
+			title = ns.Lf("Head to %s", z.name),
+			sub = ns.Lf("Levels %d-%d  ·  %s  ·  check it's your faction's zone", z.min, z.max, z.continentName),
 			navTitle = z.name })
 	end
 	return out
@@ -806,45 +809,45 @@ function G:ScriptDisplay(s, index, current)
 	local d = { kind = s.t, key = "script:" .. index, index = index, current = current, m = s.m, x = s.x, y = s.y }
 	local name = s.title or (s.q and C_QuestLog.GetTitleForQuestID(s.q)) or (s.q and ("Quest " .. s.q)) or ""
 	if s.t == "accept" then
-		d.title = "Accept: " .. name
+		d.title = ns.Lf("Accept: %s", name)
 	elseif s.t == "turnin" then
-		d.title, d.questID = "Turn in: " .. name, s.q
+		d.title, d.questID = ns.Lf("Turn in: %s", name), s.q
 	elseif s.t == "complete" then
-		d.title, d.questID = "Complete: " .. name, s.q
+		d.title, d.questID = ns.Lf("Complete: %s", name), s.q
 		local e = ns.Quests.byID[s.q]
 		if e and e.objective and not e.complete then d.sub = e.objective end
 	elseif s.t == "level" then
-		d.title = "Reach level " .. (s.lv or "?")
+		d.title = ns.Lf("Reach level %s", s.lv or "?")
 	elseif s.t == "fly" then
-		d.title = s.note or "Take the flight path"
+		d.title = s.note or TR["Take the flight path"]
 	elseif s.t == "travel" then
-		d.title = s.note or "Hearth or travel"
+		d.title = s.note or TR["Hearth or travel"]
 	elseif s.t == "goto" then
-		d.title = s.note or "Go to the marked spot"
+		d.title = s.note or TR["Go to the marked spot"]
 	elseif s.t == "grind" then
-		d.title = string.format("Grind to level %d (%d%%)", s.lv or 0, s.pct or 0)
+		d.title = ns.Lf("Grind to level %d (%d%%)", s.lv or 0, s.pct or 0)
 		if s.note then d.sub = s.note end
 	elseif s.t == "train" then
-		d.title = s.note or "Visit your trainer"
+		d.title = s.note or TR["Visit your trainer"]
 	elseif s.t == "vendor" then
-		d.title = s.note or "Sell and restock"
+		d.title = s.note or TR["Sell and restock"]
 	elseif s.t == "bind" then
-		d.title = s.note or "Set your hearthstone here"
+		d.title = s.note or TR["Set your hearthstone here"]
 	elseif s.t == "flightmaster" then
-		d.title = s.note or "Get the flight path"
+		d.title = s.note or TR["Get the flight path"]
 	else
 		d.title = s.note or "Note"
 	end
 	if s.npc then
 		d.npc = s.npc
-		d.sub = (d.sub and (d.sub .. "  ·  ") or "") .. "talk to " .. s.npc
+		d.sub = (d.sub and (d.sub .. "  ·  ") or "") .. ns.Lf("talk to %s", s.npc)
 	end
 	if s.q then d.color = { ns.QuestColor(s.q) } end
 	if not d.sub and s.m and s.x then
 		d.sub = string.format("%s  %.1f, %.1f", ns.Nav.MapName(s.m), s.x * 100, s.y * 100)
 	end
 	if MANUAL_KINDS[s.t] and current then
-		d.sub = (d.sub and (d.sub .. "  ·  ") or "") .. "|cffaaaaaaclick Skip when done|r"
+		d.sub = (d.sub and (d.sub .. "  ·  ") or "") .. "|cffaaaaaa" .. TR["click Skip when done"] .. "|r"
 	end
 	d.right = (s.m and s.x) and ns.Yards(ns.Nav.Distance(s.m, s.x, s.y)) or ""
 	return d
@@ -853,8 +856,8 @@ end
 function G:BuildScriptView(guide)
 	local steps, cur = {}, ns.char.script.step or 1
 	if cur > #guide.steps then
-		table.insert(steps, { kind = "tip", key = "script:done", title = "Guide complete!",
-			sub = "Load another guide or switch back to the live guide." })
+		table.insert(steps, { kind = "tip", key = "script:done", title = TR["Guide complete!"],
+			sub = TR["Load another guide or switch back to the live guide."] })
 	end
 	for i = cur, math.min(#guide.steps, cur + 11) do
 		table.insert(steps, self:ScriptDisplay(guide.steps[i], i, i == cur))
@@ -963,7 +966,7 @@ function G:IsRecording() return ns.char.recorder.active end
 function G:StartRecording(name)
 	if self:IsRecording() then return ns.Print("already recording '" .. ns.char.recorder.name .. "'.") end
 	local race, class, faction = UnitRace("player"), UnitClass("player"), UnitFactionGroup("player")
-	name = (name and name ~= "") and name or string.format("%s %s from %d", race or "?", class or "?", UnitLevel("player"))
+	name = (name and name ~= "") and name or ns.Lf("%s %s from %d", race or "?", class or "?", UnitLevel("player"))
 	ns.char.recorder = { active = true, name = name, steps = {}, race = race, class = class,
 		faction = faction, startLevel = UnitLevel("player") }
 	self.lastPos = nil
@@ -986,17 +989,17 @@ end
 
 function G:StopRecording()
 	local rec = ns.char.recorder
-	if not rec.active then return ns.Print("not recording.") end
+	if not rec.active then return ns.Print(TR["not recording."]) end
 	ns.char.recorder = { active = false, steps = {} }
 	if #rec.steps == 0 then
 		ns:SendMessage("RECORDER_UPDATED")
-		return ns.Print("nothing was recorded, so nothing was saved.")
+		return ns.Print(TR["nothing was recorded, so nothing was saved."])
 	end
 	local name = rec.name
 	if ns.db.guides[name] or self.registered[name] then name = name .. " " .. date("%m/%d %H:%M") end
 	ns.db.guides[name] = { name = name, race = rec.race, class = rec.class, faction = rec.faction,
 		minLevel = rec.startLevel, maxLevel = UnitLevel("player"), steps = rec.steps, recorded = true }
-	ns.Print(string.format("saved guide '%s' (%d steps). Load it from the Guides tab on another character.", name, #rec.steps))
+	ns.Print(ns.Lf("saved guide '%s' (%d steps). Load it from the Guides tab on another character.", name, #rec.steps))
 	ns:SendMessage("RECORDER_UPDATED")
 end
 
@@ -1034,7 +1037,7 @@ ns:RegisterEvent("PLAYER_CONTROL_GAINED", function()
 	ns.After(1, function()
 		if G:IsRecording() then
 			local m = C_Map.GetBestMapForUnit("player")
-			G:Record("fly", { note = "Fly to " .. ns.Nav.MapName(m and ns.Nav.GetZoneMap(m)) })
+			G:Record("fly", { note = ns.Lf("Fly to %s", ns.Nav.MapName(m and ns.Nav.GetZoneMap(m))) })
 		end
 		G.lastPos = nil
 	end)
@@ -1053,19 +1056,19 @@ local function Visit(kind, describe)
 end
 
 ns:RegisterEvent("TRAINER_SHOW", function()
-	Visit("train", function(npc) return npc and ("Train at " .. npc) or "Visit your trainer" end)
+	Visit("train", function(npc) return npc and ns.Lf("Train at %s", npc) or TR["Visit your trainer"] end)
 end)
 ns:RegisterEvent("MERCHANT_SHOW", function()
-	Visit("vendor", function(npc) return npc and ("Sell and restock at " .. npc) or "Sell and restock" end)
+	Visit("vendor", function(npc) return npc and ns.Lf("Sell and restock at %s", npc) or TR["Sell and restock"] end)
 end)
 ns:RegisterEvent("HEARTHSTONE_BOUND", function()
 	Visit("bind", function()
 		local where = GetBindLocation()
-		return "Set your hearthstone" .. ((where and where ~= "" and not ns.IsSecret(where)) and (" in " .. where) or "")
+		return (where and where ~= "" and not ns.IsSecret(where)) and ns.Lf("Set your hearthstone in %s", where) or TR["Set your hearthstone"]
 	end)
 end)
 ns:RegisterEvent("TAXIMAP_OPENED", function()
-	Visit("flightmaster", function(npc) return "Get the flight path" .. (npc and (" from " .. npc) or "") end)
+	Visit("flightmaster", function(npc) return npc and ns.Lf("Get the flight path from %s", npc) or TR["Get the flight path"] end)
 end)
 
 -- Hearths and portals show up as a big jump in position without a flight.
@@ -1076,7 +1079,7 @@ ns.Ticker(2, "Route recorder", function()
 	local last = G.lastPos
 	if last and not G.onTaxi and not UnitOnTaxi("player") then
 		if ns.Nav.DistanceBetween(last.m, last.x, last.y, m, x, y) > 400 then
-			G:Record("travel", { note = "Hearth or travel to " .. ns.Nav.MapName(ns.Nav.GetZoneMap(m)) })
+			G:Record("travel", { note = ns.Lf("Hearth or travel to %s", ns.Nav.MapName(ns.Nav.GetZoneMap(m))) })
 		end
 	end
 	G.lastPos = { m = m, x = x, y = y }
@@ -1187,7 +1190,7 @@ function G:Import(text)
 	if ns.db.guides[name] or self.registered[name] then name = name .. " (imported " .. date("%m/%d %H:%M") .. ")" end
 	guide.name = name
 	ns.db.guides[name] = guide
-	ns.Print(string.format("imported guide '%s' (%d steps).", name, #guide.steps))
+	ns.Print(ns.Lf("imported guide '%s' (%d steps).", name, #guide.steps))
 	ns:SendMessage("RECORDER_UPDATED")
 	return true
 end
@@ -1221,19 +1224,19 @@ end
 ns:AddSlash("record", function(rest) G:StartRecording(rest) end, "/nq record [name] - start recording your route as a guide")
 ns:AddSlash("stop", function() G:StopRecording() end, "/nq stop - stop recording and save the guide")
 ns:AddSlash("note", function(rest)
-	if not G:IsRecording() then return ns.Print("start recording first (/nq record).") end
-	if rest == "" then return ns.Print("usage: /nq note <text>") end
+	if not G:IsRecording() then return ns.Print(TR["start recording first (/nq record)."]) end
+	if rest == "" then return ns.Print(TR["usage: /nq note <text>"]) end
 	G:Record("note", { note = rest })
-	ns.Print("note added.")
+	ns.Print(TR["note added."])
 end, "/nq note <text> - add a note at your position while recording")
 ns:AddSlash("grind", function(rest)
-	if not G:IsRecording() then return ns.Print("start recording first (/nq record).") end
+	if not G:IsRecording() then return ns.Print(TR["start recording first (/nq record)."]) end
 	local cur, max = ns.Num(UnitXP("player")) or 0, ns.Num(UnitXPMax("player")) or 1
 	local pct = math.floor(cur / math.max(1, max) * 100)
 	G:Record("grind", { lv = UnitLevel("player"), pct = pct, note = rest ~= "" and rest or nil })
-	ns.Print(string.format("grind step added: level %d at %d%%.", UnitLevel("player"), pct))
+	ns.Print(ns.Lf("grind step added: level %d at %d%%.", UnitLevel("player"), pct))
 end, "/nq grind [note] - while recording, mark that you ground here up to your current XP")
-ns:AddSlash("live", function() G:UseLive() ns.Print("using the live guide.") end, "/nq live - switch to the live guide")
+ns:AddSlash("live", function() G:UseLive() ns.Print(TR["using the live guide."]) end, "/nq live - switch to the live guide")
 ns:AddSlash("load", function(rest) G:LoadScript(rest) end, "/nq load <name> - load a saved guide")
 ns:AddSlash("skip", function() G:StepSkip() end, "/nq skip - skip the step the arrow is on (a quest goes on your missed list)")
 

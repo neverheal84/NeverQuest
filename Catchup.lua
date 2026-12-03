@@ -12,6 +12,7 @@
 -- from the game for everyone in the party.
 
 local ADDON, ns = ...
+local TR = ns.L
 local C = {}
 ns.Catchup = C
 
@@ -154,16 +155,16 @@ function C:Note(questID, kind)
 	local st = self:State()
 	if not st then return nil end
 	if kind == "pickup" and st.theirs[questID] then
-		return Names(st.theirs[questID]) .. " on this"
+		return ns.Lf("%s on this", Names(st.theirs[questID]))
 	elseif kind == "turnin" and st.behind[questID] then
-		return "waiting for " .. Names(st.behind[questID], "pct")
+		return ns.Lf("waiting for %s", Names(st.behind[questID], "pct"))
 	end
 end
 
 function C:Share(questID, quiet)
 	if not questID or not IsInGroup() then return false end
 	if ns.SafeCall(C_QuestLog.IsPushableQuest, questID) ~= true then
-		if not quiet then ns.Print("that quest can't be shared.") end
+		if not quiet then ns.Print(TR["that quest can't be shared."]) end
 		return false
 	end
 	local index = ns.SafeCall(C_QuestLog.GetLogIndexForQuestID, questID)
@@ -209,8 +210,8 @@ function C:Steps(steps)
 		end
 		if far then
 			table.insert(steps, After(steps), { kind = "goto", key = "regroup:" .. far.name, m = far.m, x = far.x, y = far.y,
-				title = string.format("Regroup with %s (%s away)", far.name, ns.Yards(far.dist)),
-				navTitle = far.name, sub = "Party catch-up: quest together so nobody falls behind.", color = { 0.4, 0.8, 1 }, regroup = true })
+				title = ns.Lf("Regroup with %s (%s away)", far.name, ns.Yards(far.dist)),
+				navTitle = far.name, sub = TR["Party catch-up: quest together so nobody falls behind."], color = { 0.4, 0.8, 1 }, regroup = true })
 		end
 	end
 
@@ -221,16 +222,16 @@ function C:Steps(steps)
 	end
 	local sub = {}
 	if st.lowest and st.groupLevel < st.myLevel - 1 and cfg.groupLevel then
-		table.insert(sub, string.format("zones for level %d (%s)", st.groupLevel, st.lowest.name))
+		table.insert(sub, ns.Lf("zones for level %d (%s)", st.groupLevel, st.lowest.name))
 	end
 	local nShared, nBehind = 0, 0
 	for _ in pairs(st.shared) do nShared = nShared + 1 end
 	for _ in pairs(st.behind) do nBehind = nBehind + 1 end
-	if nShared > 0 then table.insert(sub, nShared .. " shared " .. (nShared == 1 and "quest" or "quests") .. " first") end
-	if nBehind > 0 then table.insert(sub, nBehind .. " turn-in" .. (nBehind == 1 and "" or "s") .. " waiting for the party") end
+	if nShared > 0 then table.insert(sub, ns.Pl(nShared, "%d shared quest first", "%d shared quests first", nShared)) end
+	if nBehind > 0 then table.insert(sub, ns.Pl(nBehind, "%d turn-in waiting for the party", "%d turn-ins waiting for the party", nBehind)) end
 	if st.withAddon < #st.mates then table.insert(sub, "quest lists only from party members running NeverQuest") end
-	table.insert(steps, { kind = "tip", key = "tip:party", title = "Party catch-up: " .. table.concat(parts, ", "),
-		sub = #sub > 0 and table.concat(sub, "  ·  ") or "Shared quests first; turn-ins wait for everyone.", color = { 0.4, 0.8, 1 } })
+	table.insert(steps, { kind = "tip", key = "tip:party", title = ns.Lf("Party catch-up: %s", table.concat(parts, ", ")),
+		sub = #sub > 0 and table.concat(sub, "  ·  ") or TR["Shared quests first; turn-ins wait for everyone."], color = { 0.4, 0.8, 1 } })
 
 	if not cfg.shareTips then return end
 	-- Quests you can share with them, and quests to ask them for (not on offer near you).
@@ -242,7 +243,7 @@ function C:Steps(steps)
 		if n < 2 and e and not e.trivial and ns.SafeCall(C_QuestLog.IsPushableQuest, qid) == true then
 			n = n + 1
 			table.insert(steps, { kind = "tip", key = "share:" .. qid, questID = qid, shareQuest = qid,
-				title = "Share with your party: " .. e.title, sub = Names(names) .. " doesn't have it. Click to share.", color = { 0.4, 0.8, 1 } })
+				title = ns.Lf("Share with your party: %s", e.title), sub = ns.Lf("%s doesn't have it. Click to share.", Names(names)), color = { 0.4, 0.8, 1 } })
 		end
 	end
 	n = 0
@@ -252,7 +253,7 @@ function C:Steps(steps)
 			if title then
 				n = n + 1
 				table.insert(steps, { kind = "tip", key = "ask:" .. qid, questID = qid,
-					title = "Ask " .. Names(names) .. " to share: " .. title, sub = "They're on it and you don't have it.", color = { 0.4, 0.8, 1 } })
+					title = ns.Lf("Ask %s to share: %s", Names(names), title), sub = TR["They're on it and you don't have it."], color = { 0.4, 0.8, 1 } })
 			end
 		end
 	end

@@ -11,6 +11,7 @@
 --   vignettes     rares and treasures the game shows on your minimap
 
 local ADDON, ns = ...
+local TR = ns.L
 local S = {}
 ns.Spawns = S
 
@@ -87,7 +88,7 @@ local function Ago(t)
 	if not t then return "a while" end
 	local d = math.max(0, time() - t)
 	if d < 60 then return "moments" end
-	if d < 3600 then return floor(d / 60) .. " min" end
+	if d < 3600 then return ns.Lf("%d min", floor(d / 60)) end
 	if d < 86400 then return floor(d / 3600) .. " h" end
 	return floor(d / 86400) .. (d < 172800 and " day" or " days")
 end
@@ -179,7 +180,7 @@ function S:LearnNpc(name, m, x, y, count, questID, objIndex, fromParty, level)
 	local spot, new = AddSpot(rec, m, x, y, count or 1, MERGE_YARDS)
 	Changed()
 	if new and not fromParty then self:Share("n", name, m, spot[1], spot[2], questID or 0, objIndex or 0, rec.lv or 0) end
-	ns.Debug(string.format("spawns: %s %s at %s %.1f, %.1f", new and "new spot for" or "seen", name, ns.Nav.MapName(m), x * 100, y * 100))
+	ns.Debug(ns.Lf("spawns: %s %s at %s %.1f, %.1f", new and "new spot for" or "seen", name, ns.Nav.MapName(m), x * 100, y * 100))
 	return spot, new
 end
 
@@ -210,7 +211,7 @@ function S:LearnObjective(questID, objIndex, text, m, x, y, count, fromParty)
 	local spot, new = AddSpot(rec, m, x, y, count or 1, MERGE_YARDS)
 	Changed()
 	if new and not fromParty then self:Share("o", questID, objIndex, m, spot[1], spot[2], rec.t or "") end
-	ns.Debug(string.format("spawns: objective spot for quest %d #%d at %s %.1f, %.1f", questID, objIndex, ns.Nav.MapName(m), x * 100, y * 100))
+	ns.Debug(ns.Lf("spawns: objective spot for quest %d #%d at %s %.1f, %.1f", questID, objIndex, ns.Nav.MapName(m), x * 100, y * 100))
 	return spot, new
 end
 
@@ -227,7 +228,7 @@ function S:LearnRare(name, atlas, m, x, y, vignetteID)
 	if atlas and atlas ~= "" then rec.a = atlas end
 	local spot, new = AddSpot(rec, m, x, y, 1, RARE_MERGE)
 	Changed()
-	ns.Debug(string.format("spawns: rare or treasure %s at %s %.1f, %.1f", name, ns.Nav.MapName(m), x * 100, y * 100))
+	ns.Debug(ns.Lf("spawns: rare or treasure %s at %s %.1f, %.1f", name, ns.Nav.MapName(m), x * 100, y * 100))
 	return spot, new
 end
 
@@ -255,10 +256,10 @@ end
 local MARK_KINDS = { spawn = true, objective = true, note = true }
 
 function S:MarkLabel(mark)
-	if mark.k == "spawn" then return "Spawn: " .. (mark.l or "?") end
+	if mark.k == "spawn" then return ns.Lf("Spawn: %s", mark.l or "?") end
 	if mark.k == "objective" then
 		local title = mark.q and C_QuestLog.GetTitleForQuestID(mark.q)
-		return "Objective: " .. (mark.l or "?") .. ((title and not ns.IsSecret(title)) and (" (" .. title .. ")") or "")
+		return ns.Lf("Objective: %s", mark.l or "?") .. ((title and not ns.IsSecret(title)) and (" (" .. title .. ")") or "")
 	end
 	return mark.l or "Note"
 end
@@ -300,7 +301,7 @@ function S:AddMark(m, x, y, kind, label, questID, objIndex, from)
 	Changed()
 	if not from then
 		self:Share("k", kind, label or "", m, x, y, questID or 0, objIndex or 0)
-		ns.Print(string.format("marked %s at %s %.1f, %.1f.", self:MarkLabel(mark), ns.Nav.MapName(m), x * 100, y * 100))
+		ns.Print(ns.Lf("marked %s at %s %.1f, %.1f.", self:MarkLabel(mark), ns.Nav.MapName(m), x * 100, y * 100))
 	end
 	return mark
 end
@@ -407,7 +408,7 @@ end
 
 function S:StatsText()
 	local st = self:Stats()
-	return string.format("%d mobs at %d spots, %d objective spots, %d marks, %d rares and treasures",
+	return ns.Lf("%d mobs at %d spots, %d objective spots, %d marks, %d rares and treasures",
 		st.mobs, st.mobSpots, st.objSpots, st.marks, st.rares)
 end
 
@@ -813,8 +814,8 @@ function S:PointKind(p)
 	local ent = p.ent
 	if not ent then return nil end
 	if ent.kind == "mark" then return nil end
-	if ent.kind == "rare" then return "Rare or treasure" end
-	if ent.kind == "place" then return "Quest location" end
+	if ent.kind == "rare" then return TR["Rare or treasure"] end
+	if ent.kind == "place" then return TR["Quest location"] end
 	local drop, kill, obj = false, false, ent.kind == "obj"
 	for _, r in ipairs(ent.refs or {}) do
 		local q = self:Index().quests[r.q]
@@ -823,10 +824,10 @@ function S:PointKind(p)
 		elseif o then drop = true
 		else drop = true end
 	end
-	local what = obj and "Quest object" or (kill and "Quest mob") or (drop and "Drops something you need") or "Seen here"
+	local what = obj and TR["Quest object"] or (kill and TR["Quest mob"]) or (drop and TR["Drops something you need"]) or TR["Seen here"]
 	if ent.drop then what = (obj and "Has " or "Drops ") .. ent.drop end
 	local lv, src = self:PointLevel(p)
-	if lv and src == "mob" then what = what .. "  ·  level " .. lv end
+	if lv and src == "mob" then what = what .. "  ·  " .. ns.Lf("level %s", lv) end
 	return what
 end
 
@@ -837,9 +838,9 @@ function S:Tooltip(tt, p)
 	local what = self:PointKind(p)
 	if what then tt:AddLine(what, 0.6, 0.85, 1) end
 	if ent.kind == "mark" then
-		tt:AddLine(ent.rec.by and ("Marked by " .. ent.rec.by) or "Your mark", 0.6, 0.8, 1)
+		tt:AddLine(ent.rec.by and ns.Lf("Marked by %s", ent.rec.by) or TR["Your mark"], 0.6, 0.8, 1)
 	elseif ent.kind == "rare" then
-		tt:AddLine(string.format("Rare or treasure, spotted %d %s, last %s ago", p.w or 1, (p.w or 1) == 1 and "time" or "times", Ago(p.t)), 1, 1, 1, true)
+		tt:AddLine(ns.Pl(p.w or 1, "Rare or treasure, spotted %d time, last %s ago", "Rare or treasure, spotted %d times, last %s ago", p.w or 1, Ago(p.t)), 1, 1, 1, true)
 	end
 	local idx = self:Index()
 	for _, r in ipairs(ent.refs) do
@@ -851,9 +852,9 @@ function S:Tooltip(tt, p)
 		end
 	end
 	if ent.lib then
-		tt:AddLine("From QuestieDB", 0.8, 0.8, 0.8)
+		tt:AddLine(TR["From QuestieDB"], 0.8, 0.8, 0.8)
 	elseif ent.kind == "npc" or ent.kind == "obj" then
-		tt:AddLine(string.format("Seen here %d %s, last %s ago", p.w or 1, (p.w or 1) == 1 and "time" or "times", Ago(p.t)), 0.8, 0.8, 0.8)
+		tt:AddLine(ns.Pl(p.w or 1, "Seen here %d time, last %s ago", "Seen here %d times, last %s ago", p.w or 1, Ago(p.t)), 0.8, 0.8, 0.8)
 	end
 	local d = ns.Nav.Distance(p.m, p.x, p.y)
 	if d then tt:AddLine(ns.Yards(d), 0.8, 0.8, 0.8) end
@@ -881,15 +882,15 @@ function S:PointMenu(owner, p)
 	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(title)
-		root:CreateButton("Set a waypoint here", function() S:SetWaypoint(p) end)
+		root:CreateButton(TR["Set a waypoint here"], function() S:SetWaypoint(p) end)
 		if p.lib then
-			root:CreateButton("Hide QuestieDB spots", function() S:SetLibrary(false) end)
+			root:CreateButton(TR["Hide QuestieDB spots"], function() S:SetLibrary(false) end)
 		elseif p.mark then
-			root:CreateButton("Remove this mark", function() S:RemoveMark(p.mark) end)
+			root:CreateButton(TR["Remove this mark"], function() S:RemoveMark(p.mark) end)
 		else
-			root:CreateButton("Forget this spot", function() S:ForgetSpot(p.spots, p.spot) end)
+			root:CreateButton(TR["Forget this spot"], function() S:ForgetSpot(p.spots, p.spot) end)
 			if p.ent and p.ent.name then
-				root:CreateButton("Forget every spot for " .. p.ent.name, function() S:ForgetEntry(p.ent) end)
+				root:CreateButton(ns.Lf("Forget every spot for %s", p.ent.name), function() S:ForgetEntry(p.ent) end)
 			end
 		end
 	end)
@@ -908,12 +909,12 @@ function S:OpenMarkMenu(m, x, y, owner)
 		return self:AskName("spawn", m, x, y)
 	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle(string.format("Mark %s %.1f, %.1f", ns.Nav.MapName(m), x * 100, y * 100))
+		root:CreateTitle(ns.Lf("Mark %s %.1f, %.1f", ns.Nav.MapName(m), x * 100, y * 100))
 		local target = TargetNPC()
 		if target then
-			root:CreateButton("Spawn: " .. target, function() S:AddMark(m, x, y, "spawn", target) end)
+			root:CreateButton(ns.Lf("Spawn: %s", target), function() S:AddMark(m, x, y, "spawn", target) end)
 		end
-		local objectives = root:CreateButton("Quest objective")
+		local objectives = root:CreateButton(TR["Quest objective"])
 		local any = false
 		for _, e in ipairs(ns.Quests.log) do
 			if not e.complete and not e.failed then
@@ -932,12 +933,12 @@ function S:OpenMarkMenu(m, x, y, owner)
 			end
 		end
 		if not any then objectives:SetEnabled(false) end
-		root:CreateButton("Mob spawn (type a name)...", function() S:AskName("spawn", m, x, y) end)
-		root:CreateButton("Note...", function() S:AskName("note", m, x, y) end)
+		root:CreateButton(TR["Mob spawn (type a name)..."], function() S:AskName("spawn", m, x, y) end)
+		root:CreateButton(TR["Note..."], function() S:AskName("note", m, x, y) end)
 		local near = S:MarksNear(m, x, y, 25)
 		if #near > 0 then
 			root:CreateDivider()
-			root:CreateButton(string.format("Remove %d %s here", #near, #near == 1 and "mark" or "marks"), function()
+			root:CreateButton(ns.Pl(#near, "Remove %d mark here", "Remove %d marks here", #near), function()
 				for _, mk in ipairs(near) do S:RemoveMark(mk) end
 			end)
 		end
@@ -968,19 +969,19 @@ function S:AskName(kind, m, x, y)
 		f.ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 		f.ok:SetSize(100, 22)
 		f.ok:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 14)
-		f.ok:SetText("Mark")
+		f.ok:SetText(TR["Mark"])
 		f.ok:SetScript("OnClick", Accept)
 		f.cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 		f.cancel:SetSize(100, 22)
 		f.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 14)
-		f.cancel:SetText("Cancel")
+		f.cancel:SetText(TR["Cancel"])
 		f.cancel:SetScript("OnClick", function() f:Hide() end)
 		f.edit:SetScript("OnEnterPressed", Accept)
 		f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
 		self.dialog = f
 	end
 	f.kind, f.m, f.x, f.y = kind, m, x, y
-	f.title:SetText(kind == "spawn" and "Mob name for this spawn" or "Note for this spot")
+	f.title:SetText(kind == "spawn" and TR["Mob name for this spawn"] or TR["Note for this spot"])
 	f.edit:SetText(kind == "spawn" and (TargetNPC() or "") or "")
 	f:Show()
 	f.edit:SetFocus()
@@ -992,7 +993,7 @@ end
 function S:MarkHere(text)
 	local m, x, y = ns.Nav.GetPlayerPosition()
 	if not m then
-		ns.Print("your position isn't available here, so nothing can be marked.")
+		ns.Print(TR["your position isn't available here, so nothing can be marked."])
 		return
 	end
 	text = Clean(text)
@@ -1005,7 +1006,7 @@ end
 function S:NoteHere(text)
 	local m, x, y = ns.Nav.GetPlayerPosition()
 	if not m then
-		ns.Print("your position isn't available here, so nothing can be marked.")
+		ns.Print(TR["your position isn't available here, so nothing can be marked."])
 		return
 	end
 	if Clean(text) then
@@ -1126,7 +1127,7 @@ function S:Import(text)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("[\r\n\t]", "")
 	if text:sub(1, 4) ~= "QMS1" then
-		ns.Print("that isn't NeverQuest spawn data (it starts with QMS1~).")
+		ns.Print(TR["that isn't NeverQuest spawn data (it starts with QMS1~)."])
 		return nil
 	end
 	local data = Data()
@@ -1190,8 +1191,8 @@ function S:Import(text)
 		end
 	end
 	Changed()
-	ns.Print(string.format("imported %d spots, %d marks and %d rares or treasures%s.", got.spots, got.marks, got.rares,
-		got.skipped > 0 and (" (" .. got.skipped .. " lines skipped)") or ""))
+	ns.Print(ns.Lf("imported %d spots, %d marks and %d rares or treasures%s.", got.spots, got.marks, got.rares,
+		got.skipped > 0 and (" (" .. ns.Lf("%d lines skipped", got.skipped) .. ")") or ""))
 	return got
 end
 
@@ -1516,26 +1517,26 @@ ns:AddSlash("spawns", function(rest)
 	cmd = (cmd or ""):lower()
 	if cmd == "export" then
 		local text, count = S:Export()
-		ns.UI:ShowIO("export", text, "Export spawns and marks", count .. " records. Press Ctrl+C to copy, then share the text.")
+		ns.UI:ShowIO("export", text, TR["Export spawns and marks"], ns.Lf("%d records. Press Ctrl+C to copy, then share the text.", count))
 	elseif cmd == "import" then
-		ns.UI:ShowIO("import", "", "Import spawns and marks", "Paste NeverQuest spawn data (starts with QMS1~) and click Import.",
+		ns.UI:ShowIO("import", "", TR["Import spawns and marks"], TR["Paste NeverQuest spawn data (starts with QMS1~) and click Import."],
 			function(text) return S:Import(text) ~= nil end)
 	elseif cmd == "clear" then
 		local what = (arg ~= "" and arg:lower()) or ""
 		if what == "learned" or what == "marks" or what == "rares" or what == "all" then
 			S:Clear(what)
-			ns.Print("cleared " .. what .. ".")
+			ns.Print(ns.Lf("cleared %s.", what))
 		else
-			ns.Print("/nq spawns clear learned | marks | rares | all")
+			ns.Print(TR["/nq spawns clear learned | marks | rares | all"])
 		end
 	elseif cmd == "forget" then
-		ns.Print(S:ForgetName(arg) and ("forgot every spot for " .. arg .. ".") or ("no spots known for " .. (arg ~= "" and arg or "that name") .. "."))
+		ns.Print(S:ForgetName(arg) and ns.Lf("forgot every spot for %s.", arg) or ns.Lf("no spots known for %s.", arg ~= "" and arg or TR["that name"]))
 	elseif cmd == "all" then
 		Cfg().showAll = not Cfg().showAll
 		Changed()
-		ns.Print(Cfg().showAll and "showing every known spawn." or "showing spawns for your quests only.")
+		ns.Print(Cfg().showAll and TR["showing every known spawn."] or TR["showing spawns for your quests only."])
 	else
-		ns.Print("spawn memory: " .. S:StatsText() .. ".")
+		ns.Print(ns.Lf("spawn memory: %s.", S:StatsText()))
 		DEFAULT_CHAT_FRAME:AddMessage("   /nq spawns export | import | all | forget <mob> | clear learned|marks|rares|all")
 		DEFAULT_CHAT_FRAME:AddMessage("   Alt+right-click the world map to mark a spot. Right-click a spot to forget it.")
 	end

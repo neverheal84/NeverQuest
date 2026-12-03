@@ -3,6 +3,7 @@
 -- steps, and the spawn and objective spots from Spawns.lua.
 
 local ADDON, ns = ...
+local TR = ns.L
 local P = {}
 ns.Pins = P
 
@@ -133,7 +134,7 @@ function P:MinimapPoints()
 		for _, k in ipairs(ns.QuestDB:NearbyPoints(400, 10)) do
 			table.insert(pts, { kind = "giver", m = k.m, x = k.x, y = k.y, questID = k.qid,
 				key = "known:" .. k.qid, faded = true, known = true, src = k.src, qtitle = k.q.t,
-				title = "Known quest: " .. (k.q.l and ("[" .. k.q.l .. "] ") or "") .. k.q.t,
+				title = ns.Lf("Known quest: %s", (k.q.l and ("[" .. k.q.l .. "] ") or "") .. k.q.t),
 				sub = k.sub, level = k.q.l })
 		end
 	end
@@ -144,7 +145,7 @@ function P:MinimapPoints()
 				table.insert(pts, { kind = e.complete and "turnin" or "objective", m = e.pos.m, x = e.pos.x, y = e.pos.y,
 					atlas = (not e.complete) and ns.ObjectiveIcon(e) or nil,
 					questID = e.questID, key = (e.complete and "turnin:" or "objective:") .. e.questID, qtitle = e.title,
-					title = (e.complete and "Turn in: " or "") .. LevelTag(e) .. e.title, sub = (not e.complete) and e.objective or nil,
+					title = e.complete and ns.Lf("Turn in: %s", LevelTag(e) .. e.title) or (LevelTag(e) .. e.title), sub = (not e.complete) and e.objective or nil,
 					level = e.level })
 			end
 		end
@@ -155,13 +156,13 @@ function P:MinimapPoints()
 	local leg = active and ns.Route:Leg(active)
 	if leg and not leg.m then leg = nil end
 	if leg then
-		table.insert(pts, { kind = "active", m = leg.m, x = leg.x, y = leg.y, title = leg.text or "Next waypoint",
-			sub = "On the way to: " .. (active.title or "your target"), isLeg = true })
+		table.insert(pts, { kind = "active", m = leg.m, x = leg.x, y = leg.y, title = leg.text or TR["Next waypoint"],
+			sub = ns.Lf("On the way to: %s", active.title or TR["your target"]), isLeg = true })
 	end
 	if cfg.mmWaypoints then
 		for i, wp in ipairs(ns.char.waypoints) do
 			table.insert(pts, { kind = (i == 1 and not leg) and "active" or "waypoint", m = wp.m, x = wp.x, y = wp.y,
-				title = wp.title or ("Waypoint " .. i), user = true, index = i })
+				title = wp.title or ns.Lf("Waypoint %d", i), user = true, index = i })
 		end
 	end
 	local gt = ns.Nav.guideTarget
@@ -193,12 +194,12 @@ function P:QuestTip(tt, questID, title, level, extra)
 	local e = questID and ns.Quests.byID[questID]
 	local lib = questID and ns.Library and ns.Library.Entry and ns.Library:Entry(questID)
 	title = title or (e and e.title) or (lib and lib.t)
-		or (questID and C_QuestLog.GetTitleForQuestID and ns.SafeCall(C_QuestLog.GetTitleForQuestID, questID)) or ("Quest " .. tostring(questID))
+		or (questID and C_QuestLog.GetTitleForQuestID and ns.SafeCall(C_QuestLog.GetTitleForQuestID, questID)) or ns.Lf("Quest %s", tostring(questID))
 	level = level or (e and ns.Num(e.level)) or (lib and ns.Num(lib.l))
 	local r, g, b = ns.LevelColor(level, questID)
 	tt:AddLine(title, r, g, b, true)
 	local kind = ns.Quests:Kind(questID)
-	local line = level and ("Level " .. level) or nil
+	local line = level and ns.Lf("Level %s", level) or nil
 	if kind then line = line and (line .. ", " .. kind) or kind end
 	if line then tt:AddLine(line, 1, 1, 1) end
 	if extra and extra ~= "" then tt:AddLine(extra, 0.8, 0.8, 0.8, true) end
@@ -215,7 +216,7 @@ local function PointTooltip(owner, pt)
 	end
 	if pt.spawn then
 		ns.Spawns:Tooltip(GameTooltip, pt.spawn)
-		GameTooltip:AddLine("Click: set a waypoint here", 0.5, 0.8, 1)
+		GameTooltip:AddLine(TR["Click: set a waypoint here"], 0.5, 0.8, 1)
 		ns.TipShow()
 		return
 	end
@@ -223,7 +224,7 @@ local function PointTooltip(owner, pt)
 	if pt.sub and pt.sub ~= "" then GameTooltip:AddLine(pt.sub, 1, 1, 1, true) end
 	local d = ns.Nav.Distance(pt.m, pt.x, pt.y)
 	if d then GameTooltip:AddLine(ns.Yards(d), 0.8, 0.8, 0.8) end
-	GameTooltip:AddLine(pt.user and "Click: make this the active waypoint" or "Click: point the arrow here", 0.5, 0.8, 1)
+	GameTooltip:AddLine(pt.user and TR["Click: make this the active waypoint"] or TR["Click: point the arrow here"], 0.5, 0.8, 1)
 	ns.TipShow()
 end
 
@@ -498,9 +499,9 @@ local PinMethods, SpawnPinMethods = {}, {}
 -- that is switched off.
 function P.SourceLine(info)
 	if not (info and info.known and ns.db.pins.sources) then return nil end
-	return info.src == "library" and "From QuestieDB, the Questie team's quest database. Not yet seen in game by NeverQuest."
-		or info.src == "shipped" and "From the quest data NeverQuest ships."
-		or "Your own quest database, learned while playing."
+	return info.src == "library" and TR["From QuestieDB, the Questie team's quest database. Not yet seen in game by NeverQuest."]
+		or info.src == "shipped" and TR["From the quest data NeverQuest ships."]
+		or TR["Your own quest database, learned while playing."]
 end
 
 function PinMethods:OnLoad()
@@ -545,15 +546,15 @@ function PinMethods:OnMouseEnter()
 		-- /nq db sources turns it back on.
 		local line = P.SourceLine(info)
 		if line then GameTooltip:AddLine(line, 0.6, 0.6, 0.6) end
-		GameTooltip:AddLine("Click: set a waypoint.  Ctrl+click: not here, hide it.", 0.5, 0.8, 1, true)
+		GameTooltip:AddLine(TR["Click: set a waypoint.  Ctrl+click: not here, hide it."], 0.5, 0.8, 1, true)
 	elseif info.user then
-		GameTooltip:AddLine("Click: make active.  Shift+click: remove.", 0.5, 0.8, 1)
+		GameTooltip:AddLine(TR["Click: make active.  Shift+click: remove."], 0.5, 0.8, 1)
 	elseif info.legPin then
-		GameTooltip:AddLine("Next stop on the way. The arrow goes here first.", 0.5, 0.8, 1)
+		GameTooltip:AddLine(TR["Next stop on the way. The arrow goes here first."], 0.5, 0.8, 1)
 	elseif info.partyHelp then
-		GameTooltip:AddLine("Your party still needs this. Click: point the arrow here.", 0.5, 0.8, 1, true)
+		GameTooltip:AddLine(TR["Your party still needs this. Click: point the arrow here."], 0.5, 0.8, 1, true)
 	else
-		GameTooltip:AddLine("Guide step " .. (info.label or "") .. ".  Click: point the arrow here.", 0.5, 0.8, 1)
+		GameTooltip:AddLine(ns.Lf("Guide step %s.  Click: point the arrow here.", info.label or ""), 0.5, 0.8, 1)
 	end
 	ns.TipShow()
 end
@@ -611,8 +612,8 @@ function SpawnPinMethods:OnMouseEnter()
 	if not p then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	ns.Spawns:Tooltip(GameTooltip, p)
-	GameTooltip:AddLine(p.mark and "Click: set a waypoint.  Shift+click: remove.  Right-click: options."
-		or "Click: set a waypoint.  Right-click: options.", 0.5, 0.8, 1, true)
+	GameTooltip:AddLine(p.mark and TR["Click: set a waypoint.  Shift+click: remove.  Right-click: options."]
+		or TR["Click: set a waypoint.  Right-click: options."], 0.5, 0.8, 1, true)
 	ns.TipShow()
 end
 
@@ -709,7 +710,7 @@ function provider:RefreshAllData()
 						atlas = GiverAtlas(o), size = 18, alpha = o.trivial and 0.6 or 1,
 						label = (givers.levels and o.level) and tostring(o.level) or "",
 						labelColor = { ns.QuestColor(o.questID) }, frameLevel = "PIN_FRAME_LEVEL_TRACKED_CONTENT",
-						title = "Pick up: " .. LevelTag(o) .. o.title, qtitle = o.title, qlevel = o.level,
+						title = ns.Lf("Pick up: %s", LevelTag(o) .. o.title), qtitle = o.title, qlevel = o.level,
 					})
 				end
 			end
@@ -723,7 +724,7 @@ function provider:RefreshAllData()
 				atlas = ATLAS.giver, size = 15, alpha = 0.45,
 				label = (givers.levels and k.q.l) and tostring(k.q.l) or "", labelColor = (function()
 					local r, g, b = ns.LevelColor(k.q.l, k.qid) return { r * 0.8, g * 0.8, b * 0.8 } end)(),
-				title = "Known quest: " .. (k.q.l and ("[" .. k.q.l .. "] ") or "") .. k.q.t, sub = k.sub, src = k.src,
+				title = ns.Lf("Known quest: %s", (k.q.l and ("[" .. k.q.l .. "] ") or "") .. k.q.t), sub = k.sub, src = k.src,
 				qtitle = k.q.t, qlevel = k.q.l,
 			})
 		end
@@ -733,11 +734,11 @@ function provider:RefreshAllData()
 		for _, q in ipairs(C_QuestLog.GetQuestsOnMap(mapID) or {}) do
 			local qx, qy = ns.Num(q.x), ns.Num(q.y)
 			if q.questID and qx and qy and C_QuestLog.IsComplete(q.questID) then
-				local title = C_QuestLog.GetTitleForQuestID(q.questID) or ("Quest " .. q.questID)
+				local title = C_QuestLog.GetTitleForQuestID(q.questID) or ns.Lf("Quest %s", q.questID)
 				map:AcquirePin("NeverQuestMapPinTemplate", {
 					x = qx, y = qy, m = mapID, wx = qx, wy = qy, turnin = true, questID = q.questID,
 					atlas = ATLAS.turnin, size = 18, label = "", frameLevel = "PIN_FRAME_LEVEL_TRACKED_CONTENT",
-					title = "Turn in: " .. title, qtitle = title,
+					title = ns.Lf("Turn in: %s", title), qtitle = title,
 				})
 			end
 		end
@@ -771,7 +772,7 @@ function provider:RefreshAllData()
 			local pin = map:AcquirePin("NeverQuestMapPinTemplate", {
 				x = x, y = y, user = true, index = i, label = tostring(i),
 				atlas = i == 1 and ATLAS.active or ATLAS.waypoint,
-				title = wp.title or ("Waypoint " .. i),
+				title = wp.title or ns.Lf("Waypoint %d", i),
 				sub = string.format("%s  %.1f, %.1f", ns.Nav.MapName(wp.m), wp.x * 100, wp.y * 100),
 			})
 			firstPin = firstPin or pin
@@ -824,7 +825,7 @@ function provider:RefreshAllData()
 			if Inside(x, y) then
 				local pin = map:AcquirePin("NeverQuestMapPinTemplate", {
 					x = x, y = y, legPin = true, label = "", atlas = ATLAS.active,
-					title = leg.text or "Next waypoint", sub = "On the way to: " .. (active.title or "your target"),
+					title = leg.text or TR["Next waypoint"], sub = ns.Lf("On the way to: %s", active.title or TR["your target"]),
 				})
 				firstPin = firstPin or pin
 				Segment(x, y)
@@ -970,5 +971,5 @@ end)
 ns:AddSlash("mmline", function()
 	ns.db.pins.mmLine = not ns.db.pins.mmLine
 	P:Refresh(true)
-	ns.Print("route line on the minimap: " .. (ns.db.pins.mmLine and "on." or "off."))
+	ns.Print(ns.db.pins.mmLine and TR["route line on the minimap: on."] or TR["route line on the minimap: off."])
 end, "/nq mmline - show or hide the route line on the minimap")

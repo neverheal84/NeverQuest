@@ -12,6 +12,7 @@
 -- still answers whether the unit counts for a quest; only the count beside it is left off.
 
 local ADDON, ns = ...
+local TR = ns.L
 local P = {}
 ns.Plates = P
 
@@ -165,13 +166,13 @@ end
 
 function P:ShowNameplates()
 	if InCombatLockdown() then
-		ns.Print("nameplate settings can't be changed in combat. Try again after the fight.")
+		ns.Print(TR["nameplate settings can't be changed in combat. Try again after the fight."])
 		return false
 	end
 	for _, cvar in ipairs(SHOW_CVARS) do
 		if SafeCall(GetCVar, cvar) ~= nil then pcall(SetCVar, cvar, "1") end
 	end
-	ns.Print("nameplates switched on for enemies and friendly NPCs, so quest icons have something to sit on. V and Shift-V switch them off again.")
+	ns.Print(TR["nameplates switched on for enemies and friendly NPCs, so quest icons have something to sit on. V and Shift-V switch them off again."])
 	return true
 end
 
@@ -182,7 +183,7 @@ local function Hint()
 	local noEnemies, noFriends = P:Hidden()
 	if not noEnemies and not noFriends then return end
 	hinted = true
-	ns.Print(string.format("quest icons are drawn on nameplates, and nameplates for %s are switched off. |cffffff00/nq plates show|r turns them on.",
+	ns.Print(ns.Lf("quest icons are drawn on nameplates, and nameplates for %s are switched off. |cffffff00/nq plates show|r turns them on.",
 		noEnemies and noFriends and "enemies and friendly NPCs" or noEnemies and "enemies" or "friendly NPCs"))
 end
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() ns.After(8, Hint) end)
@@ -201,12 +202,12 @@ ns:AddSlash("plates", function(rest)
 	if rest == "npcs" then
 		cfg.npcs = cfg.npcs == false
 		P:RefreshAll()
-		ns.Print(cfg.npcs and "icons on the people your quests send you to: on." or "icons on the people your quests send you to: off.")
+		ns.Print(cfg.npcs and TR["icons on the people your quests send you to: on."] or TR["icons on the people your quests send you to: off."])
 		return
 	end
 	if rest == "on" or rest == "off" then cfg.enabled = (rest == "on") else cfg.enabled = not cfg.enabled end
 	P:RefreshAll()
-	ns.Print(cfg.enabled and "quest icons on nameplates: on."
-		or "quest icons on nameplates: off.")
+	ns.Print(cfg.enabled and TR["quest icons on nameplates: on."]
+		or TR["quest icons on nameplates: off."])
 	if cfg.enabled then hinted = nil Hint() end
 end, "/nq plates [on | off | show | npcs] - quest icons on nameplates; show turns the game's nameplates on")

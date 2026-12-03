@@ -19,6 +19,7 @@
 -- have a particular shape.
 
 local ADDON, ns = ...
+local TR = ns.L
 local L = {}
 ns.Library = L
 
@@ -949,8 +950,8 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 		told = true
 		ns.After(6, function()
 			if L:Get() then return end
-			ns.Print(refused and "QuestieDB is installed but this version of NeverQuest can't read it. Update both through the CurseForge app; until then the map shows what NeverQuest has learned itself."
-				or "QuestieDB isn't installed, so the map only shows what NeverQuest has learned itself. The CurseForge app installs it with NeverQuest. To build your own database instead, choose Build my own under Options > Quest database.")
+			ns.Print(refused and TR["QuestieDB is installed but this version of NeverQuest can't read it. Update both through the CurseForge app; until then the map shows what NeverQuest has learned itself."]
+				or TR["QuestieDB isn't installed, so the map only shows what NeverQuest has learned itself. The CurseForge app installs it with NeverQuest. To build your own database instead, choose Build my own under Options > Quest database."])
 		end)
 	end
 end)
@@ -991,10 +992,10 @@ end
 -- the setup wizard, where the choice is made.
 function L:Short()
 	if not self:Installed() then
-		return "|cffff9933QuestieDB isn't installed right now, so NeverQuest works from its own data either way. The CurseForge app installs it with NeverQuest.|r"
+		return TR["|cffff9933QuestieDB isn't installed right now, so NeverQuest works from its own data either way. The CurseForge app installs it with NeverQuest.|r"]
 	end
 	if not Find() then
-		return "|cffff9933QuestieDB is installed, but this version of NeverQuest can't read it. Update both through the CurseForge app.|r"
+		return TR["|cffff9933QuestieDB is installed, but this version of NeverQuest can't read it. Update both through the CurseForge app.|r"]
 	end
 	local v = self:Version()
 	return "|cff33ff33QuestieDB" .. (v and (" " .. v) or "") .. " is installed.|r"
@@ -1010,31 +1011,31 @@ function L:StatusLines(questID)
 	local lines = {}
 	local l = self:Get()
 	if ns.db.questdb.bundled == false then
-		lines[#lines + 1] = "QuestieDB: not in use. You chose to build your own quest database, so NeverQuest goes by what it has seen itself. /nq db bundled on uses QuestieDB again."
+		lines[#lines + 1] = TR["QuestieDB: not in use. You chose to build your own quest database, so NeverQuest goes by what it has seen itself. /nq db bundled on uses QuestieDB again."]
 	elseif refused then
-		lines[#lines + 1] = "QuestieDB: installed, but this version of NeverQuest can't read it. Update both through the CurseForge app. Until then NeverQuest goes by what it has learned itself."
+		lines[#lines + 1] = TR["QuestieDB: installed, but this version of NeverQuest can't read it. Update both through the CurseForge app. Until then NeverQuest goes by what it has learned itself."]
 	elseif not l then
-		lines[#lines + 1] = "QuestieDB: not installed. NeverQuest lists it as a required dependency, so the CurseForge app installs it for you; with a manual install, add the QuestieDB addon. Until then NeverQuest goes by what it has learned itself."
+		lines[#lines + 1] = TR["QuestieDB: not installed. NeverQuest lists it as a required dependency, so the CurseForge app installs it for you; with a manual install, add the QuestieDB addon. Until then NeverQuest goes by what it has learned itself."]
 	else
-		lines[#lines + 1] = string.format("QuestieDB%s in use: %d quests placed on the map and %d more known by name and level only%s. QuestieDB is built and curated by the Questie team and updated separately; /nq db bundled off builds your own database instead.",
+		lines[#lines + 1] = ns.Lf("QuestieDB%s in use: %d quests placed on the map and %d more known by name and level only%s. QuestieDB is built and curated by the Questie team and updated separately; /nq db bundled off builds your own database instead.",
 			self:Version() and (" " .. self:Version()) or "", layerCount, nameOnly, warming and ", still loading" or "")
 	end
 	if l and questID then
 		lines[#lines + 1] = "QuestieDB's answer for quest " .. questID .. ": " .. Show(Quest(questID))
 		local e = self:Ends(questID)
 		if not e then
-			lines[#lines + 1] = "nothing NeverQuest can use from that."
+			lines[#lines + 1] = TR["nothing NeverQuest can use from that."]
 		else
 			for _, key in ipairs({ "start", "finish" }) do
 				local s = Pick(e[key])
 				lines[#lines + 1] = string.format("%s: %s%s", key, e[key].name or "(no name)",
-					s and string.format(" at %s %.1f, %.1f (%d places)", ns.Nav.MapName(s.m) or s.m, s.x * 100, s.y * 100, #e[key]) or ", no place on a map NeverQuest knows")
+					s and ns.Lf(" at %s %.1f, %.1f (%d places)", ns.Nav.MapName(s.m) or s.m, s.x * 100, s.y * 100, #e[key]) or ", no place on a map NeverQuest knows")
 			end
 		end
 		-- And what that comes to for this character, which is the usual question.
 		local entry = Entry(questID)
 		if not entry then
-			lines[#lines + 1] = "NeverQuest leaves this one out: no name, or a placeholder the game never offers."
+			lines[#lines + 1] = TR["NeverQuest leaves this one out: no name, or a placeholder the game never offers."]
 		elseif ns.QuestDB then
 			local why = { done = "done, or closed by a quest you took or finished", log = "in your log", available = "open to you now",
 				later = "opens at level " .. tostring(entry.rl or entry.l or "?"), locked = "waiting on an earlier quest, a profession skill or the quest it is a part of",

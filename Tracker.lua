@@ -14,6 +14,7 @@
 -- it happens out of combat only.
 
 local ADDON, ns = ...
+local TR = ns.L
 local T = {}
 ns.Tracker = T
 
@@ -112,15 +113,15 @@ end
 function T:PartyMenu(owner)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle("Party")
+		root:CreateTitle(TR["Party"])
 		for _, s in ipairs(ns.Party.SWITCHES) do
 			if s.key ~= "view" then
-				root:CreateCheckbox(s.label, function() return ns.Party:Get(s.key) end, function() ns.Party:Set(s.key) end)
+				root:CreateCheckbox(TR[s.label], function() return ns.Party:Get(s.key) end, function() ns.Party:Set(s.key) end)
 			end
 		end
 		root:CreateDivider()
-		root:CreateButton("Hide the party section", function() ns.Party:Set("view", false) end)
-		root:CreateButton("Party settings...", function() if ns.UI and ns.UI.OpenOptions then ns.UI:OpenOptions("general") end end)
+		root:CreateButton(TR["Hide the party section"], function() ns.Party:Set("view", false) end)
+		root:CreateButton(TR["Party settings..."], function() if ns.UI and ns.UI.OpenOptions then ns.UI:OpenOptions("general") end end)
 	end)
 end
 
@@ -128,7 +129,7 @@ function T:HeaderMenu(owner)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
 	local cfg = Cfg()
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle("NeverQuest tracker")
+		root:CreateTitle(TR["NeverQuest tracker"])
 		local function Sort(value, label)
 			root:CreateRadio(label, function() return cfg.sort == value end, function() cfg.sort = value T:Refresh() end)
 		end
@@ -147,13 +148,13 @@ function T:HeaderMenu(owner)
 		local hidden = 0
 		for _ in pairs(ns.char.trackerHidden) do hidden = hidden + 1 end
 		if hidden > 0 then
-			root:CreateButton("Show " .. hidden .. " hidden " .. (hidden == 1 and "quest" or "quests"), function()
+			root:CreateButton(hidden == 1 and TR["Show 1 hidden quest"] or ns.Lf("Show %d hidden quests", hidden), function()
 				wipe(ns.char.trackerHidden)
 				T:Refresh()
 			end)
 		end
 		root:CreateDivider()
-		root:CreateButton("Tracker settings...", OpenSettings)
+		root:CreateButton(TR["Tracker settings..."], OpenSettings)
 	end)
 end
 
@@ -165,34 +166,34 @@ function T:QuestMenu(owner, e)
 	if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
 	local qid = e.questID
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle(e.title or "Quest")
+		root:CreateTitle(e.title or TR["Quest"])
 		local target = T.Target(e)
-		if target then root:CreateButton("Point the arrow here", function() T:Point(e) end) end
+		if target then root:CreateButton(TR["Point the arrow here"], function() T:Point(e) end) end
 		if QuestMapFrame_OpenToQuestDetails then
-			root:CreateButton("Open in quest log", function() QuestMapFrame_OpenToQuestDetails(qid) end)
+			root:CreateButton(TR["Open in quest log"], function() QuestMapFrame_OpenToQuestDetails(qid) end)
 		end
 		if target and target.m and OpenWorldMap then
-			root:CreateButton("Show on the map", function() OpenWorldMap(target.m) end)
+			root:CreateButton(TR["Show on the map"], function() OpenWorldMap(target.m) end)
 		end
-		root:CreateButton("Link in chat", function() InsertLink(qid) end)
+		root:CreateButton(TR["Link in chat"], function() InsertLink(qid) end)
 		-- Share stays in the menu when it can't be used (not in a group, or a quest the game
 		-- won't share), greyed out, so it's always where you expect it.
-		local share = root:CreateButton("Share with party", function() if ns.Catchup then ns.Catchup:Share(qid) end end)
+		local share = root:CreateButton(TR["Share with party"], function() if ns.Catchup then ns.Catchup:Share(qid) end end)
 		if not (IsInGroup() and ns.SafeCall(C_QuestLog.IsPushableQuest, qid) == true) and share and share.SetEnabled then
 			share:SetEnabled(false)
 		end
-		root:CreateButton("Abandon quest...", function() T:Abandon(qid) end)
+		root:CreateButton(TR["Abandon quest..."], function() T:Abandon(qid) end)
 		root:CreateDivider()
 		local pinned = ns.char.trackerPinned
-		root:CreateButton(pinned[qid] and "Unpin" or "Pin to the top", function()
+		root:CreateButton(pinned[qid] and TR["Unpin"] or TR["Pin to the top"], function()
 			pinned[qid] = (not pinned[qid]) or nil
 			T:Refresh()
 		end)
 		if (e.elite or e.group) and not e.complete and ns.Upkeep then
-			root:CreateButton("Ask for a group (LFG message)", function() ns.Upkeep:AskForGroup(e) end)
+			root:CreateButton(TR["Ask for a group (LFG message)"], function() ns.Upkeep:AskForGroup(e) end)
 		end
 		if ns.Advisor then ns.Advisor:MenuItems(root, qid, true) end
-		root:CreateButton("Hide from the tracker", function()
+		root:CreateButton(TR["Hide from the tracker"], function()
 			ns.char.trackerHidden[qid] = true
 			T:Refresh()
 		end)
@@ -221,7 +222,7 @@ function T:Point(e)
 	if not p then return end
 	local who = e.complete and e.turnin and e.turnin.npc
 	ns.Guide:Pin({ key = (e.complete and "turnin:" or "objective:") .. e.questID, m = p.m, x = p.x, y = p.y,
-		title = (e.complete and "Turn in: " or "") .. (e.title or "") .. (who and (" (" .. who .. ")") or ""), questID = e.questID })
+		title = (e.complete and ns.Lf("Turn in: %s", e.title or "") or (e.title or "")) .. (who and (" (" .. who .. ")") or ""), questID = e.questID })
 end
 
 function InsertLink(questID)
@@ -280,15 +281,15 @@ local function RowEnter(row)
 	local d = row.data
 	if d and d.party then
 		GameTooltip:SetOwner(row, "ANCHOR_LEFT")
-		GameTooltip:AddLine("Party", 1, 0.82, 0)
-		GameTooltip:AddLine("Click: fold. Right-click: alerts, sound, map help and more.", 0.5, 0.8, 1, true)
-		ns.TipShow("Right-click: party alerts and switches")
+		GameTooltip:AddLine(TR["Party"], 1, 0.82, 0)
+		GameTooltip:AddLine(TR["Click: fold. Right-click: alerts, sound, map help and more."], 0.5, 0.8, 1, true)
+		ns.TipShow(TR["Right-click: party alerts and switches"])
 		return
 	elseif d and d.member then
 		local r = d.member
 		GameTooltip:SetOwner(row, "ANCHOR_LEFT")
-		GameTooltip:AddLine(r.name .. (r.level and (", level " .. r.level) or ""), 1, 0.82, 0)
-		GameTooltip:AddLine(r.addon and "Runs NeverQuest: progress and objectives shared." or "Doesn't run NeverQuest: you see which quests they're on, not how far along.", 0.8, 0.8, 0.8, true)
+		GameTooltip:AddLine(r.level and ns.Lf("%s, level %s", r.name, r.level) or r.name, 1, 0.82, 0)
+		GameTooltip:AddLine(r.addon and TR["Runs NeverQuest: progress and objectives shared."] or TR["Doesn't run NeverQuest: you see which quests they're on, not how far along."], 0.8, 0.8, 0.8, true)
 		local lines = {}
 		for qid, st in pairs(r.quests) do
 			local e = ns.Quests.byID[qid]
@@ -299,15 +300,15 @@ local function RowEnter(row)
 		end
 		table.sort(lines)
 		for _, l in ipairs(lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
-		GameTooltip:AddLine("Click: point the arrow at them.", 0.5, 0.8, 1)
-		ns.TipShow(#lines > 0 and (#lines .. " of your quests") or false)
+		GameTooltip:AddLine(TR["Click: point the arrow at them."], 0.5, 0.8, 1)
+		ns.TipShow(#lines > 0 and ns.Lf("%d of your quests", #lines) or false)
 		return
 	elseif d and d.help then
 		local h = d.help
 		GameTooltip:SetOwner(row, "ANCHOR_LEFT")
 		GameTooltip:AddLine(h.title, 1, 0.82, 0, true)
 		for _, w in ipairs(h.who) do GameTooltip:AddLine(w, 1, 1, 1, true) end
-		GameTooltip:AddLine(h.spot and "Click: point the arrow where the work is." or "No spot known for this one yet.", 0.5, 0.8, 1, true)
+		GameTooltip:AddLine(h.spot and TR["Click: point the arrow where the work is."] or TR["No spot known for this one yet."], 0.5, 0.8, 1, true)
 		ns.TipShow(table.concat(h.who, "; "))
 		return
 	end
@@ -316,7 +317,7 @@ local function RowEnter(row)
 	GameTooltip:SetOwner(row, "ANCHOR_LEFT")
 	GameTooltip:AddLine(e.title or "", 1, 0.82, 0, true)
 	if e.complete then
-		GameTooltip:AddLine("Ready to turn in" .. (ns.Quests:TurnInName(e.questID) and (" to " .. ns.Quests:TurnInName(e.questID)) or ""), 0.4, 1, 0.4)
+		GameTooltip:AddLine(ns.Quests:TurnInName(e.questID) and ns.Lf("Ready to turn in to %s", ns.Quests:TurnInName(e.questID)) or TR["Ready to turn in"], 0.4, 1, 0.4)
 	end
 	for _, o in ipairs(C_QuestLog.GetQuestObjectives(e.questID) or {}) do
 		if o.text and o.text ~= "" and not ns.IsSecret(o.text) then
@@ -326,8 +327,8 @@ local function RowEnter(row)
 	if e.xp and e.xp > 0 then GameTooltip:AddLine("+" .. ns.Comma(e.xp) .. " XP", 0.8, 0.8, 0.8) end
 	local chain = ns.Chains and ns.Chains:Label(e.questID)
 	if chain then GameTooltip:AddLine(chain, 0.78, 0.64, 1) end
-	if e.trackRank then GameTooltip:AddLine("Guide order: " .. e.trackRank, 0.6, 0.85, 1) end
-	GameTooltip:AddLine("Click: point the arrow.  Shift+click: link.  Right-click: options.", 0.5, 0.8, 1, true)
+	if e.trackRank then GameTooltip:AddLine(ns.Lf("Guide order: %s", e.trackRank), 0.6, 0.85, 1) end
+	GameTooltip:AddLine(TR["Click: point the arrow.  Shift+click: link.  Right-click: options."], 0.5, 0.8, 1, true)
 	ns.TipShow()
 end
 
@@ -385,8 +386,8 @@ function T:Create()
 	end)
 	header:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine("NeverQuest quests")
-		GameTooltip:AddLine("Click: collapse or expand.  Right-click: sort and options.  Drag: move.  Drag the bottom corner: resize.", 0.5, 0.8, 1, true)
+		GameTooltip:AddLine(TR["NeverQuest quests"])
+		GameTooltip:AddLine(TR["Click: collapse or expand.  Right-click: sort and options.  Drag: move.  Drag the bottom corner: resize."], 0.5, 0.8, 1, true)
 		ns.TipShow(false)
 	end)
 	header:SetScript("OnLeave", GameTooltip_Hide)
@@ -471,7 +472,7 @@ local function PartyLines(out)
 	local roster = ns.Party:Roster()
 	if #roster == 0 then return end
 	local collapsed = cfg.partyCollapsed
-	table.insert(out, { kind = "zone", party = true, text = (collapsed and "+ " or "- ") .. "Party", right = tostring(#roster) })
+	table.insert(out, { kind = "zone", party = true, text = (collapsed and "+ " or "- ") .. TR["Party"], right = tostring(#roster) })
 	if collapsed then return end
 	local mates = ns.Catchup and ns.Catchup:Mates() or {}
 	local where = {}
@@ -486,9 +487,9 @@ local function PartyLines(out)
 		end
 		local c = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
 		local bits = {}
-		if shared > 0 then table.insert(bits, shared .. " shared") end
-		if ready > 0 then table.insert(bits, ready .. " done") end
-		if not r.addon then table.insert(bits, "no NeverQuest") end
+		if shared > 0 then table.insert(bits, ns.Lf("%d shared", shared)) end
+		if ready > 0 then table.insert(bits, ns.Lf("%d done", ready)) end
+		if not r.addon then table.insert(bits, TR["no NeverQuest"]) end
 		local m = where[r.name]
 		table.insert(out, { kind = "member", member = r, mate = m,
 			text = r.name .. (r.level and (" " .. r.level) or "") .. (#bits > 0 and ("  |cff999999" .. table.concat(bits, ", ") .. "|r") or ""),
@@ -499,14 +500,14 @@ local function PartyLines(out)
 	for _, e in ipairs(ns.Party:ReadyTogether()) do
 		if n >= 3 then break end
 		n = n + 1
-		table.insert(out, { kind = "info", e = e, text = "Hand in together: " .. (e.title or "?"), color = { 0.4, 1, 0.4 } })
+		table.insert(out, { kind = "info", e = e, text = ns.Lf("Hand in together: %s", e.title or "?"), color = { 0.4, 1, 0.4 } })
 	end
 	n = 0
 	for _, h in ipairs(ns.Party:HelpList()) do
 		if n >= 3 then break end
 		n = n + 1
 		table.insert(out, { kind = "info", help = h,
-			text = (h.mine and "Help: " or "They're on: ") .. h.title .. "  |cff999999" .. table.concat(h.who, "; ") .. "|r",
+			text = (h.mine and ns.Lf("Help: %s", h.title) or ns.Lf("They're on: %s", h.title)) .. "  |cff999999" .. table.concat(h.who, "; ") .. "|r",
 			color = { 0.4, 0.8, 1 } })
 	end
 end
@@ -527,7 +528,7 @@ local function Lines(self)
 				for name in pairs(focus.zones) do if ns.Profiles.SameZone(name, g.zone) then return true end end
 			end)()
 			table.insert(out, { kind = "zone", zone = g.zone, here = here,
-				text = (collapsed and "+ " or "- ") .. g.zone .. (planned and "  |cff66ff66(your route)|r" or ""), right = tostring(#g.quests) })
+				text = (collapsed and "+ " or "- ") .. g.zone .. (planned and ("  |cff66ff66" .. TR["(your route)"] .. "|r") or ""), right = tostring(#g.quests) })
 		end
 		if not collapsed then
 			for _, e in ipairs(g.quests) do
@@ -547,7 +548,7 @@ local function Lines(self)
 				table.insert(out, { kind = "quest", e = e, text = title, right = right, color = { ns.QuestColor(e.questID) } })
 				if e.complete then
 					local npc = ns.Quests:TurnInName(e.questID)
-					table.insert(out, { kind = "info", e = e, text = "Ready to turn in" .. (npc and (" to " .. npc) or ""),
+					table.insert(out, { kind = "info", e = e, text = npc and ns.Lf("Ready to turn in to %s", npc) or TR["Ready to turn in"],
 						color = { 0.4, 1, 0.4 } })
 				elseif cfg.showObjectives then
 					for _, o in ipairs(C_QuestLog.GetQuestObjectives(e.questID) or {}) do
@@ -563,7 +564,7 @@ local function Lines(self)
 				end
 				if cfg.showParty and ns.Party then
 					local party = ns.Party:Summary(e.questID)
-					if party then table.insert(out, { kind = "info", e = e, text = "party: " .. party, color = { 0.4, 0.8, 1 } }) end
+					if party then table.insert(out, { kind = "info", e = e, text = ns.Lf("party: %s", party), color = { 0.4, 0.8, 1 } }) end
 				end
 			end
 		end
@@ -595,7 +596,7 @@ function T:Refresh()
 	local St = ns.Style
 	local headerH = St:LineHeight("NeverQuestFontNormal")
 	f.header:SetHeight(headerH)
-	f.header.text:SetText(cfg.collapsed and "+ Quests" or "Quests")
+	f.header.text:SetText(cfg.collapsed and TR["+ Quests"] or TR["Quests"])
 	local lines, total, shown = Lines(self)
 	f.header.count:SetText(string.format("%d/%d", C_QuestLog.GetNumQuestLogEntries and select(2, C_QuestLog.GetNumQuestLogEntries()) or total,
 		(C_QuestLog.GetMaxNumQuestsCanAccept and C_QuestLog.GetMaxNumQuestsCanAccept()) or 35))
@@ -629,7 +630,7 @@ function T:Refresh()
 		f.rows[i].data = nil
 	end
 	local moreQuests = math.max(0, total - shown)
-	local moreText = (moreQuests > 0 and not cfg.collapsed) and ("+" .. moreQuests .. " more quests (Options: Quests shown)") or ""
+	local moreText = (moreQuests > 0 and not cfg.collapsed) and ns.Lf("+%d more quests (Options: Quests shown)", moreQuests) or ""
 	f.more:SetText(moreText)
 	local bottom = moreText ~= "" and (St:LineHeight("NeverQuestFontSmallGray") + 2) or 0
 	local maxView = math.max(0, (cfg.maxHeight or 520) - headerH - PAD * 2 - 4 - bottom)
@@ -866,16 +867,16 @@ ns:AddSlash("tracker", function(rest)
 	rest = (rest or ""):lower()
 	if rest == "lock" then
 		cfg.locked = not cfg.locked
-		ns.Print(cfg.locked and "tracker locked." or "tracker unlocked (drag the header to move).")
+		ns.Print(cfg.locked and TR["tracker locked."] or TR["tracker unlocked (drag the header to move)."])
 	elseif rest == "blizzard" then
 		local order = { hide = "sort", sort = "leave", leave = "hide" }
 		cfg.blizzard = order[cfg.blizzard] or "hide"
-		ns.Print("Blizzard's quest list: " .. ({ hide = "hidden while the NeverQuest tracker shows",
-			sort = "kept, sorted by NeverQuest priority", leave = "left alone" })[cfg.blizzard] .. ".")
+		ns.Print(ns.Lf("Blizzard's quest list: %s.", ({ hide = TR["hidden while the NeverQuest tracker shows"],
+			sort = TR["kept, sorted by NeverQuest priority"], leave = TR["left alone"] })[cfg.blizzard]))
 		T:ControlBlizzard()
 	else
 		cfg.shown = not cfg.shown
-		ns.Print(cfg.shown and "tracker shown." or "tracker hidden.")
+		ns.Print(cfg.shown and TR["tracker shown."] or TR["tracker hidden."])
 		T:ControlBlizzard()
 	end
 	T:Refresh()

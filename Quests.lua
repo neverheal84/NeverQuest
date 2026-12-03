@@ -151,7 +151,7 @@ function Q:Scan()
 				local complete = Bool(C_QuestLog.IsComplete(qid) or C_QuestLog.ReadyForTurnIn(qid))
 				local e = {
 					questID = qid,
-					title = info.title or C_QuestLog.GetTitleForQuestID(qid) or ("Quest " .. qid),
+					title = info.title or C_QuestLog.GetTitleForQuestID(qid) or ns.Lf("Quest %s", qid),
 					level = info.difficultyLevel or info.level,
 					zone = header,
 					complete = complete,
@@ -258,7 +258,7 @@ local function CollectOffers(m)
 		seen[qid] = true
 		local o = {
 			questID = qid,
-			title = info.questName or C_QuestLog.GetTitleForQuestID(qid) or ("Quest " .. qid),
+			title = info.questName or C_QuestLog.GetTitleForQuestID(qid) or ns.Lf("Quest %s", qid),
 			m = m, x = x, y = y,
 			trivial = Bool(info.isHidden or C_QuestLog.IsQuestTrivial(qid)),
 			daily = Bool(info.isDaily),
@@ -897,7 +897,7 @@ end)
 
 ns:RegisterMessage("QUEST_READY", function(_, e)
 	if ns.db.alerts.complete then
-		ns.Alert("Ready to turn in: " .. e.title, 0.4, 1, 0.4)
+		ns.Alert(ns.Lf("Ready to turn in: %s", e.title), 0.4, 1, 0.4)
 		ns.PlaySound(SOUNDKIT.IG_QUEST_LIST_COMPLETE)
 	end
 	if ns.db.alerts.trackTurnin and e.pos and not ns.db.guide.autoTrack then

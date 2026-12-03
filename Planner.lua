@@ -30,6 +30,7 @@
 --      change, so the arrow doesn't flip back and forth (see Make).
 
 local ADDON, ns = ...
+local TR = ns.L
 local P = {}
 ns.Planner = P
 
@@ -1093,7 +1094,7 @@ function P:Get()
 		self.dirty = false
 		self.plan = self:Make()
 		if self.plan then
-			ns.Debug(string.format("planner: %d stops, %s, ~%s XP (%s XP/h)", #self.plan.stops,
+			ns.Debug(ns.Lf("planner: %d stops, %s, ~%s XP (%s XP/h)", #self.plan.stops,
 				ns.Duration(self.plan.seconds), ns.Comma(self.plan.xp), ns.Comma(self.plan.xpRate)))
 		end
 	end
@@ -1113,11 +1114,11 @@ end
 ns:AddSlash("route", function()
 	local plan = P:Get()
 	if not plan then
-		ns.Print(ns.db.guide.planner and "no route right now (your position isn't available, or nothing to do here)."
-			or "route planning is off (Options > Guide & Routes).")
+		ns.Print(ns.db.guide.planner and TR["no route right now (your position isn't available, or nothing to do here)."]
+			or TR["route planning is off (Options > Guide & Routes)."])
 		return
 	end
-	ns.Print(string.format("route: %d stops, ~%s, ~%s XP (%s XP/hour).", #plan.stops, ns.Duration(plan.seconds),
+	ns.Print(ns.Lf("route: %d stops, ~%s, ~%s XP (%s XP/hour).", #plan.stops, ns.Duration(plan.seconds),
 		ns.Comma(plan.xp), ns.Comma(plan.xpRate)))
 	for i, s in ipairs(plan.stops) do
 		local title = s.e and (s.e.title or "?") or "?"
@@ -1125,6 +1126,6 @@ ns:AddSlash("route", function()
 		DEFAULT_CHAT_FRAME:AddMessage(string.format("   %d. %s: %s", i, what, title))
 	end
 	if #plan.skipped > 0 then
-		DEFAULT_CHAT_FRAME:AddMessage("   Not on this route (too far or too little XP for the time): " .. #plan.skipped .. " quest(s).")
+		DEFAULT_CHAT_FRAME:AddMessage("   " .. ns.Lf("Not on this route (too far or too little XP for the time): %d quest(s).", #plan.skipped))
 	end
 end, "/nq route - list the planned route in chat")

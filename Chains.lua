@@ -12,6 +12,7 @@
 --                 two say nothing, so it helps most on a first character.
 
 local ADDON, ns = ...
+local TR = ns.L
 local C = {}
 ns.Chains = C
 
@@ -72,7 +73,7 @@ function C:Learn(fromID, toID)
 	-- A quest has one learned follow-up and one learned lead-in; the newest sighting wins.
 	chains.next[fromID] = toID
 	chains.prev[toID] = fromID
-	ns.Debug(string.format("chains: quest %d leads to %d", fromID, toID))
+	ns.Debug(ns.Lf("chains: quest %d leads to %d", fromID, toID))
 	ns:SendMessage("CHAINS_UPDATED")
 end
 
@@ -150,13 +151,13 @@ function C:Label(questID)
 	if not questID then return nil end
 	local line = self:Line(questID)
 	if line and line.index and #line.quests > 1 then
-		return string.format("chain%s %d/%d", line.name and (": " .. line.name) or "", line.index, #line.quests)
+		return line.name and ns.Lf("chain: %s %d/%d", line.name, line.index, #line.quests) or ns.Lf("chain %d/%d", line.index, #line.quests)
 	end
 	local ups = self:FollowUps(questID, 5)
 	if #ups > 0 then
-		return "leads to " .. #ups .. (#ups == 1 and " more quest" or " more quests")
+		return ns.Pl(#ups, "leads to %d more quest", "leads to %d more quests", #ups)
 	end
-	if ns.db.chains.prev[questID] then return "follow-up quest" end
+	if ns.db.chains.prev[questID] then return TR["follow-up quest"] end
 	return nil
 end
 

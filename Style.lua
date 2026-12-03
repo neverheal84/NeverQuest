@@ -3,19 +3,30 @@
 -- here restyles them all. Sizes of whole panels are separate settings on each panel.
 
 local ADDON, ns = ...
+local TR = ns.L
 local St = {}
 ns.Style = St
 
 St.FONTS = {
-	{ "default", "Game default" },
+	{ "default", ns.Mark("Game default") },
 	{ "Fonts\\FRIZQT__.TTF", "Friz Quadrata" },
 	{ "Fonts\\ARIALN.TTF", "Arial Narrow" },
 	{ "Fonts\\MORPHEUS.ttf", "Morpheus" },
 	{ "Fonts\\skurri.ttf", "Skurri" },
 	{ "Fonts\\2002.TTF", "2002" },
 }
-St.OUTLINES = { { "", "None" }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
-St.TEXT_SIZES = { { 0.85, "Small" }, { 1, "Normal" }, { 1.15, "Large" }, { 1.3, "Larger" }, { 1.5, "Huge" } }
+-- Russian, Korean and Chinese clients, and NeverQuest set to Russian: the fonts above have no
+-- letters for those languages, so only the game's own font is offered and used (1.28.25).
+St.ALL_FONTS = St.FONTS
+function St:LanguageFonts()
+	local loc = GetLocale and GetLocale() or "enUS"
+	St.ownLettersOnly = (loc == "ruRU" or loc == "koKR" or loc == "zhCN" or loc == "zhTW" or ns.language == "ruRU")
+	St.FONTS = St.ownLettersOnly and { St.ALL_FONTS[1] } or St.ALL_FONTS
+end
+St:LanguageFonts()
+
+St.OUTLINES = { { "", ns.Mark("None") }, { "OUTLINE", "Outline" }, { "THICKOUTLINE", "Thick outline" } }
+St.TEXT_SIZES = { { 0.85, ns.Mark("Small") }, { 1, ns.Mark("Normal") }, { 1.15, ns.Mark("Large") }, { 1.3, ns.Mark("Larger") }, { 1.5, ns.Mark("Huge") } }
 St.SCALES = { { 0.7, "70%" }, { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" }, { 1.1, "110%" }, { 1.25, "125%" }, { 1.5, "150%" } }
 
 -- NeverQuest font object -> the game font it starts from.
@@ -69,7 +80,7 @@ function St:Apply()
 		if obj then
 			local size = self:Size(name)
 			local flags = cfg.outline or ""
-			local file = (cfg.font and cfg.font ~= "default") and cfg.font or base.file
+			local file = (cfg.font and cfg.font ~= "default" and not St.ownLettersOnly) and cfg.font or base.file
 			if not pcall(obj.SetFont, obj, file, size, flags) then
 				pcall(obj.SetFont, obj, base.file, size, flags)
 			end

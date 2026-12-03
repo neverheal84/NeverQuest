@@ -15,6 +15,7 @@
 -- people at more levels, which is what makes the database fill in.
 
 local ADDON, ns = ...
+local TR = ns.L
 local Party = { members = {} }
 ns.Party = Party
 
@@ -300,7 +301,7 @@ end
 -- "done", "40%" or "on it".
 local function StateText(st)
 	if st == "c" then return "done" end
-	if st == "?" then return "on it" end
+	if st == "?" then return TR["on it"] end
 	return st .. "%"
 end
 Party.StateText = StateText
@@ -311,7 +312,7 @@ function Party:LeftText(flags)
 	local left = 0
 	for c in flags:gmatch("0") do left = left + 1 end
 	if left == 0 then return nil end
-	return left .. " of " .. #flags .. " left"
+	return ns.Lf("%d of %d left", left, #flags)
 end
 
 -- "Anna 40%, Bea done, Tom on it" for everyone else on this quest.
@@ -383,7 +384,7 @@ function Party:HelpList()
 		h.spot = self:WorkSpot(qid)
 		h.title = (h.mine and h.mine.title) or ns.SafeCall(C_QuestLog.GetTitleForQuestID, qid)
 			or (ns.Library and ns.Library.Entry and (function() local q = ns.Library:Entry(qid) return q and q.t end)())
-			or ("Quest " .. qid)
+			or ns.Lf("Quest %s", qid)
 		table.sort(h.who)
 		table.insert(out, h)
 	end
@@ -404,7 +405,7 @@ local function Alert(text, sound)
 	-- The very first alert says how to turn them off, once.
 	if not cfg.alertHint then
 		cfg.alertHint = true
-		ns.Print("|cff999999Party alerts: right-click the tracker's Party header, or type /nq party alerts off, to turn them off.|r")
+		ns.Print(TR["|cff999999Party alerts: right-click the tracker's Party header, or type /nq party alerts off, to turn them off.|r"])
 	end
 	if sound and cfg.alertSound ~= false and SOUNDKIT then ns.PlaySound(sound) end
 end
@@ -413,11 +414,11 @@ end
 -- Switches: /nq party, the tracker's Party header menu, the minimap button
 ---------------------------------------------------------------------------
 Party.SWITCHES = {
-	{ key = "alerts", db = "party", field = "alerts", label = "Party alerts in chat" },
-	{ key = "sound", db = "party", field = "alertSound", label = "With a sound" },
-	{ key = "map", db = "party", field = "mapHelp", label = "Map: what your party still needs" },
-	{ key = "others", db = "party", field = "probe", label = "Quests of members without NeverQuest" },
-	{ key = "view", db = "tracker", field = "partyView", label = "Party view in the tracker" },
+	{ key = "alerts", db = "party", field = "alerts", label = ns.Mark("Party alerts in chat") },
+	{ key = "sound", db = "party", field = "alertSound", label = ns.Mark("With a sound") },
+	{ key = "map", db = "party", field = "mapHelp", label = ns.Mark("Map: what your party still needs") },
+	{ key = "others", db = "party", field = "probe", label = ns.Mark("Quests of members without NeverQuest") },
+	{ key = "view", db = "tracker", field = "partyView", label = ns.Mark("Party view in the tracker") },
 }
 
 function Party:Get(key)
@@ -440,26 +441,26 @@ function Party:Set(key, on)
 	end
 end
 
-local function OnOff(on) return on and "on" or "off" end
+local function OnOff(on) return on and TR["on"] or TR["off"] end
 
 ns:AddSlash("party", function(arg)
 	local key, value = (arg or ""):lower():match("^(%S*)%s*(%S*)")
 	if key == "" then
 		local parts = {}
 		for _, s in ipairs(Party.SWITCHES) do table.insert(parts, s.key .. " " .. OnOff(Party:Get(s.key))) end
-		ns.Print("party: " .. table.concat(parts, ", ") .. ". /nq party <alerts|sound|map|others|view> [on|off]")
+		ns.Print(ns.Lf("party: %s. /nq party <alerts|sound|map|others|view> [on|off]", table.concat(parts, ", ")))
 		return
 	end
 	if key == "quiet" or key == "off" then key, value = "alerts", "off" end
 	if Party:Get(key) == nil or (value ~= "" and value ~= "on" and value ~= "off") then
-		ns.Print("/nq party [alerts|sound|map|others|view] [on|off]")
+		ns.Print(TR["/nq party [alerts|sound|map|others|view] [on|off]"])
 		return
 	end
 	local want
 	if value ~= "" then want = value == "on" end
 	local on = Party:Set(key, want)
 	for _, s in ipairs(Party.SWITCHES) do
-		if s.key == key then ns.Print(s.label .. ": " .. OnOff(on) .. ".") end
+		if s.key == key then ns.Print(TR[s.label] .. ": " .. OnOff(on) .. ".") end
 	end
 end, "/nq party [alerts|sound|map|others|view] [on|off] - party alerts, their sound, map help, members without NeverQuest, the tracker's party view")
 
@@ -467,7 +468,7 @@ function Party:CheckReady()
 	for _, e in ipairs(self:ReadyTogether()) do
 		if not readyTold[e.questID] then
 			readyTold[e.questID] = true
-			Alert("Everyone's ready to hand in " .. (e.title or "a quest") .. ".", SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE)
+			Alert(ns.Lf("Everyone's ready to hand in %s.", e.title or TR["a quest"]), SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE)
 		end
 	end
 	for qid in pairs(readyTold) do
@@ -490,16 +491,16 @@ function Party:Notice(name)
 		local before = was[qid]
 		if mine and before then
 			if cur.st == "c" and before.st ~= "c" then
-				Alert(name .. " is ready to hand in " .. (mine.title or "a quest") .. ".", SOUNDKIT and SOUNDKIT.MAP_PING)
+				Alert(ns.Lf("%s is ready to hand in %s.", name, mine.title or TR["a quest"]), SOUNDKIT and SOUNDKIT.MAP_PING)
 			elseif cur.obj and before.obj and #cur.obj == #before.obj then
 				local objs = ns.SafeCall(C_QuestLog.GetQuestObjectives, qid)
 				for i = 1, #cur.obj do
 					if cur.obj:sub(i, i) == "1" and before.obj:sub(i, i) == "0" then
 						local o = type(objs) == "table" and objs[i]
 						-- Your own count ("2/6") isn't theirs, so it's left off.
-						local what = (o and o.text and o.text ~= "" and not ns.IsSecret(o.text)) and o.text:gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "") or ("objective " .. i)
-						if what == "" then what = "objective " .. i end
-						Alert(name .. " finished " .. what .. " (" .. (mine.title or "quest") .. ").", SOUNDKIT and SOUNDKIT.MAP_PING)
+						local what = (o and o.text and o.text ~= "" and not ns.IsSecret(o.text)) and o.text:gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "") or ns.Lf("objective %d", i)
+						if what == "" then what = ns.Lf("objective %d", i) end
+						Alert(ns.Lf("%s finished %s (%s).", name, what, mine.title or TR["quest"]), SOUNDKIT and SOUNDKIT.MAP_PING)
 					end
 				end
 			end

@@ -15,6 +15,7 @@
 -- offer to you right now (faded, with the level they open at).
 
 local ADDON, ns = ...
+local TR = ns.L
 local D = { queue = {}, scanning = false, loads = {}, queued = {} }
 ns.QuestDB = D
 
@@ -474,9 +475,9 @@ function D:Step()
 		self.manual = nil
 		self.sayDeep = manual or ns.db.questdb.notify or nil
 		if manual or ns.db.questdb.notify then
-			ns.Print(string.format("quest database scan done: %d zones, %d quests known.%s",
+			ns.Print(ns.Lf("quest database scan done: %d zones, %d quests known.%s",
 				self.total or 0, self:Count(),
-				#self.loads > 0 and string.format(" Asking the game about %d more from your chains.", #self.loads) or ""))
+				#self.loads > 0 and ns.Lf(" Asking the game about %d more from your chains.", #self.loads) or ""))
 		end
 		return
 	end
@@ -564,8 +565,8 @@ function D:PumpLoads()
 			ns:SendMessage("MAP_OFFERS_UPDATED")
 			-- Say so: this is the part that tells you the database is ready to export.
 			if (self.deepFound or 0) > 0 and (self.sayDeep or ns.db.questdb.notify) then
-				ns.Print(string.format("learned %d more quest%s from your chains. %d quests known in all.",
-					self.deepFound, self.deepFound == 1 and "" or "s", self:Count()))
+				ns.Print(ns.Pl(self.deepFound, "learned %d more quest from your chains. %d quests known in all.",
+					"learned %d more quests from your chains. %d quests known in all.", self.deepFound, self:Count()))
 			end
 			return
 		end
@@ -649,7 +650,7 @@ end
 
 function D:StartHarvest(from, to)
 	if not (C_QuestLog and C_QuestLog.RequestLoadQuestByID) then
-		ns.Print("this client has no way to ask about a quest by number, so there is nothing to harvest.")
+		ns.Print(TR["this client has no way to ask about a quest by number, so there is nothing to harvest."])
 		return false
 	end
 	if self.harvesting then return false end
@@ -677,7 +678,7 @@ function D:StartHarvest(from, to)
 		if st.next > run.to then
 			self.harvesting = nil
 			ns:SendMessage("QUESTDB_UPDATED")
-			ns.Print(string.format("harvest done: asked about %d quest numbers up to %d and found %d new quests. %d quests known in all. |cffffff00/nq db export|r copies them out.",
+			ns.Print(ns.Lf("harvest done: asked about %d quest numbers up to %d and found %d new quests. %d quests known in all. |cffffff00/nq db export|r copies them out.",
 				run.asked, run.to, run.found, self:Count()))
 			return
 		end
@@ -707,7 +708,7 @@ function D:StartHarvest(from, to)
 			end
 			if st.next - run.said >= HARVEST_SAY then
 				run.said = st.next
-				ns.Print(string.format("harvest: up to quest number %d of %d, %d new quests so far.", st.next - 1, run.to, run.found))
+				ns.Print(ns.Lf("harvest: up to quest number %d of %d, %d new quests so far.", st.next - 1, run.to, run.found))
 			end
 			ns.After(HARVEST_GAP, step)
 		end)
@@ -727,7 +728,7 @@ end
 local function Show(v, depth)
 	depth = depth or 0
 	if v == nil then return "nil" end
-	if ns.IsSecret(v) then return "(hidden from addons)" end
+	if ns.IsSecret(v) then return TR["(hidden from addons)"] end
 	local t = type(v)
 	if t == "string" then return '"' .. (#v > 90 and (v:sub(1, 90) .. "...") or v) .. '"' end
 	if t ~= "table" then return tostring(v) end
@@ -798,7 +799,7 @@ function D:Probe(qid)
 		local lines = D:ProbeLines(qid)
 		for _, l in ipairs(lines) do ns.Print(l) end
 		if ns.UI and ns.UI.ShowIO then
-			ns.UI:ShowIO("export", table.concat(lines, "\n"), "Quest probe " .. qid, "Press Ctrl+C to copy, and send it in.")
+			ns.UI:ShowIO("export", table.concat(lines, "\n"), "Quest probe " .. qid, TR["Press Ctrl+C to copy, and send it in."])
 		end
 	end)
 end
@@ -820,7 +821,7 @@ function D:StartListHarvest(ids, st)
 			self.harvesting = nil
 			st.li = nil
 			ns:SendMessage("QUESTDB_UPDATED")
-			ns.Print(string.format("harvest done: asked the game about %d quests. It knew %d by name, and gave a starting place for %d. |cffffff00/nq db export|r copies out what NeverQuest has learned.",
+			ns.Print(ns.Lf("harvest done: asked the game about %d quests. It knew %d by name, and gave a starting place for %d. |cffffff00/nq db export|r copies out what NeverQuest has learned.",
 				run.asked, run.found, self.harvestPlaced or 0))
 			return
 		end
@@ -846,7 +847,7 @@ function D:StartListHarvest(ids, st)
 			end
 			if st.li - run.said >= HARVEST_SAY then
 				run.said = st.li
-				ns.Print(string.format("harvest: %d of %d quests asked about, %d with a starting place so far.", st.li - 1, #ids, self.harvestPlaced or 0))
+				ns.Print(ns.Lf("harvest: %d of %d quests asked about, %d with a starting place so far.", st.li - 1, #ids, self.harvestPlaced or 0))
 			end
 			ns.After(HARVEST_GAP, step)
 		end)
@@ -994,8 +995,8 @@ function D:Line(qid, q)
 	local giver = ns.db.npcs.giver[qid]
 	local where = self:ZoneName(q) .. (q.x and string.format(" %.1f, %.1f", q.x * 100, q.y * 100) or "")
 	local opens = st == "later" and self:OpensAt(qid, q)
-	local tail = opens and string.format(" (opens at level %d)", opens) or ""
-	return string.format("|cffffd100%d|r %s%s - %s%s - %s%s", qid, q.l and ("[" .. q.l .. "] ") or "", q.t or ("Quest " .. qid),
+	local tail = opens and ns.Lf(" (opens at level %d)", opens) or ""
+	return ns.Lf("|cffffd100%d|r %s%s - %s%s - %s%s", qid, q.l and ("[" .. q.l .. "] ") or "", q.t or ("Quest " .. qid),
 		where, giver and (" (" .. giver .. ")") or "", STATUS_TEXT[st] or st, tail)
 end
 
@@ -1076,7 +1077,7 @@ function D:MapPoints(mapID, offered)
 						local sub
 						if st == "later" then
 							local opens = self:OpensAt(qid, q)
-							sub = opens and string.format("Opens at level %d.", opens) or "Opens at a higher level."
+							sub = opens and ns.Lf("Opens at level %d.", opens) or TR["Opens at a higher level."]
 						elseif st == "repeat" then
 							sub = "A hand-in you can repeat."
 						elseif st == "other" then
@@ -1085,7 +1086,7 @@ function D:MapPoints(mapID, offered)
 							sub = "Not offered to you right now: it may need an earlier quest first."
 						end
 						local giver = ns.db.npcs.giver[qid]
-						if giver then sub = "From " .. giver .. ". " .. sub end
+						if giver then sub = ns.Lf("From %s.", giver) .. " " .. sub end
 						table.insert(out, { qid = qid, q = q, x = x, y = y, status = st, sub = sub,
 							src = self:Source(qid) })
 					end
@@ -1343,7 +1344,7 @@ function D:Import(text)
 	if type(text) ~= "string" then return nil end
 	text = text:gsub("[\r\n\t]", "")
 	if text:sub(1, 4) ~= "NQQ1" then
-		ns.Print("that isn't NeverQuest quest start data (it starts with NQQ1~).")
+		ns.Print(TR["that isn't NeverQuest quest start data (it starts with NQQ1~)."])
 		return nil
 	end
 	local added, updated, skipped, at = 0, 0, 0, 0
@@ -1370,8 +1371,8 @@ function D:Import(text)
 			end
 		end
 	end
-	ns.Print(string.format("quest starts imported: %d new, %d updated%s.", added, updated,
-		skipped > 0 and (", " .. skipped .. " skipped") or ""))
+	ns.Print(ns.Lf("quest starts imported: %d new, %d updated%s.", added, updated,
+		skipped > 0 and (", " .. ns.Lf("%d skipped", skipped)) or ""))
 	ns:SendMessage("MAP_OFFERS_UPDATED")
 	ns:SendMessage("QUESTDB_UPDATED")
 	return true
@@ -1444,7 +1445,7 @@ function D:Ask()
 	if not ns.Party or not ns.Party:GuildActive() then return false, "you aren't in a guild." end
 	local now = GetTime()
 	if self.askedAt and now - self.askedAt < ASK_COOLDOWN then
-		return false, string.format("already asked. Try again in %d seconds.", math.ceil(ASK_COOLDOWN - (now - self.askedAt)))
+		return false, ns.Lf("already asked. Try again in %d seconds.", math.ceil(ASK_COOLDOWN - (now - self.askedAt)))
 	end
 	self.askedAt = now
 	self.fromAsk = 0
@@ -1542,7 +1543,7 @@ function D:FromBatch(sender, body)
 			ns:SendMessage("MAP_OFFERS_UPDATED")
 			ns:SendMessage("QUESTDB_UPDATED")
 			if (D.fromAsk or 0) > 0 then
-				ns.Print(string.format("%d quest starts from your guild. %d quests known in all.",
+				ns.Print(ns.Lf("%d quest starts from your guild. %d quests known in all.",
 					D.fromAsk, D:Count()))
 				D.fromAsk = 0
 			end
@@ -1557,11 +1558,11 @@ local function PrintZone(zoneMap, full)
 	local name = ns.Nav.MapName(zoneMap)
 	local n, c, list = D:ZoneSummary(zoneMap)
 	if n == 0 then
-		ns.Print(name .. ": no quests known here yet." .. (D.scanning and " The scan is still running." or ""))
+		ns.Print(ns.Lf("%s: no quests known here yet.", name) .. (D.scanning and (" " .. TR["The scan is still running."]) or ""))
 		return
 	end
-	ns.Print(string.format("%s: %d known quests. %d done, %d in your log, %d available, %d for later levels%s.", name, n,
-		c.done, c.log, c.available, c.later, c.other > 0 and string.format(", %d seen by other characters", c.other) or ""))
+	ns.Print(ns.Lf("%s: %d known quests. %d done, %d in your log, %d available, %d for later levels%s.", name, n,
+		c.done, c.log, c.available, c.later, c.other > 0 and ns.Lf(", %d seen by other characters", c.other) or ""))
 	if full then
 		local shown = 0
 		for _, r in ipairs(list) do
@@ -1583,76 +1584,76 @@ ns:AddSlash("db", function(arg)
 		local m = ns.Quests.offerMap
 		if m then PrintZone(m, true) end
 		local shipped = D:ShippedCount()
-		ns.Print(string.format("database: %d quests from %d zones%s%s. /nq db <name> searches it, /nq db way <id> points the arrow.",
+		ns.Print(ns.Lf("database: %d quests from %d zones%s%s. /nq db <name> searches it, /nq db way <id> points the arrow.",
 			D:Count(), (function() local n = 0 for _ in pairs(Store().scan) do n = n + 1 end return n end)(),
-			shipped > 0 and string.format(", %d of them shipped with the addon", shipped) or "",
-			D.scanning and string.format(" (scanning, %d zones to go)", #D.queue) or ""))
+			shipped > 0 and ns.Lf(", %d of them shipped with the addon", shipped) or "",
+			D.scanning and ns.Lf(" (scanning, %d zones to go)", #D.queue) or ""))
 		if #D.loads > 0 then
-			ns.Print(string.format("asking the game about %d more quests from your chains.", #D.loads))
+			ns.Print(ns.Lf("asking the game about %d more quests from your chains.", #D.loads))
 		end
 	elseif cmd == "zone" then
 		local m = rest ~= "" and ns.Nav.FindZone(rest) or ns.Quests.offerMap
-		if not m then ns.Print("no zone called " .. rest .. ".") return end
+		if not m then ns.Print(ns.Lf("no zone called %s.", rest)) return end
 		PrintZone(ns.Nav.GetZoneMap(m) or m, true)
 	elseif cmd == "probe" then
 		local qid = tonumber(rest)
-		if not qid or qid <= 0 then ns.Print("/nq db probe <quest number>: shows everything the game will say about that quest.") return end
-		ns.Print("asking the game about quest " .. qid .. "...")
+		if not qid or qid <= 0 then ns.Print(TR["/nq db probe <quest number>: shows everything the game will say about that quest."]) return end
+		ns.Print(ns.Lf("asking the game about quest %s...", qid))
 		D:Probe(qid)
 	elseif cmd == "harvest" then
 		local a, b = rest:match("^(%d+)%s*(%d*)$")
 		if rest == "stop" then
 			local run = D:StopHarvest()
-			ns.Print(run and "harvest stopped. /nq db harvest carries on from where it got to." or "no harvest running.")
+			ns.Print(run and TR["harvest stopped. /nq db harvest carries on from where it got to."] or TR["no harvest running."])
 		elseif D.harvesting and D.harvesting.list then
-			ns.Print(string.format("harvest running: %d of %d quests asked about, %d with a starting place so far. /nq db harvest stop ends it.",
+			ns.Print(ns.Lf("harvest running: %d of %d quests asked about, %d with a starting place so far. /nq db harvest stop ends it.",
 				(D:HarvestState().li or 1) - 1, D.harvesting.to, D.harvestPlaced or 0))
 		elseif D.harvesting then
-			ns.Print(string.format("harvest running: at quest number %d of %d, %d new quests so far. /nq db harvest stop ends it.",
+			ns.Print(ns.Lf("harvest running: at quest number %d of %d, %d new quests so far. /nq db harvest stop ends it.",
 				D:HarvestState().next - 1, D.harvesting.to, D.harvesting.found))
 		elseif rest ~= "" and not a then
-			ns.Print("/nq db harvest [from] [to] | stop. With no numbers it carries on from where it last got to.")
+			ns.Print(TR["/nq db harvest [from] [to] | stop. With no numbers it carries on from where it last got to."])
 		elseif D:StartHarvest(tonumber(a), tonumber(b)) and D.harvesting and D.harvesting.list then
 			local left = math.max(0, D.harvesting.to - (D:HarvestState().li or 1) + 1)
-			ns.Print(string.format("asking the game about %d quests in the background, about %d minutes. For each it records the name, level and zone, and the starting place if the game will give one. It pauses in combat and remembers where it got to. /nq db harvest shows progress.",
+			ns.Print(ns.Lf("asking the game about %d quests in the background, about %d minutes. For each it records the name, level and zone, and the starting place if the game will give one. It pauses in combat and remembers where it got to. /nq db harvest shows progress.",
 				left, math.ceil(left / HARVEST_BATCH * (HARVEST_READ + HARVEST_GAP) / 60)))
 		elseif D.harvesting then
 			local st, run = D:HarvestState(), D.harvesting
 			local left = math.max(0, run.to - st.next + 1)
-			ns.Print(string.format("harvesting quest numbers %d to %d in the background, about %d minutes. It asks the game for each quest's name, level and zone, pauses in combat, and remembers where it got to if you log out. /nq db harvest shows progress.",
+			ns.Print(ns.Lf("harvesting quest numbers %d to %d in the background, about %d minutes. It asks the game for each quest's name, level and zone, pauses in combat, and remembers where it got to if you log out. /nq db harvest shows progress.",
 				st.next, run.to, math.ceil(left / HARVEST_BATCH * (HARVEST_READ + HARVEST_GAP) / 60)))
 		end
 	elseif cmd == "scan" then
-		if D.scanning then ns.Print("already scanning, " .. #D.queue .. " zones to go.") return end
+		if D.scanning then ns.Print(ns.Lf("already scanning, %d zones to go.", #D.queue)) return end
 		D.manual = true
 		D:StartScan(true)
-		ns.Print(string.format("scanning %d zones in the background (about %d seconds).", D.total or 0, (D.total or 0) * SCAN_GAP))
+		ns.Print(ns.Lf("scanning %d zones in the background (about %d seconds).", D.total or 0, (D.total or 0) * SCAN_GAP))
 	elseif cmd == "way" or cmd == "go" then
 		local qid = tonumber(rest)
 		local q = qid and D:Get(qid)
-		if not q or not q.m then ns.Print("no known spot for quest " .. (rest ~= "" and rest or "?") .. ". /nq db <name> shows quest IDs.") return end
-		ns.Nav:AddUser(q.m, q.x, q.y, "Pick up: " .. (q.t or ("Quest " .. qid)))
+		if not q or not q.m then ns.Print(ns.Lf("no known spot for quest %s. /nq db <name> shows quest IDs.", rest ~= "" and rest or "?")) return end
+		ns.Nav:AddUser(q.m, q.x, q.y, ns.Lf("Pick up: %s", q.t or ns.Lf("Quest %s", qid)))
 	elseif cmd == "map" then
 		ns.db.questdb.worldmap = not ns.db.questdb.worldmap
-		ns.Print("known quests on the world map " .. (ns.db.questdb.worldmap and "on." or "off."))
+		ns.Print(ns.db.questdb.worldmap and TR["known quests on the world map on."] or TR["known quests on the world map off."])
 		D:ClearNearby()
 		ns:SendMessage("MAP_OFFERS_UPDATED")
 	elseif cmd == "sources" then
 		ns.db.pins.sources = not ns.db.pins.sources
-		ns.Print("where each known quest's place came from, in its map tooltip: " .. (ns.db.pins.sources and "shown." or "hidden."))
+		ns.Print(ns.db.pins.sources and TR["where each known quest's place came from, in its map tooltip: shown."] or TR["where each known quest's place came from, in its map tooltip: hidden."])
 	elseif cmd == "minimap" then
 		ns.db.questdb.minimap = not ns.db.questdb.minimap
-		ns.Print("known quests on the minimap " .. (ns.db.questdb.minimap and "on." or "off."))
+		ns.Print(ns.db.questdb.minimap and TR["known quests on the minimap on."] or TR["known quests on the minimap off."])
 		D:ClearNearby()
 		ns:SendMessage("MAP_OFFERS_UPDATED")
 	elseif cmd == "bundled" then
 		local want = rest:lower()
 		if want == "on" or want == "off" then D:SetBundled(want == "on") end
 		ns.Print(not D:Bundled()
-			and "building your own quest database: NeverQuest goes by what your characters have seen, what it shipped of its own, and what other NeverQuest players passed on, and doesn't read QuestieDB. /nq db bundled on uses QuestieDB again."
+			and TR["building your own quest database: NeverQuest goes by what your characters have seen, what it shipped of its own, and what other NeverQuest players passed on, and doesn't read QuestieDB. /nq db bundled on uses QuestieDB again."]
 			or (ns.Library and ns.Library:Get())
-			and "using QuestieDB, the Questie team's quest database, to fill in what NeverQuest hasn't seen yet. /nq db bundled off builds your own database instead."
-			or "set to use QuestieDB, but it isn't installed or can't be read. The CurseForge app installs it with NeverQuest; /nq lib says more.")
+			and TR["using QuestieDB, the Questie team's quest database, to fill in what NeverQuest hasn't seen yet. /nq db bundled off builds your own database instead."]
+			or TR["set to use QuestieDB, but it isn't installed or can't be read. The CurseForge app installs it with NeverQuest; /nq lib says more."])
 	elseif cmd == "fixes" or cmd == "fix" then
 		if ns.Fixes then ns.Fixes:Command(rest) end
 	elseif cmd == "export" then
@@ -1661,55 +1662,55 @@ ns:AddSlash("db", function(arg)
 		-- need told: it's the reason an export would be short, and the reason to wait.
 		local busy
 		if D.scanning or #D.loads > 0 then
-			busy = string.format("|cffff9933still working|r: %s%s%s.",
-				D.scanning and string.format("%d zones to scan", #D.queue) or "",
+			busy = ns.Lf("|cffff9933still working|r: %s%s%s.",
+				D.scanning and ns.Lf("%d zones to scan", #D.queue) or "",
 				(D.scanning and #D.loads > 0) and ", " or "",
-				#D.loads > 0 and string.format("%d quests to ask about", #D.loads) or "")
+				#D.loads > 0 and ns.Lf("%d quests to ask about", #D.loads) or "")
 		end
 		if n + (bare or 0) + (fixes or 0) == 0 then
 			ns.Print((busy and (busy .. " ") or "")
-				.. "no quest starts with a place to export yet." .. (busy and "" or " /nq db scan fills the database in."))
+				.. TR["no quest starts with a place to export yet."] .. (busy and "" or (" " .. TR["/nq db scan fills the database in."])))
 			return
 		end
 		if busy then
-			ns.Print(busy .. " Your export will be short of what it could be, so it's worth waiting.")
+			ns.Print(busy .. " " .. TR["Your export will be short of what it could be, so it's worth waiting."])
 		end
-		ns.UI:ShowIO("export", text, "Export quest starts",
-			n .. " quest starts" .. ((bare or 0) > 0 and (", and " .. bare .. " more quests known by name and level only") or "")
-				.. ((fixes or 0) > 0 and (", plus " .. fixes .. " places where QuestieDB's data was wrong") or "")
-				.. ". Press Ctrl+C to copy. Quests and places only: no character or realm names.")
+		ns.UI:ShowIO("export", text, TR["Export quest starts"],
+			ns.Lf("%d quest starts", n) .. ((bare or 0) > 0 and (", " .. ns.Lf("and %d more quests known by name and level only", bare)) or "")
+				.. ((fixes or 0) > 0 and (", " .. ns.Lf("plus %d places where QuestieDB's data was wrong", fixes)) or "")
+				.. ". " .. TR["Press Ctrl+C to copy. Quests and places only: no character or realm names."])
 	elseif cmd == "import" then
-		ns.UI:ShowIO("import", rest ~= "" and rest or "", "Import quest starts",
-			"Paste quest start data (it begins with NQQ1~) and press Import.", function(t) return D:Import(t) end)
+		ns.UI:ShowIO("import", rest ~= "" and rest or "", TR["Import quest starts"],
+			TR["Paste quest start data (it begins with NQQ1~) and press Import."], function(t) return D:Import(t) end)
 	elseif cmd == "ready" or cmd == "status" then
 		if D.scanning then
-			ns.Print(string.format("zone scan running: %d of %d zones to go (about %d seconds).",
+			ns.Print(ns.Lf("zone scan running: %d of %d zones to go (about %d seconds).",
 				#D.queue, D.total or 0, #D.queue * SCAN_GAP))
 		elseif #D.loads > 0 then
-			ns.Print(string.format("asking the game about %d more quests from your chains (about %d seconds).",
+			ns.Print(ns.Lf("asking the game about %d more quests from your chains (about %d seconds).",
 				#D.loads, math.ceil(#D.loads / LOAD_BATCH * (LOAD_READ + LOAD_GAP))))
 		else
 			local _, n = D:Export()
-			ns.Print(string.format("nothing running. %d quests known, %d of them with a place to put on the map.",
+			ns.Print(ns.Lf("nothing running. %d quests known, %d of them with a place to put on the map.",
 				D:Count(), n))
 		end
 	elseif cmd == "ask" then
 		local ok, why = D:Ask()
-		ns.Print(ok and "asked your guild for quest starts. Answers arrive over the next few seconds."
-			or ("can't ask: " .. (why or "?")))
+		ns.Print(ok and TR["asked your guild for quest starts. Answers arrive over the next few seconds."]
+			or ns.Lf("can't ask: %s", why or "?"))
 	elseif cmd == "guild" then
 		ns.db.questdb.guild = not ns.db.questdb.guild
-		ns.Print("sharing quest starts with your guild " .. (ns.db.questdb.guild and "on." or "off."))
+		ns.Print(ns.db.questdb.guild and TR["sharing quest starts with your guild on."] or TR["sharing quest starts with your guild off."])
 	elseif cmd == "share" then
 		ns.db.questdb.share = not ns.db.questdb.share
-		ns.Print("sharing quest starts with your party " .. (ns.db.questdb.share and "on." or "off."))
+		ns.Print(ns.db.questdb.share and TR["sharing quest starts with your party on."] or TR["sharing quest starts with your party off."])
 	else
 		local found, total = D:Search(arg, 8)
-		if #found == 0 then ns.Print("no known quest matches \"" .. arg .. "\".") return end
-		ns.Print(string.format("%d match%s%s:", total, total == 1 and "" or "es", total > #found and (", first " .. #found) or ""))
+		if #found == 0 then ns.Print(ns.Lf("no known quest matches \"%s\".", arg)) return end
+		ns.Print(ns.Pl(total, "%d match", "%d matches", total) .. (total > #found and (", " .. ns.Lf("first %d", #found)) or "") .. ":")
 		for _, r in ipairs(found) do DEFAULT_CHAT_FRAME:AddMessage("   " .. D:Line(r.qid, r.q)) end
 		if #found == 1 and found[1].q.m and found[1].q.x then
-			DEFAULT_CHAT_FRAME:AddMessage("   /nq db way " .. found[1].qid .. " points the arrow there.")
+			DEFAULT_CHAT_FRAME:AddMessage("   " .. ns.Lf("/nq db way %s points the arrow there.", found[1].qid))
 		end
 	end
 end, "/nq db [name|zone <zone>|way <id>|scan|ready|ask|guild|share|map|minimap|bundled|fixes|export|import] - the quest database: search it, list a zone, point the arrow, check whether it's finished, ask your guild for theirs")

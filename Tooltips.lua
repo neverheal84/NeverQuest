@@ -10,6 +10,7 @@
 -- NeverQuest has watched you earn credit from.
 
 local ADDON, ns = ...
+local TR = ns.L
 local T = {}
 ns.Tooltips = T
 
@@ -89,7 +90,7 @@ end
 -- Title, objective text and count for one reference.
 function T:Describe(ref)
 	local e = ns.Quests.byID[ref.questID]
-	local out = { title = e and e.title or ("Quest " .. ref.questID), questID = ref.questID }
+	local out = { title = e and e.title or ns.Lf("Quest %s", ref.questID), questID = ref.questID }
 	local o = ref.index and (C_QuestLog.GetQuestObjectives(ref.questID) or {})[ref.index]
 	if o and o.text and not ns.IsSecret(o.text) then
 		out.text = o.text
@@ -157,7 +158,7 @@ function T:UnitLines(unit)
 		if cfg.units and not native then
 			table.insert(lines, { Inline(ref.kind == "kill" and ns.ICON_KILL or ns.ICON_LOOT) .. d.title, 1, 0.82, 0 })
 			if d.text then
-				table.insert(lines, { " - " .. d.text .. (ref.kind == "drop" and "  (drops here)" or ""), 1, 1, 1 })
+				table.insert(lines, { " - " .. d.text .. (ref.kind == "drop" and ("  " .. TR["(drops here)"]) or ""), 1, 1, 1 })
 			elseif ref.kind == "drop" then
 				table.insert(lines, { " - drops something this quest needs", 1, 1, 1 })
 			end
@@ -180,7 +181,7 @@ function T:ItemLines(name)
 	for _, ref in ipairs(refs) do
 		local d = self:Describe(ref)
 		local count = (d.have and d.need and d.need > 0) and string.format("  %d/%d", d.have, d.need) or ""
-		table.insert(lines, { "Quest: " .. d.title .. count, 1, 0.82, 0 })
+		table.insert(lines, { ns.Lf("Quest: %s", d.title .. count), 1, 0.82, 0 })
 	end
 	return lines
 end

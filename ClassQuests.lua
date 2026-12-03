@@ -7,6 +7,7 @@
 -- Forever can differ from the original game, so rows can be ticked off or hidden by hand.
 
 local ADDON, ns = ...
+local TR = ns.L
 local C = {}
 ns.ClassQuests = C
 
@@ -210,12 +211,12 @@ function C:ProfItems()
 	local live = {}
 	for _, e in ipairs(ns.Quests.log) do if names[e.zone] then table.insert(live, e) end end
 	if #live > 0 then
-		table.insert(items, { key = "prof:live", icon = "Raid", title = "In your quest log now",
-			sub = "Click one to point the arrow at it.", color = { 0.85, 0.7, 1 } })
+		table.insert(items, { key = "prof:live", icon = "Raid", title = TR["In your quest log now"],
+			sub = TR["Click one to point the arrow at it."], color = { 0.85, 0.7, 1 } })
 		for _, e in ipairs(live) do
 			table.insert(items, { key = "prof:log:" .. e.questID, kind = e.complete and "turnin" or "objective",
 				title = e.title, questID = e.questID, classLog = e,
-				sub = e.complete and "Ready to hand in." or (e.objective or "In progress."),
+				sub = e.complete and TR["Ready to hand in."] or (e.objective or TR["In progress."]),
 				right = e.complete and "|cff66ff66done|r" or "|cffffd100on it|r" })
 		end
 	end
@@ -226,8 +227,8 @@ function C:ProfItems()
 		if rec or not onlyMine then
 			shown = shown + 1
 			table.insert(items, { key = "prof:" .. id, icon = "Raid", title = rec and rec.name or english,
-				sub = #rows == 0 and "Nothing here waits on a quest: it's all trainers and recipes." or
-					(rec and "Your skill decides what's open." or "Not one of your professions."),
+				sub = #rows == 0 and TR["Nothing here waits on a quest: it's all trainers and recipes."] or
+					(rec and TR["Your skill decides what's open."] or TR["Not one of your professions."]),
 				right = rec and tostring(rec.skill) or "", color = { 0.85, 0.7, 1 } })
 			for _, q in ipairs(rows) do
 				local skill, lvl, key, name, how = q[1], q[2], q[3], q[4], q[5]
@@ -242,8 +243,8 @@ function C:ProfItems()
 		end
 	end
 	if shown == 0 then
-		table.insert(items, { key = "prof:none", kind = "note", title = "No professions learned yet",
-			sub = "Learn one from a trainer and its quests show here. Turn off \"Only my professions\" in Options to browse them all." })
+		table.insert(items, { key = "prof:none", kind = "note", title = TR["No professions learned yet"],
+			sub = TR["Learn one from a trainer and its quests show here. Turn off \"Only my professions\" in Options to browse them all."] })
 	end
 	return items
 end
@@ -284,12 +285,12 @@ function C:Items()
 	local level = UnitLevel("player") or 1
 	local live = self:InLog()
 	if #live > 0 then
-		table.insert(items, { key = "class:live", icon = "Raid", title = "In your quest log now",
-			sub = "Click one to point the arrow at it.", color = { 0.85, 0.7, 1 } })
+		table.insert(items, { key = "class:live", icon = "Raid", title = TR["In your quest log now"],
+			sub = TR["Click one to point the arrow at it."], color = { 0.85, 0.7, 1 } })
 		for _, e in ipairs(live) do
 			table.insert(items, { key = "class:log:" .. e.questID, kind = e.complete and "turnin" or "objective",
 				title = e.title, questID = e.questID, classLog = e,
-				sub = e.complete and "Ready to hand in." or (e.objective or "In progress."),
+				sub = e.complete and TR["Ready to hand in."] or (e.objective or TR["In progress."]),
 				right = e.complete and "|cff66ff66done|r" or "|cffffd100on it|r" })
 		end
 	end
@@ -298,7 +299,7 @@ function C:Items()
 	for _, q in ipairs(list) do if Ticked()[q[2]] then doneCount = doneCount + 1 end end
 	table.insert(items, { key = "class:head", icon = "Raid",
 		title = ClassName() .. " class quests",
-		sub = "What your class has coming and when. Click a row to tick it off. Forever adds some of its own: anything in your log shows above.",
+		sub = TR["What your class has coming and when. Click a row to tick it off. Forever adds some of its own: anything in your log shows above."],
 		right = string.format("%d/%d", doneCount, #list), color = { 0.85, 0.7, 1 } })
 	local firstOpen
 	for _, q in ipairs(list) do
@@ -317,7 +318,7 @@ end
 
 ns:AddSlash("professions", function()
 	if not ns.UI or not ns.UI.frame then return end
-	if not ns.db.guide.profQuests then ns.Print("profession quests are turned off (Options > Guide & Routes).") return end
+	if not ns.db.guide.profQuests then ns.Print(TR["profession quests are turned off (Options > Guide & Routes)."]) return end
 	ns.db.window.classView = "professions"
 	ns.UI.frame:Show()
 	ns.UI:SetTab("class")
@@ -325,7 +326,7 @@ end, "/nq professions - the quests your professions wait on, and the skill each 
 
 ns:AddSlash("class", function()
 	if not ns.UI or not ns.UI.frame then return end
-	if not ns.db.guide.classTab then ns.Print("class quests are turned off (Options > Guide & Routes).") return end
+	if not ns.db.guide.classTab then ns.Print(TR["class quests are turned off (Options > Guide & Routes)."]) return end
 	ns.db.window.classView = "class"
 	ns.UI.frame:Show()
 	ns.UI:SetTab("class")

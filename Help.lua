@@ -314,6 +314,20 @@ Help.TOPICS = {
 		Y .. "Questie" .. E,
 		"If you also run Questie, NeverQuest leaves quest givers and spawn spots on the maps to it, so they aren't drawn twice. Your guide, route and arrow keep working. " .. Y .. "/nq questie" .. E .. " switches this.")
 	end },
+	{ key = "language", title = "Language", text = function() return Lines(
+		"NeverQuest speaks " .. Y .. "English, German, French, Spanish, Portuguese and Russian" .. E .. ". It follows your game's language unless you pick another.",
+		"",
+		"Pick one on the first page of the setup wizard (" .. Y .. "/nq setup" .. E .. "), at the top of Options > NeverQuest, or with " .. Y .. "/nq lang de" .. E .. " (also fr, es, pt, ru, en, and auto for the game's language).",
+		"",
+		"The guide, tracker, arrow, XP panel and windows switch at once; the settings pages and the main window's tabs after " .. Y .. "/reload" .. E .. ".",
+		"Quest, NPC, item and place names stay as your game shows them: they come from the game and QuestieDB, not from NeverQuest.",
+		"These help pages, /nq check and /nq report stay in English.",
+		"",
+		"Russian needs a game font with Cyrillic letters. On a Russian client that's always there; on another client, if you see boxes instead of letters, pick another language.",
+		"",
+		"Zones, dungeons and the 1-60 plans work on every client language: the plans name zones by map number, so a German or French client finds Wald von Elwynn and Forêt d'Elwynn just the same.",
+		"Spotted a clumsy translation? Tell us on Discord (" .. Y .. "/nq discord" .. E .. ") with the English and what it should say.")
+	end },
 	{ key = "commands", title = "All commands", text = function()
 		local out = { Y .. "All commands" .. E, "", "Type these in chat. " .. Y .. "/neverquest" .. E .. " works in place of " .. Y .. "/nq" .. E .. ".", "" }
 		local lines = {}
@@ -341,6 +355,13 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.26" .. E,
+		"  " .. Y .. "NeverQuest in your language" .. E .. ": German, French, Spanish, Brazilian Portuguese and Russian, alongside English. The guide, tracker, arrow, XP panel, windows, settings and setup wizard are all translated.",
+		"  It follows your game's language. To pick another, use the " .. Y .. "Language" .. E .. " choice on the setup wizard's first page or at the top of Options > NeverQuest, or " .. Y .. "/nq lang de" .. E .. " (fr, es, pt, ru, en, auto).",
+		"  Quest, NPC, item and place names stay as your game shows them. Help pages and bug reports stay in English.",
+		"  " .. Y .. "Works on every client" .. E .. ": zones and dungeons are now found by map and instance number, so the 1-60 plans, zone levels and dungeon quests work on German, French, Spanish, Portuguese and Russian clients too.",
+		"  Fixed along the way: a level-up milestone you ticked off in the plan stays ticked whichever language you use.",
+		"",
 		Y .. "1.28.24" .. E,
 		"  " .. Y .. "Quest items in your bank" .. E .. ": NeverQuest remembers what's in your bank each time you open it. At the bank it lists what to take for the quests in your log (\"8 Linen Cloth for Cloth for the Hungry, enough to finish it\"), and items there that start a quest.",
 		"  The guide notes \"in your bank: 5 Linen Cloth\" on a quest that collects something you've banked. When everything a quest still needs is in your bank, the route sends you to the nearest bank for it instead of out to farm (the banks you've opened, and the bankers QuestieDB knows). It only ever sends you for items it saw in your bank on your last visit: never before you've opened your bank, and never for something that isn't there or that you've taken out.",

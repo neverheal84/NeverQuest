@@ -2,6 +2,7 @@
 -- and sell junk at vendors. Hold Shift while talking to an NPC (or opening a vendor) to skip it.
 
 local ADDON, ns = ...
+local TR = ns.L
 local A = {}
 ns.Automation = A
 
@@ -100,19 +101,19 @@ local function HandleReward(attempt)
 	local what
 	if best.upgrade then
 		local up = best.upgrade
-		what = best.link .. " is an upgrade" .. (up.against and (" over " .. up.against) or " (that slot is empty)")
+		what = up.against and ns.Lf("%s is an upgrade over %s", best.link, up.against) or ns.Lf("%s is an upgrade (that slot is empty)", best.link)
 		local d = ns.Rewards.DiffText(up.diff)
 		if d ~= "" then what = what .. " (" .. d .. ")" end
 	else
-		what = "no upgrade here; highest vendor value: " .. best.link .. " (" .. ns.Money(best.value or 0) .. ")"
+		what = ns.Lf("no upgrade here; highest vendor value: %s (%s)", best.link, ns.Money(best.value or 0))
 	end
 	ns.Rewards:MarkButton(best.index)
 	local take = (cfg.reward == "value" or cfg.reward == "upgrade") and cfg.turnin and money == 0
 	if take then
-		ns.Print("took " .. what .. ".")
+		ns.Print(ns.Lf("took %s.", what))
 		GetQuestReward(best.index)
 	else
-		ns.Print(what .. ". It's marked with a green arrow.")
+		ns.Print(ns.Lf("%s. It's marked with a green arrow.", what))
 	end
 end
 
@@ -259,7 +260,7 @@ function A:SellJunk(fromCommand)
 	if not merchantOpen then return false end
 	local junk, total = self:Junk()
 	if #junk == 0 then
-		if fromCommand then ns.Print("no junk to sell.") end
+		if fromCommand then ns.Print(TR["no junk to sell."]) end
 		return false
 	end
 	local count = #junk
@@ -268,7 +269,7 @@ function A:SellJunk(fromCommand)
 		local left, leftValue = self:Junk()
 		local sold, value = count - #left, total - leftValue
 		if sold > 0 and ns.db.loot.junkReport then
-			ns.Print(string.format("sold %d junk item%s for %s.", sold, sold == 1 and "" or "s", ns.Money(value)))
+			ns.Print(ns.Pl(sold, "sold %d junk item for %s.", "sold %d junk items for %s.", sold, ns.Money(value)))
 		end
 		table.insert(self.junkLog, { sold = sold, value = value })
 	end
@@ -291,13 +292,13 @@ end
 A.repairLog = {}
 function A:Repair(manual)
 	if not (CanMerchantRepair and ns.SafeCall(CanMerchantRepair)) then
-		if manual then ns.Print("this vendor can't repair.") end
+		if manual then ns.Print(TR["this vendor can't repair."]) end
 		return false
 	end
 	local ok, cost, needed = pcall(GetRepairAllCost)
 	cost = ok and ns.Num(cost) or 0
 	if not ok or not needed or cost <= 0 then
-		if manual then ns.Print("nothing needs repairing.") end
+		if manual then ns.Print(TR["nothing needs repairing."]) end
 		return false
 	end
 	local guild = ns.db.loot.repairGuild and CanGuildBankRepair and ns.SafeCall(CanGuildBankRepair)
@@ -306,12 +307,12 @@ function A:Repair(manual)
 		if limit and limit >= 0 and limit < cost then guild = false end
 	end
 	if not guild and GetMoney() < cost then
-		ns.Print("repairs cost " .. ns.Money(cost) .. ", more than you have.")
+		ns.Print(ns.Lf("repairs cost %s, more than you have.", ns.Money(cost)))
 		return false
 	end
 	if not pcall(RepairAllItems, guild and true or nil) then return false end
 	table.insert(self.repairLog, { cost = cost, guild = guild and true or false })
-	ns.Print("repaired everything for " .. ns.Money(cost) .. (guild and " (guild funds)." or "."))
+	ns.Print(guild and ns.Lf("repaired everything for %s (guild funds).", ns.Money(cost)) or ns.Lf("repaired everything for %s.", ns.Money(cost)))
 	return true
 end
 
@@ -328,14 +329,14 @@ ns:AddSlash("repair", function(arg)
 	arg = (arg or ""):lower()
 	if arg == "on" or arg == "off" then
 		ns.db.loot.repair = arg == "on"
-		ns.Print("auto repair " .. (ns.db.loot.repair and "on." or "off."))
+		ns.Print(ns.db.loot.repair and TR["auto repair on."] or TR["auto repair off."])
 	elseif arg == "guild" then
 		ns.db.loot.repairGuild = not ns.db.loot.repairGuild
-		ns.Print("guild-funded repairs " .. (ns.db.loot.repairGuild and "on (used when your guild allows it)." or "off."))
+		ns.Print(ns.db.loot.repairGuild and TR["guild-funded repairs on (used when your guild allows it)."] or TR["guild-funded repairs off."])
 	elseif merchantOpen then
 		A:Repair(true)
 	else
-		ns.Print("auto repair is " .. (ns.db.loot.repair and "on" or "off") .. ". /nq repair on|off|guild")
+		ns.Print(ns.db.loot.repair and TR["auto repair is on. /nq repair on|off|guild"] or TR["auto repair is off. /nq repair on|off|guild"])
 	end
 end, "/nq repair [on|off|guild] - repair at vendors automatically (guild funds optional)")
 ns:RegisterEvent("MERCHANT_CLOSED", function() merchantOpen = false end)
@@ -346,15 +347,15 @@ ns:AddSlash("junk", function()
 		A:SellJunk(true)
 	else
 		local junk, total = A:Junk()
-		ns.Print(#junk == 0 and "no junk in your bags." or string.format("%d junk item%s worth %s; %s", #junk, #junk == 1 and "" or "s", ns.Money(total),
-			ns.db.loot.junk and "they sell when you next open a vendor." or "open a vendor and type /nq junk to sell them."))
+		ns.Print(#junk == 0 and TR["no junk in your bags."] or (ns.Pl(#junk, "%d junk item worth %s;", "%d junk items worth %s;", #junk, ns.Money(total)) .. " " ..
+			(ns.db.loot.junk and TR["they sell when you next open a vendor."] or TR["open a vendor and type /nq junk to sell them."])))
 	end
 end, "/nq junk - sell gray items now (at a vendor), or see what they're worth")
 
 ns:AddSlash("loot", function(arg)
 	arg = (arg or ""):lower()
 	if arg == "on" or arg == "off" then ns.db.loot.auto = arg == "on" else ns.db.loot.auto = not ns.db.loot.auto end
-	ns.Print("auto loot " .. (ns.db.loot.auto and "on (hold Shift to look first)." or "off."))
+	ns.Print(ns.db.loot.auto and TR["auto loot on (hold Shift to look first)."] or TR["auto loot off."])
 end, "/nq loot [on|off] - auto loot everything at once")
 
 ---------------------------------------------------------------------------
@@ -430,7 +431,7 @@ ns:RegisterEvent("PARTY_INVITE_REQUEST", function(_, inviter, _, _, _, _, _, gui
 	if not pcall(AcceptGroup) then return end
 	-- The popup stays up behind the accept unless it is told to go.
 	ns.After(0.1, function() pcall(StaticPopup_Hide, "PARTY_INVITE") end)
-	ns.Print("accepted a group invite from " .. who .. ".")
+	ns.Print(ns.Lf("accepted a group invite from %s.", who))
 end)
 
 -- Inviting people who ask. One per person per minute, so nobody can spam you into a loop.
@@ -461,7 +462,7 @@ ns:RegisterEvent("CHAT_MSG_WHISPER", function(_, text, sender)
 	lastInvite[id] = now
 	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
 	if invite and pcall(invite, sender) then
-		ns.Print("invited " .. who .. ".")
+		ns.Print(ns.Lf("invited %s.", who))
 	end
 end)
 
@@ -473,10 +474,10 @@ ns:AddSlash("invites", function(arg)
 	elseif arg == "send" then
 		cfg.inviteSend = not cfg.inviteSend
 	elseif arg ~= "" then
-		ns.Print("invites: off, known, anyone, or send.")
+		ns.Print(TR["invites: off, known, anyone, or send."])
 		return
 	end
-	ns.Print(string.format("group invites accepted from: %s. Inviting whoever whispers \"%s\": %s.",
+	ns.Print(ns.Lf("group invites accepted from: %s. Inviting whoever whispers \"%s\": %s.",
 		cfg.inviteFrom == "anyone" and "anyone" or (cfg.inviteFrom == "known" and "guildmates and friends" or "nobody"),
 		tostring(cfg.inviteWord or "inv"), cfg.inviteSend and "on" or "off"))
 end, "/nq invites [off|known|anyone|send] - auto accept group invites, and invite whoever whispers the keyword")

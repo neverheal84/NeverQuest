@@ -11,6 +11,7 @@
 -- within 30 seconds are dropped, and nothing is sent while the game locks chat for addons.
 
 local ADDON, ns = ...
+local TR = ns.L
 local Ann = { queue = {}, sent = {}, objState = {} }
 ns.Announce = Ann
 
@@ -130,7 +131,7 @@ function Ann:ScanObjectives()
 					and self:Relevant(qid) then
 					local text = o.text
 					if ns.IsSecret(text) or type(text) ~= "string" or text == "" then text = "objective " .. i end
-					self:Say("objectives", string.format("%s objective done: %s", self:QuestText(qid, e.title), text))
+					self:Say("objectives", ns.Lf("%s objective done: %s", self:QuestText(qid, e.title), text))
 				end
 			end
 		end
@@ -148,7 +149,7 @@ end)
 
 ns:RegisterMessage("QUEST_READY", function(_, e)
 	if not e or not Ann:Relevant(e.questID) then return end
-	Ann:Say("quests", string.format("%s complete, ready to turn in.", Ann:QuestText(e.questID, e.title)))
+	Ann:Say("quests", ns.Lf("%s complete, ready to turn in.", Ann:QuestText(e.questID, e.title)))
 end)
 
 ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID, xp)
@@ -156,15 +157,15 @@ ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID, xp)
 	local e = ns.Quests.byID[questID]
 	local title = (e and e.title) or ns.SafeCall(C_QuestLog.GetTitleForQuestID, questID)
 	xp = ns.Num(xp)
-	Ann:Say("turnins", string.format("turned in %s%s.", Ann:QuestText(questID, title),
+	Ann:Say("turnins", ns.Lf("turned in %s%s.", Ann:QuestText(questID, title),
 		(xp and xp > 0) and (" (+" .. ns.Comma(xp) .. " XP)") or ""))
 end)
 
 ns:RegisterMessage("ATTUNE_STEP", function(_, att, p, slot)
 	if p.complete then
-		Ann:Say("attunements", string.format("attuned to %s (%s)!", att.raid, att.reward))
+		Ann:Say("attunements", ns.Lf("attuned to %s (%s)!", att.raid, att.reward))
 	else
-		Ann:Say("attunements", string.format("%s attunement %d/%d (%s).", att.raid, p.count, p.total,
+		Ann:Say("attunements", ns.Lf("%s attunement %d/%d (%s).", att.raid, p.count, p.total,
 			slot and ns.Attune.SlotTitle(slot) or "step done"))
 	end
 end)
@@ -189,7 +190,7 @@ ns:AddSlash("announce", function(arg)
 		cfg.enabled = arg == "on"
 	elseif arg == "test" then
 		if not Ann:Channel() then
-			ns.Print("join a group first; announcements only go to your party or instance group.")
+			ns.Print(TR["join a group first; announcements only go to your party or instance group."])
 		else
 			Ann:Say("quests", "announcements are working.", true)
 		end
@@ -198,7 +199,7 @@ ns:AddSlash("announce", function(arg)
 		local key = ({ objectives = "objectives", quests = "quests", turnins = "turnins", ["turn-ins"] = "turnins",
 			attunements = "attunements", raid = "raid", shared = "sharedOnly", links = "links", tag = "tag" })[arg]
 		if not key then
-			ns.Print("/nq announce on | off | test | objectives | quests | turnins | attunements | raid | shared")
+			ns.Print(TR["/nq announce on | off | test | objectives | quests | turnins | attunements | raid | shared"])
 			return
 		end
 		cfg[key] = not cfg[key]

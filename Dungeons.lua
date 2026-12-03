@@ -14,6 +14,7 @@
 --     characters picks up is remembered for all of them.
 
 local ADDON, ns = ...
+local TR = ns.L
 local DQ = {}
 ns.Dungeons = DQ
 
@@ -52,6 +53,35 @@ local TICK = 2
 local PLAN_TTL = 3
 
 function DQ:On() return ns.db.guide.dungeonQuests ~= false end
+
+-- Names as the player's client shows them. The tables above keep the English names, which is how
+-- QuestieDB and the saved settings know them; these only change what's on screen.
+local shownDungeon = {}
+function DQ:Display(name)
+	if not name or ns.locale == "enUS" then return name end
+	if shownDungeon[name] ~= nil then return shownDungeon[name] or name end
+	local found = false
+	if GetRealZoneText and ns.Places and ns.Places.INSTANCE then
+		for id, en in pairs(ns.Places.INSTANCE) do
+			if en == name then
+				local ok, s = pcall(GetRealZoneText, id)
+				if ok and type(s) == "string" and s ~= "" then found = s break end
+			end
+		end
+	end
+	shownDungeon[name] = found
+	return found or name
+end
+
+function DQ:KeyName(k)
+	if not k then return "" end
+	if ns.locale ~= "enUS" and k.item then
+		local s = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(k.item)
+		if not s and GetItemInfo then s = GetItemInfo(k.item) end
+		if type(s) == "string" and s ~= "" then return s end
+	end
+	return k.name
+end
 
 function DQ:Wanted(name)
 	local skip = ns.db.guide.dungeonSkip
@@ -181,7 +211,7 @@ function DQ:Learn(qid, name, why)
 	ns.db.dungeonLearned[qid] = d
 	if index then Add(d, qid) end
 	self.plan = nil
-	ns.Debug(string.format("dungeons: quest %d belongs to %s (%s)", qid, d, why or "?"))
+	ns.Debug(ns.Lf("dungeons: quest %d belongs to %s (%s)", qid, d, why or "?"))
 	return true
 end
 
@@ -216,7 +246,7 @@ function DQ:Ask(qid)
 	checked[qid] = true
 	if ns.Num(info.tagID) ~= TAG_DUNGEON then return false end
 	local map = GetQuestUiMapID and ns.Num(ns.SafeCall(GetQuestUiMapID, qid))
-	local name = map and map > 0 and ns.Nav.MapName(map)
+	local name = map and map > 0 and ((ns.Places and ns.Places.DUNGEON_MAP[map]) or ns.Nav.MapName(map))
 	if name and self:Learn(qid, name, "quest tag") then return true end
 	return false
 end
@@ -401,7 +431,7 @@ end
 function DQ:KeyNote(qid)
 	local k, gives = self:KeyFor(qid)
 	if not k then return nil end
-	return string.format("%s the %s (%s)", gives and "gives" or "leads to", k.name, k.dungeon)
+	return gives and ns.Lf("gives the %s (%s)", self:KeyName(k), self:Display(k.dungeon)) or ns.Lf("leads to the %s (%s)", self:KeyName(k), self:Display(k.dungeon))
 end
 
 -- Where a key stands for you: { key, have, quest, status, target, preInLog }.
@@ -516,13 +546,13 @@ function DQ:Note(qid)
 	if not self:On() then return nil end
 	local pick = plan.byQuest[qid]
 	if pick then
-		return pick.pre and string.format("pre-quest for %s (%s)", self:Title(pick.forQid), pick.dungeon)
-			or ("dungeon quest: " .. pick.dungeon)
+		return pick.pre and ns.Lf("pre-quest for %s (%s)", self:Title(pick.forQid), self:Display(pick.dungeon))
+			or ns.Lf("dungeon quest: %s", self:Display(pick.dungeon))
 	end
 	local prep = plan.prep[qid]
-	if prep then return string.format("opens %s (%s)", self:Title(prep.forQid), prep.dungeon) end
+	if prep then return ns.Lf("opens %s (%s)", self:Title(prep.forQid), self:Display(prep.dungeon)) end
 	local d = plan.wait[qid] or self:QuestDungeon(qid)
-	if d then return "done in " .. d end
+	if d then return ns.Lf("done in %s", self:Display(d)) end
 	return nil
 end
 
@@ -596,8 +626,8 @@ function DQ:GetAllKeys()
 			n = n + 1
 		end
 	end
-	ns.Print(n > 0 and string.format("instance keys: %d quest%s on your route now.", n, n == 1 and "" or "s")
-		or "instance keys: nothing you can pick up right now.")
+	ns.Print(n > 0 and ns.Pl(n, "instance keys: %d quest on your route now.", "instance keys: %d quests on your route now.", n)
+		or TR["instance keys: nothing you can pick up right now."])
 	return n
 end
 
@@ -610,23 +640,23 @@ end
 -- What the route does with a dungeon, in a few words.
 function DQ:StateText(d, level)
 	level = level or UnitLevel("player") or 1
-	if not self:On() then return "|cff999999dungeon quests are off: nothing is gathered|r" end
-	if not self:Wanted(d.name) then return "|cff999999not ticked: the route leaves it alone|r" end
-	if level > d.to then return "|cff999999past its levels|r" end
+	if not self:On() then return TR["|cff999999dungeon quests are off: nothing is gathered|r"] end
+	if not self:Wanted(d.name) then return TR["|cff999999not ticked: the route leaves it alone|r"] end
+	if level > d.to then return TR["|cff999999past its levels|r"] end
 	local from = self:GatherFrom(d)
-	if level >= from then return "|cff66ff66the route is gathering its quests|r" end
-	return "the route gathers its quests from level " .. from
+	if level >= from then return TR["|cff66ff66the route is gathering its quests|r"] end
+	return ns.Lf("the route gathers its quests from level %d", from)
 end
 
 -- "3 to pick up, 1 in your log" and so on.
 function DQ:CountsText(c, total)
 	local parts = {}
-	if c.open > 0 then parts[#parts + 1] = c.open .. " to pick up" end
-	if c.pre > 0 then parts[#parts + 1] = c.pre .. " behind an earlier quest" end
-	if c.log > 0 then parts[#parts + 1] = c.log .. " in your log" end
-	if c.later > 0 then parts[#parts + 1] = c.later .. " for later" end
-	if c.done > 0 then parts[#parts + 1] = c.done .. " done" end
-	if total == 0 then parts[#parts + 1] = "no quests known for it yet" end
+	if c.open > 0 then parts[#parts + 1] = ns.Lf("%d to pick up", c.open) end
+	if c.pre > 0 then parts[#parts + 1] = ns.Lf("%d behind an earlier quest", c.pre) end
+	if c.log > 0 then parts[#parts + 1] = ns.Lf("%d in your log", c.log) end
+	if c.later > 0 then parts[#parts + 1] = ns.Lf("%d for later", c.later) end
+	if c.done > 0 then parts[#parts + 1] = ns.Lf("%d done", c.done) end
+	if total == 0 then parts[#parts + 1] = TR["no quests known for it yet"] end
 	return table.concat(parts, ", ")
 end
 
@@ -661,24 +691,24 @@ function DQ:QuestLine(r, ent, plan)
 	local e = ns.Quests.byID[r.qid]
 	if r.status == "log" then
 		if e and e.complete then
-			line.sub = "|cff66ff66done: hand it in|r"
+			line.sub = "|cff66ff66" .. TR["done: hand it in"] .. "|r"
 			if e.pos then line.m, line.x, line.y = e.pos.m, e.pos.x, e.pos.y end
 		else
-			line.sub = "|cff66ccffin your log|r: done inside" .. (ent and ", click for the entrance" or "")
-			if ent then line.m, line.x, line.y, line.navTitle = ent.m, ent.x, ent.y, "Entrance: " .. (r.dungeon or "") end
+			line.sub = "|cff66ccff" .. TR["in your log"] .. "|r: " .. (ent and TR["done inside, click for the entrance"] or TR["done inside"])
+			if ent then line.m, line.x, line.y, line.navTitle = ent.m, ent.x, ent.y, ns.Lf("Entrance: %s", self:Display(r.dungeon) or "") end
 		end
 	elseif r.status == "done" then
-		line.sub, line.done = "done", true
+		line.sub, line.done = TR["done"], true
 	elseif r.status == "later" then
-		line.sub = "|cffff9933opens at level " .. (q.rl or q.l or "?") .. "|r"
+		line.sub = "|cffff9933" .. ns.Lf("opens at level %s", q.rl or q.l or "?") .. "|r"
 	elseif r.target then
 		self:PickupLine(line, r.target, r.target == r.qid, plan)
 	elseif r.preInLog then
-		line.sub = "first finish " .. self:Title(r.preInLog) .. " (in your log)"
+		line.sub = ns.Lf("first finish %s (in your log)", self:Title(r.preInLog))
 		local pe = ns.Quests.byID[r.preInLog]
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
 	else
-		line.sub = "|cff999999needs an earlier quest NeverQuest can't place yet|r"
+		line.sub = "|cff999999" .. TR["needs an earlier quest NeverQuest can't place yet"] .. "|r"
 	end
 	local xp = AD and AD:XP(r.qid)
 	line.xp = (not line.done and xp and xp > 0) and xp or nil
@@ -688,7 +718,7 @@ function DQ:QuestLine(r, ent, plan)
 	if self:KeysOn() then k, gives = self:KeyFor(r.qid) end
 	if not k and r.target and self:KeysOn() then k = self:KeyFor(r.target) end
 	if k and not line.done then
-		line.sub = line.sub .. "  ·  |cffd8a8ff" .. (gives and "gives" or "leads to") .. " the " .. k.name .. "|r"
+		line.sub = line.sub .. "  ·  |cffd8a8ff" .. (gives and ns.Lf("gives the %s", self:KeyName(k)) or ns.Lf("leads to the %s", self:KeyName(k))) .. "|r"
 		line.key = k
 	end
 	return line
@@ -700,50 +730,52 @@ function DQ:PickupLine(line, target, isSelf, plan)
 	local m, x, y, zone = Place(target)
 	line.m, line.x, line.y = m, x, y
 	local giver = ns.Quests:GiverName(target)
-	local where = (giver and ("from " .. giver) or "") .. (zone and ((giver and ", " or "in ") .. zone) or "")
+	local where = (giver and zone and ns.Lf("from %s, %s", giver, zone)) or (giver and ns.Lf("from %s", giver))
+		or (zone and ns.Lf("in %s", zone)) or ""
 	if isSelf then
-		line.sub = "pick up " .. (line.what and (line.what .. " ") or "") .. where
+		local what = ((line.what and (line.what .. " ") or "") .. where):gsub("%s+$", "")
+		line.sub = what ~= "" and ns.Lf("pick up %s", what) or TR["pick it up"]
 	else
-		line.sub = "first: " .. self:Title(target) .. (where ~= "" and (" " .. where) or "")
-		line.navTitle = "Pick up: " .. self:Title(target)
+		line.sub = ns.Lf("first: %s", self:Title(target)) .. (where ~= "" and (" " .. where) or "")
+		line.navTitle = ns.Lf("Pick up: %s", self:Title(target))
 	end
 	line.canGet = true
 	line.going = AD and AD:IsGoingBack(target) or false
 	line.skipped = AD and AD:IsSkipped(target) or false
 	line.routed = (plan and plan.byQuest and plan.byQuest[target]) and true or false
-	if line.skipped then line.sub = line.sub .. "  ·  |cff999999skipped|r"
-	elseif line.going then line.sub = line.sub .. "  ·  |cff99ccffon your route|r"
-	elseif line.routed then line.sub = line.sub .. "  ·  |cff66ff66the route is getting it|r" end
+	if line.skipped then line.sub = line.sub .. "  ·  |cff999999" .. TR["skipped"] .. "|r"
+	elseif line.going then line.sub = line.sub .. "  ·  |cff99ccff" .. TR["on your route"] .. "|r"
+	elseif line.routed then line.sub = line.sub .. "  ·  |cff66ff66" .. TR["the route is getting it"] .. "|r" end
 	return line
 end
 
 -- What a key's line says, for the Dungeons window's Instance keys: { title, sub, right, m, x, y, ... }
 function DQ:KeyLine(r, plan)
 	local k = r.key
-	local line = { title = k.name .. "  |cff999999(" .. k.dungeon .. ")|r", right = "from level " .. k.from }
+	local line = { title = self:KeyName(k) .. "  |cff999999(" .. self:Display(k.dungeon) .. ")|r", right = ns.Lf("from level %d", k.from) }
 	if r.have then
-		line.sub, line.done = "|cff66ff66you have it|r", true
+		line.sub, line.done = "|cff66ff66" .. TR["you have it"] .. "|r", true
 		return line
 	end
 	local kq = r.quest
 	local q = ns.QuestDB and ns.QuestDB:Get(kq)
 	if r.status == "log" then
 		local e = ns.Quests.byID[kq]
-		line.sub = "|cff66ccffin your log|r: " .. self:Title(kq) .. ((e and e.complete) and ", ready to hand in" or "")
+		line.sub = "|cff66ccff" .. TR["in your log"] .. "|r: " .. ((e and e.complete) and ns.Lf("%s, ready to hand in", self:Title(kq)) or self:Title(kq))
 		if e and e.pos then line.m, line.x, line.y = e.pos.m, e.pos.x, e.pos.y end
 	elseif r.status == "later" then
-		line.sub = "|cffff9933" .. self:Title(kq) .. " opens at level " .. ((q and (q.rl or q.l)) or "?") .. "|r"
+		line.sub = "|cffff9933" .. ns.Lf("%s opens at level %s", self:Title(kq), (q and (q.rl or q.l)) or "?") .. "|r"
 	elseif r.target then
 		line.what = self:Title(kq)
 		self:PickupLine(line, r.target, r.target == kq, plan)
 	elseif r.preInLog then
-		line.sub = "first finish " .. self:Title(r.preInLog) .. " (in your log), then " .. self:Title(kq)
+		line.sub = ns.Lf("first finish %s (in your log), then %s", self:Title(r.preInLog), self:Title(kq))
 		local pe = ns.Quests.byID[r.preInLog]
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
 	else
-		line.sub = "|cff999999" .. self:Title(kq) .. ": needs an earlier quest NeverQuest can't place yet|r"
+		line.sub = "|cff999999" .. ns.Lf("%s: needs an earlier quest NeverQuest can't place yet", self:Title(kq)) .. "|r"
 	end
-	line.navTitle = line.navTitle or ("Key: " .. k.name)
+	line.navTitle = line.navTitle or ns.Lf("Key: %s", self:KeyName(k))
 	return line
 end
 
@@ -751,9 +783,9 @@ end
 function DQ:KeyText(name)
 	for _, k in ipairs(self:KeyList()) do
 		if k.dungeon == name and self:KeysOn() then
-			if self:HasKey(k) then return "Key: " .. k.name .. ", |cff66ff66you have it|r" end
+			if self:HasKey(k) then return ns.Lf("Key: %s", self:KeyName(k)) .. ", |cff66ff66" .. TR["you have it"] .. "|r" end
 			local kq = self:KeyQuest(k)
-			return "Key: |cffd8a8ff" .. k.name .. "|r, from " .. (kq and self:Title(kq) or "a quest")
+			return ns.Lf("Key: %s", "|cffd8a8ff" .. self:KeyName(k) .. "|r") .. ", " .. ns.Lf("from %s", kq and self:Title(kq) or TR["a quest"])
 		end
 	end
 	return nil
@@ -770,21 +802,30 @@ function DQ:GetAll(name)
 			n = n + 1
 		end
 	end
-	ns.Print(n > 0 and string.format("%s: %d quest%s on your route now.", name, n, n == 1 and "" or "s")
-		or (name .. ": nothing you can pick up right now."))
+	ns.Print(n > 0 and ns.Pl(n, "%s: %d quest on your route now.", "%s: %d quests on your route now.", self:Display(name), n)
+		or ns.Lf("%s: nothing you can pick up right now.", self:Display(name)))
 	return n
 end
 
 -- Are you inside this dungeon right now?
+-- The dungeon you're in, by its English name: from the instance number, which is the same in
+-- every language (Data/Places.lua), else the name the game gives it.
+function DQ:Here()
+	if not (IsInInstance and IsInInstance()) or not GetInstanceInfo then return nil end
+	local ok, here, _, _, _, _, _, _, instanceID = pcall(GetInstanceInfo)
+	if not ok then return nil end
+	local english = ns.Places and ns.Num(instanceID) and ns.Places.INSTANCE[ns.Num(instanceID)]
+	return (english and self:ByName(english)) or self:ByName(here)
+end
+
 function DQ:Inside(name)
-	if not (IsInInstance and IsInInstance()) then return false end
-	local here = GetInstanceInfo and GetInstanceInfo()
-	return self:ByName(here) == name
+	local here = self:Here()
+	return here ~= nil and here == name
 end
 
 function DQ:Title(qid)
 	local q = ns.QuestDB and ns.QuestDB:Get(qid)
-	return (q and q.t) or ns.SafeCall(C_QuestLog.GetTitleForQuestID, qid) or ("Quest " .. qid)
+	return (q and q.t) or ns.SafeCall(C_QuestLog.GetTitleForQuestID, qid) or ns.Lf("Quest %s", qid)
 end
 
 ---------------------------------------------------------------------------
@@ -808,12 +849,12 @@ function DQ:OpenPicker()
 		table.insert(UISpecialFrames, "NeverQuestDungeonPicker")
 		f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		f.title:SetPoint("TOPLEFT", 18, -14)
-		f.title:SetText("Dungeons to get quests for")
+		f.title:SetText(TR["Dungeons to get quests for"])
 		f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
 		f.text:SetWidth(520)
 		f.text:SetJustifyH("LEFT")
-		f.text:SetText("Ticked dungeons get their quests and pre-quests picked up a couple of levels before you're ready for them.")
+		f.text:SetText(TR["Ticked dungeons get their quests and pre-quests picked up a couple of levels before you're ready for them."])
 		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 		close:SetPoint("TOPRIGHT", -2, -2)
 		local p = CreateFrame("Frame", nil, f)
@@ -821,11 +862,11 @@ function DQ:OpenPicker()
 		p:SetPoint("BOTTOMRIGHT", -18, 44)
 		local rows = DQ:BuildChecks(p, U, 0)
 		f:SetHeight(64 + rows * 24 + 54)
-		local all = U.Button(f, "Tick all", 90, function() for _, d in ipairs(DQ:List()) do DQ:SetWanted(d.name, true) end DQ:RefreshChecks() end)
+		local all = U.Button(f, TR["Tick all"], 90, function() for _, d in ipairs(DQ:List()) do DQ:SetWanted(d.name, true) end DQ:RefreshChecks() end)
 		all:SetPoint("BOTTOMLEFT", 16, 12)
-		local none = U.Button(f, "Untick all", 90, function() for _, d in ipairs(DQ:List()) do DQ:SetWanted(d.name, false) end DQ:RefreshChecks() end)
+		local none = U.Button(f, TR["Untick all"], 90, function() for _, d in ipairs(DQ:List()) do DQ:SetWanted(d.name, false) end DQ:RefreshChecks() end)
 		none:SetPoint("LEFT", all, "RIGHT", 8, 0)
-		local done = U.Button(f, "Done", 90, function() f:Hide() end)
+		local done = U.Button(f, TR["Done"], 90, function() f:Hide() end)
 		done:SetPoint("BOTTOMRIGHT", -16, 12)
 		self.picker = f
 	end
@@ -842,7 +883,7 @@ function DQ:BuildChecks(parent, U, top, rowHeight)
 	local rows = math.ceil(#list / 2)
 	for i, d in ipairs(list) do
 		local col, r = (i - 1) % 2, math.floor((i - 1) / 2)
-		local cb = U.Check(parent, col * 262, top - r * rowHeight, string.format("%s  |cff999999%d-%d|r", d.name, d.from, d.to),
+		local cb = U.Check(parent, col * 262, top - r * rowHeight, ns.Lf("%s  |cff999999%d-%d|r", d.name, d.from, d.to),
 			function() return DQ:Wanted(d.name) end,
 			function(v) DQ:SetWanted(d.name, v) end)
 		cb.dungeon = d.name
@@ -863,17 +904,17 @@ end
 function DQ:StatusLines()
 	local lines = {}
 	lines[#lines + 1] = self:On()
-		and "dungeon quests: on. Ticked dungeons get their quests and pre-quests picked up a couple of levels early. /nq dungeons off turns it off, /nq dungeons pick chooses dungeons."
-		or "dungeon quests: off. /nq dungeons on gathers the quests (and pre-quests) for the dungeons you tick."
+		and TR["dungeon quests: on. Ticked dungeons get their quests and pre-quests picked up a couple of levels early. /nq dungeons off turns it off, /nq dungeons pick chooses dungeons."]
+		or TR["dungeon quests: off. /nq dungeons on gathers the quests (and pre-quests) for the dungeons you tick."]
 	for _, row in ipairs(self:Plan().rows) do
 		local parts = {}
-		if row.open > 0 then parts[#parts + 1] = row.open .. " to pick up" end
-		if row.pre > 0 then parts[#parts + 1] = row.pre .. " behind a pre-quest" end
-		if row.inLog > 0 then parts[#parts + 1] = row.inLog .. " in your log" end
-		if row.done > 0 then parts[#parts + 1] = row.done .. " done" end
+		if row.open > 0 then parts[#parts + 1] = ns.Lf("%d to pick up", row.open) end
+		if row.pre > 0 then parts[#parts + 1] = ns.Lf("%d behind a pre-quest", row.pre) end
+		if row.inLog > 0 then parts[#parts + 1] = ns.Lf("%d in your log", row.inLog) end
+		if row.done > 0 then parts[#parts + 1] = ns.Lf("%d done", row.done) end
 		local mark = self:Wanted(row.name) and "|cff33ff33[x]|r" or "|cff888888[ ]|r"
-		lines[#lines + 1] = string.format("  %s %s %d-%d: %d quest%s known%s", mark, row.name, row.from, row.to,
-			row.total, row.total == 1 and "" or "s", #parts > 0 and (" (" .. table.concat(parts, ", ") .. ")") or "")
+		lines[#lines + 1] = "  " .. ns.Pl(row.total, "%s %s %d-%d: %d quest known%s", "%s %s %d-%d: %d quests known%s", mark, self:Display(row.name), row.from, row.to,
+			row.total, #parts > 0 and (" (" .. table.concat(parts, ", ") .. ")") or "")
 	end
 	return lines
 end
@@ -895,12 +936,12 @@ ns:AddSlash("dungeons", function(rest)
 	elseif low == "keys" or low == "keys on" or low == "keys off" then
 		local on = (low == "keys") and not DQ:KeysOn() or low == "keys on"
 		DQ:SetKeysOn(on)
-		ns.Print(on and "instance keys: the route gets each one from its level, ahead of other quests."
-			or "instance keys: left to you. /nq dungeons keys brings them back.")
+		ns.Print(on and TR["instance keys: the route gets each one from its level, ahead of other quests."]
+			or TR["instance keys: left to you. /nq dungeons keys brings them back."])
 		return
 	elseif rest ~= "" then
 		local name = DQ:ByName(rest)
-		if not name then ns.Print("no dungeon called " .. rest .. ". /nq dungeons list lists them.") return end
+		if not name then ns.Print(ns.Lf("no dungeon called %s. /nq dungeons list lists them.", rest)) return end
 		DQ:SetWanted(name, not DQ:Wanted(name))
 		ns.Print(name .. (DQ:Wanted(name) and ": quests will be gathered." or ": left out."))
 		return

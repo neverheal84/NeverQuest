@@ -3,6 +3,7 @@
 -- where no rested XP builds, a session summary, and asking for a group for elite quests.
 
 local ADDON, ns = ...
+local TR = ns.L
 local U = { session = {} }
 ns.Upkeep = U
 
@@ -13,7 +14,7 @@ U.hidden = {}
 function U:Hide(key)
 	if not key then return end
 	self.hidden[key] = true
-	ns.Print("reminder hidden until you log in again.")
+	ns.Print(TR["reminder hidden until you log in again."])
 	if ns.Guide then ns.Guide:Refresh() end
 end
 function U:Shown(row) return row and not self.hidden[row.key] and row or nil end
@@ -44,7 +45,7 @@ function U:DropCandidates(limit)
 				if e.trivial then score = score + 100 table.insert(why, "gray") end
 				if e.dist then
 					score = score + math.min(80, e.dist / 100)
-					if e.dist > 1500 then table.insert(why, ns.Yards(e.dist) .. " away") end
+					if e.dist > 1500 then table.insert(why, ns.Lf("%s away", ns.Yards(e.dist))) end
 				else
 					score = score + 20
 					table.insert(why, "no map pin")
@@ -69,8 +70,8 @@ ns:RegisterEvent("QUEST_DETAIL", function()
 	local n, max = U:LogCount()
 	if n < max then return end
 	local drop = U:DropCandidates(1)[1]
-	ns.Print(string.format("your quest log is full (%d/%d). %s", n, max,
-		drop and ("Drop " .. DropText(drop) .. " to make room.") or "Drop a quest to make room."))
+	ns.Print(ns.Lf("your quest log is full (%d/%d). %s", n, max,
+		drop and ns.Lf("Drop %s to make room.", DropText(drop)) or TR["Drop a quest to make room."]))
 end)
 
 ---------------------------------------------------------------------------
@@ -250,20 +251,20 @@ ns:AddSlash("bags", function(rest)
 	rest = (rest or ""):lower():gsub("%%", "")
 	if rest == "off" or rest == "0" then
 		U:SetBagSetting(0)
-		ns.Print("bag space no longer changes the route.")
+		ns.Print(TR["bag space no longer changes the route."])
 		return
 	end
 	local n = tonumber(rest)
 	if n then
 		U:SetBagSetting(n)
-		ns.Print(string.format("quests holding items are handed in sooner once your free bag space drops below %d%% (or quest items pile up).", U:BagSetting()))
+		ns.Print(ns.Lf("quests holding items are handed in sooner once your free bag space drops below %d%% (or quest items pile up).", U:BagSetting()))
 		return
 	end
 	local c = U:BagState()
 	local setting = U:BagSetting()
-	local now = (c.free and c.total and c.total > 0) and string.format("%d of %d slots free (%d%%)", c.free, c.total, math.floor(c.free / c.total * 100 + 0.5)) or "bag space unknown"
-	ns.Print(string.format("%s, %d slots of quest items. %s Change it with /nq bags <percent> or /nq bags off.", now, c.questSlotTotal or 0,
-		setting > 0 and string.format("Quests holding items are handed in sooner below %d%% free.", setting) or "Bag space doesn't change the route (off)."))
+	local now = (c.free and c.total and c.total > 0) and ns.Lf("%d of %d slots free (%d%%)", c.free, c.total, math.floor(c.free / c.total * 100 + 0.5)) or "bag space unknown"
+	ns.Print(ns.Lf("%s, %d slots of quest items. %s Change it with /nq bags <percent> or /nq bags off.", now, c.questSlotTotal or 0,
+		setting > 0 and ns.Lf("Quests holding items are handed in sooner below %d%% free.", setting) or "Bag space doesn't change the route (off)."))
 end, "/nq bags [off | <percent>] - hand in quests holding items sooner once free bag space drops below this share (default 15%)")
 
 -- Bag contents only change on BAG_UPDATE_DELAYED, so the guide (which refreshes often) reads
@@ -358,10 +359,10 @@ function U:Tips(level)
 			end
 			local inTown = IsResting and ns.SafeCall(IsResting) == true
 			table.insert(rows, { kind = "train", key = "tip:skillcap:" .. table.concat(names, ","),
-				title = capped > 0 and ("Skill capped: " .. table.concat(names, ", "))
-					or ("Nearly capped: " .. table.concat(names, ", ")),
-				sub = inTown and "You're in a town: train the next rank here before you head out, or the skill stops going up."
-					or "Train the next rank at a trainer, or the skill stops going up. Worth doing on your next trip to a town.",
+				title = capped > 0 and ns.Lf("Skill capped: %s", table.concat(names, ", "))
+					or ns.Lf("Nearly capped: %s", table.concat(names, ", ")),
+				sub = inTown and TR["You're in a town: train the next rank here before you head out, or the skill stops going up."]
+					or TR["Train the next rank at a trainer, or the skill stops going up. Worth doing on your next trip to a town."],
 				color = inTown and { 1, 0.8, 0.4 } or { 0.6, 0.85, 1 } })
 		end
 	end
@@ -372,9 +373,9 @@ function U:Tips(level)
 			local names = {}
 			for _, c in ipairs(drops) do table.insert(names, DropText(c)) end
 			table.insert(rows, { kind = "tip", key = "tip:logfull", questID = drops[1] and drops[1].e.questID,
-				title = string.format("Quest log full (%d/%d)", n, max),
+				title = ns.Lf("Quest log full (%d/%d)", n, max),
 				openQuest = drops[1] and drops[1].e.questID,
-				sub = #names > 0 and ("Drop one to make room: " .. table.concat(names, "; ") .. ". Click to open it in your quest log.") or "Drop a quest to make room.",
+				sub = #names > 0 and ns.Lf("Drop one to make room: %s. Click to open it in your quest log.", table.concat(names, "; ")) or TR["Drop a quest to make room."],
 				color = { 1, 0.6, 0.3 } })
 		end
 	end
@@ -384,22 +385,22 @@ function U:Tips(level)
 		local diff = ns.Rewards.DiffText(up.cmp.diff)
 		local against = up.cmp.against and up.cmp.against:match("%[(.-)%]")
 		table.insert(rows, { kind = "tip", key = "tip:upgrade:" .. up.name,
-			title = "Upgrade in your bags: " .. up.name,
-			sub = (diff ~= "" and (diff .. " ") or "") .. (against and ("over your " .. against .. ".") or "for a slot you have nothing in.")
-				.. " Right-click to hide this.",
+			title = ns.Lf("Upgrade in your bags: %s", up.name),
+			sub = (diff ~= "" and (diff .. " ") or "") .. (against and ns.Lf("over your %s.", against) or TR["for a slot you have nothing in."])
+				.. " " .. TR["Right-click to hide this."],
 			color = { 0.4, 1, 0.5 } })
 	end
 	if cfg.supplies and (level or 0) >= 5 then
 		local food, ammo = bags.food, bags.ammo
 		if food < (cfg.foodMin or 10) then
 			table.insert(rows, { kind = "tip", key = "tip:food",
-				title = string.format("Low on food and water (%d left)", food),
-				sub = "Stock up at the next innkeeper or food vendor before heading out.", color = { 1, 0.8, 0.4 } })
+				title = ns.Lf("Low on food and water (%d left)", food),
+				sub = TR["Stock up at the next innkeeper or food vendor before heading out."], color = { 1, 0.8, 0.4 } })
 		end
 		if UsesAmmo() and ammo < (cfg.ammoMin or 200) then
 			table.insert(rows, { kind = "tip", key = "tip:ammo",
-				title = string.format("Low on ammo (%d left)", ammo),
-				sub = "Buy arrows or shot at the next general goods or weapon vendor.", color = { 1, 0.8, 0.4 } })
+				title = ns.Lf("Low on ammo (%d left)", ammo),
+				sub = TR["Buy arrows or shot at the next general goods or weapon vendor."], color = { 1, 0.8, 0.4 } })
 		end
 	end
 	if cfg.bags then
@@ -410,18 +411,18 @@ function U:Tips(level)
 			if #sure > 0 then
 				local names = {}
 				for i = 1, math.min(3, #sure) do names[i] = sure[i].name end
-				extra = "  Safe to delete (quest already done): " .. table.concat(names, ", ") .. "."
+				extra = "  " .. ns.Lf("Safe to delete (quest already done): %s.", table.concat(names, ", "))
 			elseif #maybe > 0 then
 				local names = {}
 				for i = 1, math.min(3, #maybe) do names[i] = maybe[i].name end
-				extra = "  Probably leftovers (no quest in your log uses them): " .. table.concat(names, ", ") .. "."
+				extra = "  " .. ns.Lf("Probably leftovers (no quest in your log uses them): %s.", table.concat(names, ", "))
 			end
 			if bags.junk then
-				extra = extra .. "  Need a slot now? Your cheapest junk is " .. bags.junk.name .. " (" .. ns.Money(bags.junk.value) .. ")."
+				extra = extra .. "  " .. ns.Lf("Need a slot now? Your cheapest junk is %s (%s).", bags.junk.name, ns.Money(bags.junk.value))
 			end
 			table.insert(rows, { kind = "tip", key = "tip:bags",
-				title = string.format("Bags almost full (%d free)", free),
-				sub = "Gray items sell automatically at the next vendor." .. extra, color = { 1, 0.8, 0.4 } })
+				title = ns.Lf("Bags almost full (%d free)", free),
+				sub = TR["Gray items sell automatically at the next vendor."] .. extra, color = { 1, 0.8, 0.4 } })
 		end
 	end
 	local out = {}
@@ -451,9 +452,9 @@ ns:RegisterEvent("PLAYER_CAMPING", function()
 	local cfg = Cfg()
 	if cfg.rested and not IsResting() and not (ns.XP and ns.XP.IsMaxLevel and ns.XP:IsMaxLevel()) then
 		if U:HasSleepingBag() then
-			ns.Print("you're logging out where no rested XP builds. Put down your Cozy Sleeping Bag first, or log out at an inn.")
+			ns.Print(TR["you're logging out where no rested XP builds. Put down your Cozy Sleeping Bag first, or log out at an inn."])
 		else
-			ns.Print("you're logging out where no rested XP builds. An inn or a city is worth the walk.")
+			ns.Print(TR["you're logging out where no rested XP builds. An inn or a city is worth the walk."])
 		end
 	end
 	if cfg.sessionAtLogout then U:PrintSession() end
@@ -477,16 +478,16 @@ function U:SessionLines()
 	local money = GetMoney() - (s.money or GetMoney())
 	local perHour = (xp.total or 0) / mins * 60
 	local lines = {
-		string.format("Played %dh %02dm, %s XP (%s an hour)%s.", math.floor(mins / 60), mins % 60, ns.Comma(xp.total or 0),
-			ns.Comma(math.floor(perHour)), levels > 0 and string.format(", %d level%s", levels, levels == 1 and "" or "s") or ""),
-		string.format("%d quests handed in, %d kills.", xp.quests or 0, xp.kills or 0),
-		string.format("Gold %s%s.", money >= 0 and "+" or "-", ns.Money(math.abs(money))) .. ((s.deaths or 0) > 0 and string.format(" Deaths: %d.", s.deaths) or ""),
+		ns.Lf("Played %dh %02dm, %s XP (%s an hour)%s.", math.floor(mins / 60), mins % 60, ns.Comma(xp.total or 0),
+			ns.Comma(math.floor(perHour)), levels > 0 and (", " .. ns.Pl(levels, "%d level", "%d levels", levels)) or ""),
+		ns.Lf("%d quests handed in, %d kills.", xp.quests or 0, xp.kills or 0),
+		ns.Lf("Gold %s%s.", money >= 0 and "+" or "-", ns.Money(math.abs(money))) .. ((s.deaths or 0) > 0 and ns.Lf(" Deaths: %d.", s.deaths) or ""),
 	}
 	return lines
 end
 
 function U:PrintSession()
-	ns.Print("this session:")
+	ns.Print(TR["this session:"])
 	for _, l in ipairs(self:SessionLines()) do DEFAULT_CHAT_FRAME:AddMessage("   " .. l) end
 end
 
@@ -499,7 +500,7 @@ function U:GroupText(e)
 	local link = GetQuestLink and ns.SafeCall(GetQuestLink, e.questID)
 	local name = (type(link) == "string" and link ~= "" and link) or ("[" .. (e.title or "quest") .. "]")
 	local pct = math.floor((e.progress or 0) * 100 + 0.5)
-	return string.format("LFG %s%s, anyone on it?", name, pct > 0 and string.format(" (%d%% done)", pct) or "")
+	return ns.Lf("LFG %s%s, anyone on it?", name, pct > 0 and ns.Lf(" (%d%% done)", pct) or "")
 end
 
 -- Puts the message in your chat box to send yourself: nothing goes out without you.
@@ -520,6 +521,6 @@ ns:AddSlash("lfg", function()
 	if not pick then
 		for _, e in ipairs(ns.Quests.log) do if not e.complete and (e.group or e.elite) then pick = e break end end
 	end
-	if not pick then ns.Print("no group or elite quests in your log.") return end
+	if not pick then ns.Print(TR["no group or elite quests in your log."]) return end
 	U:AskForGroup(pick)
 end, "/nq lfg - put a looking-for-group message for your next elite quest in the chat box")

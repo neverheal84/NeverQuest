@@ -2,6 +2,7 @@
 -- the route to gather its quests; the chosen dungeon's quests on the right, each with a tick to go
 -- and get it now. Click a quest to point the arrow at its giver, or at the entrance.
 local _, ns = ...
+local TR = ns.L
 local W = {}
 ns.DungeonsUI = W
 
@@ -55,16 +56,16 @@ function W:Build()
 
 	f.title = Text(f, "GameFontNormalLarge")
 	f.title:SetPoint("TOPLEFT", 16, -14)
-	f.title:SetText("Dungeon quests")
+	f.title:SetText(TR["Dungeon quests"])
 	f.text = Text(f, "GameFontHighlightSmall", WIDTH - 210)
 	f.text:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -5)
-	f.text:SetText("Tick a dungeon and the route gathers its quests a couple of levels early. Tick a quest to go and get it now. Instance keys come first.")
+	f.text:SetText(TR["Tick a dungeon and the route gathers its quests a couple of levels early. Tick a quest to go and get it now. Instance keys come first."])
 	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
-	f.range = U.Dropdown(f, 130, "Show", { { "near", "Near my level" }, { "all", "All dungeons" } },
+	f.range = U.Dropdown(f, 130, TR["Show"], { { "near", TR["Near my level"] }, { "all", TR["All dungeons"] } },
 		function() return ns.db.window.dungeonsAll and "all" or "near" end,
 		function(v) ns.db.window.dungeonsAll = (v == "all") or nil W.doff = 0 W:Refresh() end,
-		function(v) return v == "all" and "All dungeons" or "Near my level" end)
+		function(v) return v == "all" and TR["All dungeons"] or TR["Near my level"] end)
 	f.range:SetPoint("TOPRIGHT", -34, -14)
 
 	-- Left: the dungeons.
@@ -122,15 +123,15 @@ function W:Build()
 	right.state:SetPoint("TOPLEFT", right.name, "BOTTOMLEFT", 0, -4)
 	right.counts = Text(right, "GameFontDisableSmall", RIGHT_W)
 	right.counts:SetPoint("TOPLEFT", right.state, "BOTTOMLEFT", 0, -3)
-	right.entrance = U.Button(right, "Entrance", 80, function()
+	right.entrance = U.Button(right, TR["Entrance"], 80, function()
 		local s = W:Selected()
 		if s and s.ent then
-			ns.Guide:Pin({ key = "dq:" .. s.name, m = s.ent.m, x = s.ent.x, y = s.ent.y, navTitle = "Entrance: " .. s.name })
+			ns.Guide:Pin({ key = "dq:" .. s.name, m = s.ent.m, x = s.ent.x, y = s.ent.y, navTitle = ns.Lf("Entrance: %s", DQ:Display(s.name)) })
 		end
 	end)
 	right.entrance:SetPoint("TOPRIGHT", 0, 0)
 	Tip(right.entrance, "Point the arrow at the entrance")
-	right.all = U.Button(right, "Get all", 76, function()
+	right.all = U.Button(right, TR["Get all"], 76, function()
 		local s = W:Selected()
 		if s and s.keys then DQ:GetAllKeys() W:Refresh()
 		elseif s then DQ:GetAll(s.name) W:Refresh() end
@@ -180,11 +181,11 @@ function W:Build()
 	end
 
 	-- Bottom.
-	f.on = U.Check(f, 14, -(HEIGHT - 40), "Gather ticked dungeons' quests on the route",
+	f.on = U.Check(f, 14, -(HEIGHT - 40), TR["Gather ticked dungeons' quests on the route"],
 		function() return ns.Dungeons:On() end,
 		function(v) ns.Dungeons:SetOn(v) W:Refresh() end,
-		"Off: the route doesn't gather any dungeon's quests by itself. You can still tick quests here to go and get them.")
-	f.done = U.Button(f, "Done", 90, function() f:Hide() end)
+		TR["Off: the route doesn't gather any dungeon's quests by itself. You can still tick quests here to go and get them."])
+	f.done = U.Button(f, TR["Done"], 90, function() f:Hide() end)
 	f.done:SetPoint("BOTTOMRIGHT", -14, 12)
 	f:SetScript("OnShow", function() W:Refresh() end)
 	self.frame = f
@@ -224,25 +225,25 @@ function W:Refresh()
 			for _, r in ipairs(s.rows) do
 				if r.have then have = have + 1 elseif (UnitLevel("player") or 1) >= r.key.from then now = true end
 			end
-			row.label:SetText("|cffffd100Instance keys|r")
+			row.label:SetText(TR["|cffffd100Instance keys|r"])
 			row.levels:SetText("")
-			row.sub:SetText(((now and DQ:KeysOn()) and "|cff66ff66gathering|r  " or "") .. have .. " of " .. n .. " collected")
+			row.sub:SetText(((now and DQ:KeysOn()) and ("|cff66ff66" .. TR["gathering"] .. "|r  ") or "") .. ns.Lf("%d of %d collected", have, n))
 			row.check:SetChecked(DQ:KeysOn())
 			row.bg:SetShown(s.name == self.sel)
 			row:Show()
 		elseif s then
 			row.item = { dungeonRow = s.name, title = s.name, m = s.ent and s.ent.m, x = s.ent and s.ent.x, y = s.ent and s.ent.y,
-				navTitle = "Entrance: " .. s.name, key = "dq:" .. s.name }
+				navTitle = ns.Lf("Entrance: %s", DQ:Display(s.name)), key = "dq:" .. s.name }
 			local live = DQ:On() and DQ:Wanted(s.name)
 			row.label:SetText((live and "" or "|cff999999") .. s.name .. (live and "" or "|r"))
 			row.levels:SetText(s.d.from .. "-" .. s.d.to)
 			local c = s.counts
 			local bits = {}
-			if c.open + c.pre > 0 then bits[#bits + 1] = (c.open + c.pre) .. " to get" end
-			if c.log > 0 then bits[#bits + 1] = c.log .. " in log" end
-			if c.later > 0 then bits[#bits + 1] = c.later .. " later" end
-			if c.done > 0 then bits[#bits + 1] = c.done .. " done" end
-			row.sub:SetText((s.gathering and "|cff66ff66gathering|r  " or "") .. (#bits > 0 and table.concat(bits, ", ") or "no quests known"))
+			if c.open + c.pre > 0 then bits[#bits + 1] = ns.Lf("%d to get", c.open + c.pre) end
+			if c.log > 0 then bits[#bits + 1] = ns.Lf("%d in log", c.log) end
+			if c.later > 0 then bits[#bits + 1] = ns.Lf("%d later", c.later) end
+			if c.done > 0 then bits[#bits + 1] = ns.Lf("%d done", c.done) end
+			row.sub:SetText((s.gathering and "|cff66ff66gathering|r  " or "") .. (#bits > 0 and table.concat(bits, ", ") or TR["no quests known"]))
 			row.check:SetChecked(DQ:Wanted(s.name))
 			row.bg:SetShown(s.name == self.sel)
 			row:Show()
@@ -255,8 +256,8 @@ function W:Refresh()
 	local right = f.right
 	for _, row in ipairs(self.qrows) do row:Hide() row.r, row.line = nil, nil end
 	if not sel then
-		right.name:SetText(ns.db.window.dungeonsAll and "No dungeons for your side" or "No dungeons near your level")
-		right.state:SetText(ns.db.window.dungeonsAll and "" or "Show: All dungeons lists the rest.")
+		right.name:SetText(ns.db.window.dungeonsAll and TR["No dungeons for your side"] or TR["No dungeons near your level"])
+		right.state:SetText(ns.db.window.dungeonsAll and "" or TR["Show: All dungeons lists the rest."])
 		right.counts:SetText("")
 		right.entrance:Hide()
 		right.all:Hide()
@@ -270,10 +271,10 @@ function W:Refresh()
 			if r.have then have = have + 1 end
 			if r.target then open = open + 1 end
 		end
-		right.name:SetText("Instance keys")
-		right.state:SetText(DQ:KeysOn() and "|cff66ff66the route gets each key from its level, ahead of other quests|r"
-			or "|cff999999not ticked: the route leaves the keys alone|r")
-		right.counts:SetText(have .. " of " .. #sel.rows .. " collected. Tick one to go and get it now.")
+		right.name:SetText(TR["Instance keys"])
+		right.state:SetText(DQ:KeysOn() and TR["|cff66ff66the route gets each key from its level, ahead of other quests|r"]
+			or TR["|cff999999not ticked: the route leaves the keys alone|r"])
+		right.counts:SetText(ns.Lf("%d of %d collected. Tick one to go and get it now.", have, #sel.rows))
 		right.entrance:Hide()
 		right.all:SetShown(open > 0)
 		right.empty:SetText("")
@@ -294,7 +295,7 @@ function W:Refresh()
 		end
 		return
 	end
-	right.name:SetText(sel.name .. "  |cff999999" .. sel.d.from .. "-" .. sel.d.to .. "|r")
+	right.name:SetText(DQ:Display(sel.name) .. "  |cff999999" .. sel.d.from .. "-" .. sel.d.to .. "|r")
 	local keyText = DQ:KeyText(sel.name)
 	right.state:SetText(sel.state .. (keyText and ("  ·  " .. keyText) or ""))
 	right.counts:SetText(sel.countsText)
@@ -302,7 +303,7 @@ function W:Refresh()
 	right.all:SetShown(sel.counts.open + sel.counts.pre > 0)
 	local rows = sel.rows
 	self.qoff = Clamp(self.qoff, 0, math.max(0, #rows - QROWS))
-	right.empty:SetText(#rows == 0 and "NeverQuest doesn't know any of its quests yet. They're learned from QuestieDB and as the game shows them." or "")
+	right.empty:SetText(#rows == 0 and TR["NeverQuest doesn't know any of its quests yet. They're learned from QuestieDB and as the game shows them."] or "")
 	for i, row in ipairs(self.qrows) do
 		local r = rows[i + self.qoff]
 		if r then

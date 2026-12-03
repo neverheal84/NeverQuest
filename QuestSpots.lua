@@ -6,6 +6,7 @@
 -- published for every Forever quest yet.
 
 local ADDON, ns = ...
+local TR = ns.L
 local QS = {}
 ns.QuestSpots = QS
 

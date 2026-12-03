@@ -6,6 +6,7 @@
 -- spots NeverQuest has watched you earn credit at. Nothing ships with the addon.
 
 local ADDON, ns = ...
+local TR = ns.L
 local D = {}
 ns.Drops = D
 
@@ -137,7 +138,7 @@ local function SourceText(d)
 		local names = {}
 		for i = 1, math.min(MAX_SOURCES, #d.sources) do table.insert(names, d.sources[i]) end
 		local extra = #d.sources - #names
-		table.insert(bits, "from " .. table.concat(names, ", ") .. (extra > 0 and (" and " .. extra .. " more") or ""))
+		table.insert(bits, extra > 0 and ns.Lf("from %s and %d more", table.concat(names, ", "), extra) or ns.Lf("from %s", table.concat(names, ", ")))
 	elseif d.kind == "object" then
 		table.insert(bits, "found in the world")
 	end
@@ -157,7 +158,7 @@ end
 
 local function PointAt(d)
 	if not d.spot then
-		ns.Print("no spot learned for " .. d.name .. " yet. It gets remembered the first time one drops for you.")
+		ns.Print(ns.Lf("no spot learned for %s yet. It gets remembered the first time one drops for you.", d.name))
 		return
 	end
 	ns.Guide:Pin({ key = "drop:" .. d.questID .. ":" .. d.index, m = d.spot.m, x = d.spot.x, y = d.spot.y,
@@ -185,18 +186,18 @@ local function RowEnter(row)
 	GameTooltip:AddLine(d.quest or "", 0.7, 0.7, 0.7, true)
 	if d.sources and #d.sources > 0 then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Dropped by, going on what you have seen:", 0.6, 0.85, 1)
+		GameTooltip:AddLine(TR["Dropped by, going on what you have seen:"], 0.6, 0.85, 1)
 		for i, n in ipairs(d.sources) do
-			if i > 8 then GameTooltip:AddLine("...and " .. (#d.sources - 8) .. " more", 0.6, 0.6, 0.6) break end
+			if i > 8 then GameTooltip:AddLine(ns.Lf("...and %d more", #d.sources - 8), 0.6, 0.6, 0.6) break end
 			GameTooltip:AddLine("- " .. n, 1, 1, 1)
 		end
 	elseif d.kind == "item" then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("No source learned yet. The first one that drops for you is remembered.", 0.6, 0.6, 0.6, true)
+		GameTooltip:AddLine(TR["No source learned yet. The first one that drops for you is remembered."], 0.6, 0.6, 0.6, true)
 	end
-	if d.spot then GameTooltip:AddLine("Nearest spot you know: " .. ns.Yards(d.spot.dist), 0.5, 1, 0.5) end
-	GameTooltip:AddLine(d.spot and "Click: point the arrow.  Shift+click: link.  Right-click: options."
-		or "Shift+click: link.  Right-click: options.", 0.5, 0.8, 1, true)
+	if d.spot then GameTooltip:AddLine(ns.Lf("Nearest spot you know: %s", ns.Yards(d.spot.dist)), 0.5, 1, 0.5) end
+	GameTooltip:AddLine(d.spot and TR["Click: point the arrow.  Shift+click: link.  Right-click: options."]
+		or TR["Shift+click: link.  Right-click: options."], 0.5, 0.8, 1, true)
 	ns.TipShow()
 end
 
@@ -209,24 +210,24 @@ function D:RowMenu(owner, d)
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle(d.name)
 		if d.spot then
-			root:CreateButton("Point the arrow here", function() PointAt(d) end)
+			root:CreateButton(TR["Point the arrow here"], function() PointAt(d) end)
 		end
-		root:CreateButton("Point the arrow at the quest", function()
+		root:CreateButton(TR["Point the arrow at the quest"], function()
 			local e = ns.Quests.byID[d.questID]
 			if e and ns.Tracker then ns.Tracker:Point(e) end
 		end)
 		if d.link then
-			root:CreateButton("Link it in chat", function() LinkIt(d) end)
+			root:CreateButton(TR["Link it in chat"], function() LinkIt(d) end)
 		end
 		if d.sources and #d.sources > 0 then
 			root:CreateDivider()
-			root:CreateButton("Forget the spots for this", function()
+			root:CreateButton(TR["Forget the spots for this"], function()
 				for _, n in ipairs(d.sources) do ns.Spawns:ForgetName(n) end
 				D:Refresh()
 			end)
 		end
 		root:CreateDivider()
-		root:CreateButton("Drops settings...", OpenSettings)
+		root:CreateButton(TR["Drops settings..."], OpenSettings)
 	end)
 end
 
@@ -333,9 +334,9 @@ function D:Create()
 	end)
 	header:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine("NeverQuest drops")
-		GameTooltip:AddLine("What you still have to collect, and what drops it.", 0.8, 0.8, 0.8, true)
-		GameTooltip:AddLine("Click: collapse or expand.  Right-click: options.  Drag: move.", 0.5, 0.8, 1, true)
+		GameTooltip:AddLine(TR["NeverQuest drops"])
+		GameTooltip:AddLine(TR["What you still have to collect, and what drops it."], 0.8, 0.8, 0.8, true)
+		GameTooltip:AddLine(TR["Click: collapse or expand.  Right-click: options.  Drag: move."], 0.5, 0.8, 1, true)
 		ns.TipShow(false)
 	end)
 	header:SetScript("OnLeave", GameTooltip_Hide)
@@ -361,20 +362,20 @@ function D:HeaderMenu(owner)
 		return { text = label, checked = cfg.sort == value, func = function() cfg.sort = value D:Refresh() end }
 	end
 	ns.ShowMenu({
-		{ text = "Drops", isTitle = true, notCheckable = true },
+		{ text = TR["Drops"], isTitle = true, notCheckable = true },
 		Sort("progress", "Closest to done first"),
 		Sort("remaining", "Fewest left first"),
 		Sort("distance", "Nearest first"),
-		{ text = "Show where it drops", checked = cfg.showSource,
+		{ text = TR["Show where it drops"], checked = cfg.showSource,
 		  func = function() cfg.showSource = not cfg.showSource D:Refresh() end },
-		{ text = "Lock in place", checked = cfg.locked,
+		{ text = TR["Lock in place"], checked = cfg.locked,
 		  func = function() cfg.locked = not cfg.locked end },
-		{ text = "Hide this window", notCheckable = true, func = function()
+		{ text = TR["Hide this window"], notCheckable = true, func = function()
 			cfg.shown = false
 			D:Refresh()
-			ns.Print("drops window hidden. /nq drops brings it back.")
+			ns.Print(TR["drops window hidden. /nq drops brings it back."])
 		end },
-		{ text = "Settings", notCheckable = true, func = function() ns.UI:Open("options") end },
+		{ text = TR["Settings"], notCheckable = true, func = function() ns.UI:Open("options") end },
 	}, owner)
 end
 
@@ -400,7 +401,7 @@ function D:Refresh()
 	local headerH = St:LineHeight("NeverQuestFontNormal")
 	f.header:SetHeight(headerH)
 	local list = self:Items()
-	f.header.text:SetText(cfg.collapsed and "+ Drops" or "Drops")
+	f.header.text:SetText(cfg.collapsed and TR["+ Drops"] or TR["Drops"])
 	f.header.count:SetText(#list > 0 and (#list .. (#list == 1 and " item" or " items")) or "")
 
 	local y, used, hidden = 0, 0, 0
@@ -429,9 +430,9 @@ function D:Refresh()
 
 	local note = ""
 	if #list == 0 then
-		note = cfg.collapsed and "" or "Nothing to collect right now. Quest items you need show up here."
+		note = cfg.collapsed and "" or TR["Nothing to collect right now. Quest items you need show up here."]
 	elseif hidden > 0 then
-		note = "+" .. hidden .. " more (raise the height)"
+		note = ns.Lf("+%d more (raise the height)", hidden)
 	end
 	f.empty:SetText(cfg.collapsed and "" or note)
 	local noteH = (note ~= "" and not cfg.collapsed) and (St:LineHeight("NeverQuestFontSmallGray") + 2) or 0
@@ -464,20 +465,20 @@ function D:Toggle(on)
 	return cfg.shown
 end
 
-BINDING_NAME_NEVERQUEST_TOGGLEDROPS = "Open or close the drops window"
+-- (named in Buttons.lua, with the other key bindings)
 
 ns:AddSlash("drops", function(rest)
 	local cfg = Cfg()
 	rest = (rest or ""):lower()
 	if rest == "lock" then
 		cfg.locked = not cfg.locked
-		ns.Print(cfg.locked and "drops window locked." or "drops window unlocked (drag the header to move).")
+		ns.Print(cfg.locked and TR["drops window locked."] or TR["drops window unlocked (drag the header to move)."])
 	elseif rest == "list" then
 		local list = D:Items()
 		if #list == 0 then
-			ns.Print("nothing to collect right now.")
+			ns.Print(TR["nothing to collect right now."])
 		else
-			ns.Print("still to collect:")
+			ns.Print(TR["still to collect:"])
 			for _, d in ipairs(list) do
 				local src = SourceText(d)
 				DEFAULT_CHAT_FRAME:AddMessage(string.format("   %s  %d/%d%s", d.name, d.have, d.need,
@@ -487,7 +488,7 @@ ns:AddSlash("drops", function(rest)
 		return
 	else
 		D:Toggle()
-		ns.Print(cfg.shown and "drops window shown." or "drops window hidden.")
+		ns.Print(cfg.shown and TR["drops window shown."] or TR["drops window hidden."])
 	end
 	D:Refresh()
 end, "/nq drops [lock | list] - show or hide the window of quest items you still have to collect")

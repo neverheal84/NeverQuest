@@ -2,6 +2,7 @@
 -- right-click for quick settings, drag to move it around the minimap.
 
 local ADDON, ns = ...
+local TR = ns.L
 local B = {}
 ns.MinimapButton = B
 
@@ -45,22 +46,22 @@ function B:Tooltip(owner)
 	for _, s in ipairs(ns.Guide.steps or {}) do
 		if s.m and s.title then step = s break end
 	end
-	if step then tt:AddLine("Next: " .. step.title, 1, 1, 1, true) end
+	if step then tt:AddLine(ns.Lf("Next: %s", step.title), 1, 1, 1, true) end
 	local plan = ns.Guide.livePlan
 	if plan and plan.stops and #plan.stops > 0 then
-		tt:AddLine(string.format("Route: %d stops, ~%s, ~%s XP/hour", #plan.stops, ns.Duration(plan.seconds), ns.Comma(plan.rate)), 0.6, 0.85, 1)
+		tt:AddLine(ns.Lf("Route: %d stops, ~%s, ~%s XP/hour", #plan.stops, ns.Duration(plan.seconds), ns.Comma(plan.rate)), 0.6, 0.85, 1)
 	end
 	local s = ns.XP and ns.XP:Stats()
 	if s and s.perHour then
-		tt:AddLine(string.format("XP/hour: %s, level in %s", ns.Comma(s.perHour), ns.Duration(s.toLevel)), 0.8, 0.8, 0.8)
+		tt:AddLine(ns.Lf("XP/hour: %s, level in %s", ns.Comma(s.perHour), ns.Duration(s.toLevel)), 0.8, 0.8, 0.8)
 	end
-	if ns.Profiles then tt:AddLine("Style: " .. ns.Profiles:StyleName(), 0.8, 0.8, 0.8) end
+	if ns.Profiles then tt:AddLine(ns.Lf("Style: %s", ns.Profiles:StyleName()), 0.8, 0.8, 0.8) end
 	if ns.Catchup and ns.Catchup:Active() then
-		tt:AddLine("Party catch-up is on", 0.4, 0.8, 1)
+		tt:AddLine(TR["Party catch-up is on"], 0.4, 0.8, 1)
 	end
 	tt:AddLine(" ")
-	tt:AddLine("Click: open NeverQuest.  Shift+click: show or hide the tracker.", 0.5, 0.8, 1, true)
-	tt:AddLine("Right-click: quick settings.  Drag: move.", 0.5, 0.8, 1, true)
+	tt:AddLine(TR["Click: open NeverQuest.  Shift+click: show or hide the tracker."], 0.5, 0.8, 1, true)
+	tt:AddLine(TR["Right-click: quick settings.  Drag: move."], 0.5, 0.8, 1, true)
 	ns.TipShow()
 end
 
@@ -72,36 +73,36 @@ function B:Menu(owner)
 	local db = ns.db
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		root:CreateTitle("NeverQuest")
-		root:CreateButton("Open NeverQuest", function() ns.UI.frame:Show() ns.UI:SetTab("guide") end)
-		root:CreateButton("1-60 plan", function() ns.UI.frame:Show() ns.UI:SetTab("guide") ns.UI:TogglePlan(true) end)
-		root:CreateButton("Dungeon quests", function() ns.UI:ShowDungeons() end)
-		root:CreateButton("Raid attunements", function() ns.UI.frame:Show() ns.UI:SetTab("raids") end)
-		root:CreateButton("Class quests", function() ns.UI.frame:Show() ns.UI:SetTab("class") end)
-		root:CreateButton("Help", function() ns.Help:Open() end)
-		root:CreateButton("Setup wizard", function() ns.Setup:Open() end)
-		root:CreateButton("Session summary", function() ns.Upkeep:PrintSession() end)
+		root:CreateButton(TR["Open NeverQuest"], function() ns.UI.frame:Show() ns.UI:SetTab("guide") end)
+		root:CreateButton(TR["1-60 plan"], function() ns.UI.frame:Show() ns.UI:SetTab("guide") ns.UI:TogglePlan(true) end)
+		root:CreateButton(TR["Dungeon quests"], function() ns.UI:ShowDungeons() end)
+		root:CreateButton(TR["Raid attunements"], function() ns.UI.frame:Show() ns.UI:SetTab("raids") end)
+		root:CreateButton(TR["Class quests"], function() ns.UI.frame:Show() ns.UI:SetTab("class") end)
+		root:CreateButton(TR["Help"], function() ns.Help:Open() end)
+		root:CreateButton(TR["Setup wizard"], function() ns.Setup:Open() end)
+		root:CreateButton(TR["Session summary"], function() ns.Upkeep:PrintSession() end)
 		root:CreateDivider()
-		root:CreateCheckbox("Quest tracker", function() return db.tracker.shown end, function()
+		root:CreateCheckbox(TR["Quest tracker"], function() return db.tracker.shown end, function()
 			db.tracker.shown = not db.tracker.shown
 			ns.Tracker:Refresh()
 			ns.Tracker:ControlBlizzard()
 		end)
-		root:CreateCheckbox("XP panel", function() return db.hud.shown end, function() db.hud.shown = not db.hud.shown ns.XP:Refresh() end)
-		root:CreateCheckbox("Waypoint arrow", function() return db.arrow.shown end, function() db.arrow.shown = not db.arrow.shown ns.Nav:Update() end)
-		root:CreateCheckbox("Party announcements", function() return db.announce.enabled end, function()
+		root:CreateCheckbox(TR["XP panel"], function() return db.hud.shown end, function() db.hud.shown = not db.hud.shown ns.XP:Refresh() end)
+		root:CreateCheckbox(TR["Waypoint arrow"], function() return db.arrow.shown end, function() db.arrow.shown = not db.arrow.shown ns.Nav:Update() end)
+		root:CreateCheckbox(TR["Party announcements"], function() return db.announce.enabled end, function()
 			db.announce.enabled = not db.announce.enabled
 		end)
-		root:CreateCheckbox("Known quests on the world map", function() return db.questdb.worldmap end, function()
+		root:CreateCheckbox(TR["Known quests on the world map"], function() return db.questdb.worldmap end, function()
 			db.questdb.worldmap = not db.questdb.worldmap
 			ns:SendMessage("MAP_OFFERS_UPDATED")
 		end)
-		root:CreateCheckbox("Known quests on the minimap", function() return db.questdb.minimap end, function()
+		root:CreateCheckbox(TR["Known quests on the minimap"], function() return db.questdb.minimap end, function()
 			db.questdb.minimap = not db.questdb.minimap
 			if ns.QuestDB and ns.QuestDB.ClearNearby then ns.QuestDB:ClearNearby() end
 			ns:SendMessage("MAP_OFFERS_UPDATED")
 		end)
-		root:CreateCheckbox("Party alerts", function() return db.party.alerts ~= false end, function() ns.Party:Set("alerts") end)
-		root:CreateCheckbox("Party catch-up", function() return db.party.catchUp end, function()
+		root:CreateCheckbox(TR["Party alerts"], function() return db.party.alerts ~= false end, function() ns.Party:Set("alerts") end)
+		root:CreateCheckbox(TR["Party catch-up"], function() return db.party.catchUp end, function()
 			db.party.catchUp = not db.party.catchUp
 			ns.Planner.dirty = true
 			ns.Guide:Refresh()
@@ -109,14 +110,14 @@ function B:Menu(owner)
 		root:CreateDivider()
 		for _, st in ipairs(ns.Profiles.STYLES) do
 			local value = st[1]
-			root:CreateRadio("Style: " .. st[2], function() return ns.Profiles:Style() == value end, function() ns.UI:SetStyle(value) end)
+			root:CreateRadio(ns.Lf("Style: %s", TR[st[2]]), function() return ns.Profiles:Style() == value end, function() ns.UI:SetStyle(value) end)
 		end
 		root:CreateDivider()
 		root:CreateButton("Options...", function() ns.UI:OpenOptions() end)
-		root:CreateButton("Hide this button", function()
+		root:CreateButton(TR["Hide this button"], function()
 			Cfg().shown = false
 			B:Refresh()
-			ns.Print("minimap button hidden. /nq minimap brings it back.")
+			ns.Print(TR["minimap button hidden. /nq minimap brings it back."])
 		end)
 	end)
 end
@@ -201,10 +202,10 @@ ns:AddSlash("minimap", function(rest)
 	local cfg = Cfg()
 	if (rest or ""):lower() == "lock" then
 		cfg.locked = not cfg.locked
-		ns.Print(cfg.locked and "minimap button locked." or "minimap button unlocked (drag it around the minimap).")
+		ns.Print(cfg.locked and TR["minimap button locked."] or TR["minimap button unlocked (drag it around the minimap)."])
 	else
 		cfg.shown = not cfg.shown
-		ns.Print(cfg.shown and "minimap button shown." or "minimap button hidden.")
+		ns.Print(cfg.shown and TR["minimap button shown."] or TR["minimap button hidden."])
 	end
 	B:Refresh()
 end, "/nq minimap [lock] - show or hide the minimap button, or lock it in place")

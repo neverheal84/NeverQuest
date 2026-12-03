@@ -1,6 +1,7 @@
 -- NeverQuest XP: XP/hour, time to level, quests or kills to level, and the rested pool.
 
 local ADDON, ns = ...
+local TR = ns.L
 local XP = {}
 ns.XP = XP
 
@@ -169,18 +170,18 @@ local function CreateHUD()
 	f:SetScript("OnEnter", function(self)
 		local s = XP:Stats()
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine("NeverQuest XP")
-		GameTooltip:AddDoubleLine("Session XP", ns.Comma(XP.session.total), 1, 1, 1, 1, 1, 1)
-		GameTooltip:AddDoubleLine("  from quests", string.format("%s (%d turn-ins)", ns.Comma(XP.session.quest), XP.session.quests), 0.8, 0.8, 0.8, 1, 1, 1)
-		GameTooltip:AddDoubleLine("  kills & exploring", string.format("%s (%d)", ns.Comma(XP.session.kill), XP.session.kills), 0.8, 0.8, 0.8, 1, 1, 1)
-		if s.avgQuest then GameTooltip:AddDoubleLine("Avg quest XP", ns.Comma(s.avgQuest), 1, 1, 1, 1, 1, 1) end
-		if s.avgKill then GameTooltip:AddDoubleLine("Avg kill XP", ns.Comma(s.avgKill), 1, 1, 1, 1, 1, 1) end
+		GameTooltip:AddLine(TR["NeverQuest XP"])
+		GameTooltip:AddDoubleLine(TR["Session XP"], ns.Comma(XP.session.total), 1, 1, 1, 1, 1, 1)
+		GameTooltip:AddDoubleLine("  " .. TR["from quests"], ns.Lf("%s (%d turn-ins)", ns.Comma(XP.session.quest), XP.session.quests), 0.8, 0.8, 0.8, 1, 1, 1)
+		GameTooltip:AddDoubleLine("  " .. TR["kills & exploring"], string.format("%s (%d)", ns.Comma(XP.session.kill), XP.session.kills), 0.8, 0.8, 0.8, 1, 1, 1)
+		if s.avgQuest then GameTooltip:AddDoubleLine(TR["Avg quest XP"], ns.Comma(s.avgQuest), 1, 1, 1, 1, 1, 1) end
+		if s.avgKill then GameTooltip:AddDoubleLine(TR["Avg kill XP"], ns.Comma(s.avgKill), 1, 1, 1, 1, 1, 1) end
 		local rec = ns.char.levels[s.level]
-		if rec and rec.time > 0 then GameTooltip:AddDoubleLine("Time on this level", ns.Duration(rec.time), 1, 1, 1, 1, 1, 1) end
+		if rec and rec.time > 0 then GameTooltip:AddDoubleLine(TR["Time on this level"], ns.Duration(rec.time), 1, 1, 1, 1, 1, 1) end
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Rested XP doubles XP from kills only, not quest turn-ins.", 0.6, 0.8, 1, true)
-		GameTooltip:AddLine("Right-click: open NeverQuest. Drag: move.", 0.7, 0.7, 0.7)
-		ns.TipShow("Session XP: " .. ns.Comma(XP.session.total) .. (s.perHour and ("  ·  " .. ns.Comma(s.perHour) .. " XP/hour") or ""))
+		GameTooltip:AddLine(TR["Rested XP doubles XP from kills only, not quest turn-ins."], 0.6, 0.8, 1, true)
+		GameTooltip:AddLine(TR["Right-click: open NeverQuest. Drag: move."], 0.7, 0.7, 0.7)
+		ns.TipShow(ns.Lf("Session XP: %s", ns.Comma(XP.session.total)) .. (s.perHour and ("  ·  " .. ns.Lf("%s XP/hour", ns.Comma(s.perHour))) or ""))
 	end)
 	f:SetScript("OnLeave", GameTooltip_Hide)
 	return f
@@ -197,21 +198,21 @@ function XP:Refresh()
 	f:SetScale(ns.db.hud.scale or 1)
 	local s = self:Stats()
 	local L = f.lines
-	L[1]:SetFormattedText("Level %d  |cffffffff%.1f%%|r  (%s / %s)", s.level, s.pct, ns.Comma(s.cur), ns.Comma(s.max))
+	L[1]:SetText(ns.Lf("Level %d  |cffffffff%.1f%%|r  (%s / %s)", s.level, s.pct, ns.Comma(s.cur), ns.Comma(s.max)))
 	if s.rested > 0 then
-		L[2]:SetFormattedText("|cff4d9fffRested: %s (%.0f%% of level)|r%s", ns.Comma(s.rested), s.restedPct, s.resting and "  |cff88ff88resting|r" or "")
+		L[2]:SetText(ns.Lf("|cff4d9fffRested: %s (%.0f%% of level)|r%s", ns.Comma(s.rested), s.restedPct, s.resting and ("  |cff88ff88" .. TR["resting"] .. "|r") or ""))
 	else
-		L[2]:SetText(s.resting and "|cff888888No rested XP yet|r  |cff88ff88resting|r" or "|cff888888No rested XP|r")
+		L[2]:SetText(s.resting and TR["|cff888888No rested XP yet|r  |cff88ff88resting|r"] or TR["|cff888888No rested XP|r"])
 	end
 	if s.perHour then
-		L[3]:SetFormattedText("XP/hr: |cffffffff%s|r   Level in: |cffffffff%s|r", ns.Comma(s.perHour), ns.Duration(s.toLevel))
+		L[3]:SetText(ns.Lf("XP/hr: |cffffffff%s|r   Level in: |cffffffff%s|r", ns.Comma(s.perHour), ns.Duration(s.toLevel)))
 	else
-		L[3]:SetText("XP/hr: |cff888888gathering data...|r")
+		L[3]:SetText(TR["XP/hr: |cff888888gathering data...|r"])
 	end
 	local parts = {}
-	if s.questsToLevel then table.insert(parts, "~" .. s.questsToLevel .. " quests") end
-	if s.killsToLevel then table.insert(parts, "~" .. s.killsToLevel .. " kills") end
-	L[4]:SetText("To level: " .. (#parts > 0 and ("|cffffffff" .. table.concat(parts, "|r or |cffffffff") .. "|r") or "|cff888888--|r") .. "  (" .. ns.Comma(s.remaining) .. " XP)")
+	if s.questsToLevel then table.insert(parts, ns.Lf("~%d quests", s.questsToLevel)) end
+	if s.killsToLevel then table.insert(parts, ns.Lf("~%d kills", s.killsToLevel)) end
+	L[4]:SetText(ns.Lf("To level: %s", #parts > 0 and ("|cffffffff" .. table.concat(parts, "|r " .. TR["or"] .. " |cffffffff") .. "|r") or "|cff888888--|r") .. "  (" .. ns.Lf("%s XP", ns.Comma(s.remaining)) .. ")")
 	local ready, readyXP = 0, 0
 	if ns.Quests then
 		for _, e in ipairs(ns.Quests.log) do
@@ -219,9 +220,9 @@ function XP:Refresh()
 		end
 	end
 	if ready > 0 then
-		L[5]:SetFormattedText("|cff88ff88Ready to turn in: %d quest%s (+%s XP)|r", ready, ready == 1 and "" or "s", ns.Comma(readyXP))
+		L[5]:SetText("|cff88ff88" .. ns.Pl(ready, "Ready to turn in: %d quest (+%s XP)", "Ready to turn in: %d quests (+%s XP)", ready, ns.Comma(readyXP)) .. "|r")
 	else
-		L[5]:SetFormattedText("Session: +%s XP", ns.Comma(self.session.total))
+		L[5]:SetText(ns.Lf("Session: +%s XP", ns.Comma(self.session.total)))
 	end
 
 	-- Lines you've turned off are hidden and the rest move up; spacing follows the text size.
@@ -304,11 +305,11 @@ end)
 ns:AddSlash("hud", function()
 	ns.db.hud.shown = not ns.db.hud.shown
 	XP:Refresh()
-	ns.Print(ns.db.hud.shown and "XP panel shown." or "XP panel hidden.")
+	ns.Print(ns.db.hud.shown and TR["XP panel shown."] or TR["XP panel hidden."])
 end, "/nq hud - show or hide the XP panel")
 
 ns:AddSlash("xp", function()
 	local s = XP:Stats()
-	ns.Print(string.format("Level %d %.1f%%, %s XP to go. XP/hr %s, level in %s. Rested %s.",
+	ns.Print(ns.Lf("Level %d %.1f%%, %s XP to go. XP/hr %s, level in %s. Rested %s.",
 		s.level, s.pct, ns.Comma(s.remaining), s.perHour and ns.Comma(s.perHour) or "--", ns.Duration(s.toLevel), ns.Comma(s.rested)))
 end, "/nq xp - print XP stats to chat")

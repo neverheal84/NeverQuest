@@ -25,6 +25,9 @@ function D:Check()
 	local version = GetBuildInfo()
 	Line(out, iface == TOC_INTERFACE and "OK" or "WARN", "Client",
 		string.format("%s (%s), interface %s, NeverQuest built for %d, locale %s", tostring(version), tostring(build), tostring(iface), TOC_INTERFACE, GetLocale()))
+	Line(out, "OK", "NeverQuest language",
+		string.format("%s (setting: %s, game: %s), %d texts translated", tostring(ns.language), tostring(ns.db and ns.db.language or "auto"),
+			GetLocale(), ns.LocaleCount and ns.LocaleCount() or 0))
 	if GetLocale() ~= "enUS" and GetLocale() ~= "enGB" then
 		Line(out, type(QUEST_MONSTERS_KILLED) == "string" and "OK" or "WARN", "Language",
 			type(QUEST_MONSTERS_KILLED) == "string" and "mob names are read with this client's own objective wording"
@@ -258,7 +261,8 @@ function D:Report()
 	local db = ns.db
 	local lines = {
 		string.format("NeverQuest %s report, %s", ns.version, date("%Y-%m-%d %H:%M")),
-		string.format("Client %s (%s), interface %s, locale %s", tostring(version), tostring(build), tostring(iface), GetLocale()),
+		string.format("Client %s (%s), interface %s, locale %s, NeverQuest language %s (setting %s)", tostring(version), tostring(build), tostring(iface), GetLocale(),
+			tostring(ns.language), tostring(db.language or "auto")),
 		string.format("Level %d %s %s, %s", UnitLevel("player"), UnitRace("player") or "?", UnitClass("player") or "?", UnitFactionGroup("player") or "?"),
 		string.format("Settings: accept=%s turnin=%s gossip=%s reward=%s | guideArrow=%s paths=%s flights=%s marker=%s | minimap=%s worldmap=%s | items=%s target=%s | party=%s",
 			tostring(db.auto.accept), tostring(db.auto.turnin), tostring(db.auto.gossip), tostring(db.auto.reward),

@@ -3,6 +3,7 @@
 -- until it ends.
 
 local ADDON, ns = ...
+local TR = ns.L
 local B = {}
 ns.Buttons = B
 
@@ -10,12 +11,19 @@ local NUM_ITEMS = 4
 local SIZE = 28
 
 BINDING_HEADER_NEVERQUEST = "NeverQuest"
-_G["BINDING_NAME_CLICK NeverQuestItemButton1:LeftButton"] = "Use quest item 1"
-_G["BINDING_NAME_CLICK NeverQuestItemButton2:LeftButton"] = "Use quest item 2"
-_G["BINDING_NAME_CLICK NeverQuestTargetButton:LeftButton"] = "Target next NPC or mob"
-BINDING_NAME_NEVERQUEST_TOGGLE = "Open or close NeverQuest"
-BINDING_NAME_NEVERQUEST_SKIPSTEP = "Skip guide step"
-BINDING_NAME_NEVERQUEST_MARKSPAWN = "Mark a spawn where I stand"
+-- Named again once your language choice is known, and when you change it.
+local function NameBindings()
+	_G["BINDING_NAME_CLICK NeverQuestItemButton1:LeftButton"] = TR[ns.Mark("Use quest item 1")]
+	_G["BINDING_NAME_CLICK NeverQuestItemButton2:LeftButton"] = TR[ns.Mark("Use quest item 2")]
+	_G["BINDING_NAME_CLICK NeverQuestTargetButton:LeftButton"] = TR[ns.Mark("Target next NPC or mob")]
+	BINDING_NAME_NEVERQUEST_TOGGLE = TR[ns.Mark("Open or close NeverQuest")]
+	BINDING_NAME_NEVERQUEST_SKIPSTEP = TR[ns.Mark("Skip guide step")]
+	BINDING_NAME_NEVERQUEST_MARKSPAWN = TR[ns.Mark("Mark a spawn where I stand")]
+	BINDING_NAME_NEVERQUEST_TOGGLEDROPS = TR[ns.Mark("Open or close the drops window")]
+end
+NameBindings()
+ns:OnInit(NameBindings)
+ns:RegisterMessage("LANGUAGE_CHANGED", NameBindings)
 
 ---------------------------------------------------------------------------
 -- Picking what to show
@@ -38,7 +46,7 @@ function B:ItemQuests()
 	for _, e in ipairs(rest) do table.insert(list, e) end
 	-- Your hearthstone, first, while the guide says hearthing is the way back.
 	if ns.db.travel.hearthButton and ns.Travel and ns.Travel:HearthPlan() then
-		table.insert(list, 1, { questID = 0, hearth = true, title = "Hearth back to hand in quests",
+		table.insert(list, 1, { questID = 0, hearth = true, title = TR["Hearth back to hand in quests"],
 			item = { id = 6948, link = "item:6948" } })
 	end
 	return list
@@ -132,9 +140,9 @@ end
 
 local function BarTooltip(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-	GameTooltip:AddLine("NeverQuest buttons")
-	GameTooltip:AddLine("Quest items for your next steps, and a Target button for the next NPC or mob.", 1, 1, 1, true)
-	GameTooltip:AddLine("Drag the logo to move the bar. Keys: Esc > Options > Keybindings > AddOns > NeverQuest. /nq buttons hides it.", 0.7, 0.7, 0.7, true)
+	GameTooltip:AddLine(TR["NeverQuest buttons"])
+	GameTooltip:AddLine(TR["Quest items for your next steps, and a Target button for the next NPC or mob."], 1, 1, 1, true)
+	GameTooltip:AddLine(TR["Drag the logo to move the bar. Keys: Esc > Options > Keybindings > AddOns > NeverQuest. /nq buttons hides it."], 0.7, 0.7, 0.7, true)
 	ns.TipShow(false)
 end
 
@@ -180,7 +188,7 @@ local function CreateBar()
 			else
 				GameTooltip:SetHyperlink(self.quest.item.link)
 			end
-			GameTooltip:AddLine("For: " .. self.quest.title, 0.5, 0.8, 1, true)
+			GameTooltip:AddLine(ns.Lf("For: %s", self.quest.title), 0.5, 0.8, 1, true)
 			ns.TipShow(nil, true)
 		end)
 		btn:SetScript("OnLeave", GameTooltip_Hide)
@@ -215,11 +223,11 @@ local function CreateBar()
 	hl:SetColorTexture(1, 1, 1, 0.08)
 	t:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:AddLine("Target: " .. (self.targetName or "nothing yet"))
-		if self.forStep then GameTooltip:AddLine("For: " .. self.forStep, 0.5, 0.8, 1, true) end
+		GameTooltip:AddLine(ns.Lf("Target: %s", self.targetName or TR["nothing yet"]))
+		if self.forStep then GameTooltip:AddLine(ns.Lf("For: %s", self.forStep), 0.5, 0.8, 1, true) end
 		local key = HotkeyText("CLICK NeverQuestTargetButton:LeftButton")
-		GameTooltip:AddLine(key ~= "" and ("Click or press " .. key .. " to target it.") or
-			"Click to target it. Bind a key: Esc > Options > Keybindings > AddOns > NeverQuest.", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine(key ~= "" and ns.Lf("Click or press %s to target it.", key) or
+			TR["Click to target it. Bind a key: Esc > Options > Keybindings > AddOns > NeverQuest."], 0.7, 0.7, 0.7, true)
 		ns.TipShow()
 	end)
 	t:SetScript("OnLeave", GameTooltip_Hide)
@@ -350,13 +358,13 @@ ns:AddSlash("buttons", function(arg)
 	if arg == "target" then
 		cfg.target = not cfg.target
 		B:Update()
-		ns.Print(cfg.target and "TARGET button shown on the quest item bar." or "TARGET button hidden (its key binding still works if you set one).")
+		ns.Print(cfg.target and TR["TARGET button shown on the quest item bar."] or TR["TARGET button hidden (its key binding still works if you set one)."])
 		return
 	end
 	local on = not cfg.items
 	cfg.items = on
 	B:Update()
-	ns.Print(on and "quest item buttons on." or "quest item buttons off.")
+	ns.Print(on and TR["quest item buttons on."] or TR["quest item buttons off."])
 end, "/nq buttons [target] - turn the quest item bar on or off, or show/hide its TARGET button")
 
 -- 1.12.1: the TARGET button is off by default; switch it off once for saved settings too.

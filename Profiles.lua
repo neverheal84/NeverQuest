@@ -22,6 +22,7 @@
 -- game settles.
 
 local ADDON, ns = ...
+local TR = ns.L
 local P = {}
 ns.Profiles = P
 
@@ -378,7 +379,7 @@ P.FAST_ROUTES = {
 	}, FAST_HORDE_19, FAST_SHARED),
 }
 
-P.STYLES = { { "optimized", "Optimized 1-60" }, { "zone", "Zone by zone" } }
+P.STYLES = { { "optimized", ns.Mark("Optimized 1-60") }, { "zone", ns.Mark("Zone by zone") } }
 
 function P:Style()
 	local s = ns.db and ns.db.guide.style
@@ -387,38 +388,38 @@ end
 
 function P:StyleName(style)
 	for _, v in ipairs(self.STYLES) do
-		if v[1] == (style or self:Style()) then return v[2] end
+		if v[1] == (style or self:Style()) then return TR[v[2]] end
 	end
-	return "Optimized 1-60"
+	return TR["Optimized 1-60"]
 end
 
 ---------------------------------------------------------------------------
 -- Milestones
 ---------------------------------------------------------------------------
 P.SHARED_MILESTONES = {
-	{ 10, "Talents open. Change them later at a class trainer in a major city." },
-	{ 40, "Riding: Apprentice Riding (about 100 gold) at your race's riding trainer, mount included." },
-	{ 40, "Dual Specialization is available from your class trainer." },
-	{ 60, "Faster riding is available from your riding trainer." },
+	{ 10, ns.Mark("Talents open. Change them later at a class trainer in a major city.") },
+	{ 40, ns.Mark("Riding: Apprentice Riding (about 100 gold) at your race's riding trainer, mount included.") },
+	{ 40, ns.Mark("Dual Specialization is available from your class trainer.") },
+	{ 60, ns.Mark("Faster riding is available from your riding trainer.") },
 }
 
 P.CLASS_MILESTONES = {
-	DRUID = { { 10, "Class quest: Bear Form" }, { 14, "Class quest: Cure Poison" },
-		{ 16, "Class quest: Aquatic Form (Moonglade)" }, { 20, "Class quest: Cat Form and Prowl" } },
-	HUNTER = { { 10, "Class quest: Tame Beast and your first pet (from your trainer)" },
-		{ 60, "Class quest: Rhok'delar, Longbow of the Ancient Keepers" } },
-	MAGE = { { 10, "Class quest: gear" }, { 15, "Class quest: gear" }, { 26, "Class quest: gear" },
-		{ 30, "Class quest: a choice of three wands (Dustwallow Marsh)" } },
-	PALADIN = { { 12, "Class quest: Redemption" }, { 20, "Class quest: weapon" },
-		{ 40, "Class quest: Summon Warhorse (your mount comes from this quest)" }, { 60, "Class quest chain: Summon Charger" } },
-	PRIEST = { { 10, "Class quest: racial priest spell" }, { 20, "Class quest: second racial priest spell" } },
-	ROGUE = { { 20, "Class quest: Poisons (Stormwind for Alliance, Orgrimmar for Horde)" } },
-	SHAMAN = { { 4, "Class quest: Earth Totem" }, { 10, "Class quest: Fire Totem" },
-		{ 20, "Class quest: Water Totem" }, { 30, "Class quest: Air Totem" } },
-	WARLOCK = { { 1, "Class quest: Summon Imp (starting zone)" }, { 10, "Class quest: Summon Voidwalker (your capital)" },
-		{ 20, "Class quest: Succubus or Incubus, plus a Small Soul Pouch" }, { 30, "Class quest: Summon Felhunter" },
-		{ 40, "Class quest: Summon Felsteed (your mount comes from this quest)" }, { 60, "Class quest chain: Summon Dreadsteed" } },
-	WARRIOR = { { 10, "Class quest: Defensive Stance" }, { 30, "Class quest: Berserker Stance (Fray Island, The Barrens)" } },
+	DRUID = { { 10, ns.Mark("Class quest: Bear Form") }, { 14, ns.Mark("Class quest: Cure Poison") },
+		{ 16, ns.Mark("Class quest: Aquatic Form (Moonglade)") }, { 20, ns.Mark("Class quest: Cat Form and Prowl") } },
+	HUNTER = { { 10, ns.Mark("Class quest: Tame Beast and your first pet (from your trainer)") },
+		{ 60, ns.Mark("Class quest: Rhok'delar, Longbow of the Ancient Keepers") } },
+	MAGE = { { 10, ns.Mark("Class quest: gear") }, { 15, ns.Mark("Class quest: gear") }, { 26, ns.Mark("Class quest: gear") },
+		{ 30, ns.Mark("Class quest: a choice of three wands (Dustwallow Marsh)") } },
+	PALADIN = { { 12, ns.Mark("Class quest: Redemption") }, { 20, ns.Mark("Class quest: weapon") },
+		{ 40, ns.Mark("Class quest: Summon Warhorse (your mount comes from this quest)") }, { 60, ns.Mark("Class quest chain: Summon Charger") } },
+	PRIEST = { { 10, ns.Mark("Class quest: racial priest spell") }, { 20, ns.Mark("Class quest: second racial priest spell") } },
+	ROGUE = { { 20, ns.Mark("Class quest: Poisons (Stormwind for Alliance, Orgrimmar for Horde)") } },
+	SHAMAN = { { 4, ns.Mark("Class quest: Earth Totem") }, { 10, ns.Mark("Class quest: Fire Totem") },
+		{ 20, ns.Mark("Class quest: Water Totem") }, { 30, ns.Mark("Class quest: Air Totem") } },
+	WARLOCK = { { 1, ns.Mark("Class quest: Summon Imp (starting zone)") }, { 10, ns.Mark("Class quest: Summon Voidwalker (your capital)") },
+		{ 20, ns.Mark("Class quest: Succubus or Incubus, plus a Small Soul Pouch") }, { 30, ns.Mark("Class quest: Summon Felhunter") },
+		{ 40, ns.Mark("Class quest: Summon Felsteed (your mount comes from this quest)") }, { 60, ns.Mark("Class quest chain: Summon Dreadsteed") } },
+	WARRIOR = { { 10, ns.Mark("Class quest: Defensive Stance") }, { 30, ns.Mark("Class quest: Berserker Stance (Fray Island, The Barrens)") } },
 }
 
 ---------------------------------------------------------------------------
@@ -443,10 +444,60 @@ P.DUNGEONS = {
 ---------------------------------------------------------------------------
 local zoneIDs = {}
 
--- Map ID for a zone name on this client (nil if the name doesn't match, e.g. another language).
+-- Map ID for a zone name on this client. The plans name zones in English, and a client in
+-- another language names them in its own, so (1.28.25): the client's own name first, then the
+-- map number for that English name (Data/Places.lua, the same in every language) when this
+-- client has that map, then the nearest-starting name.
+local function HasMap(id)
+	return id and C_Map and C_Map.GetMapInfo and ns.SafeCall(C_Map.GetMapInfo, id) ~= nil
+end
 function P.ZoneID(name)
-	if zoneIDs[name] == nil then zoneIDs[name] = ns.Nav.FindZone(name) or false end
+	if type(name) ~= "string" then return nil end
+	if zoneIDs[name] == nil then
+		local id = ns.Nav.FindZone(name, true)
+		local known = ns.Places and ns.Places.ZONE_MAP[name]
+		if not id and HasMap(known) then
+			-- (never a map this client calls by another zone's English name: that's that zone)
+			local there = ns.Nav.MapName(known)
+			if there == name or not (P.ZONES[there] or ns.Places.ZONE_MAP[there]) then id = known end
+		end
+		zoneIDs[name] = id or ns.Nav.FindZone(name) or false
+	end
 	return zoneIDs[name] or nil
+end
+
+-- The English name the plans use for a zone, from the name this client gives it (or a map
+-- number). Names it doesn't know come back as they are.
+local englishOf
+function P.Canon(nameOrID)
+	if nameOrID == nil then return nil end
+	if type(nameOrID) == "string" and (P.ZONES[nameOrID] or (ns.Places and ns.Places.ZONE_MAP[nameOrID])) then return nameOrID end
+	local id = type(nameOrID) == "number" and nameOrID or P.ZoneID(nameOrID)
+	if not id then return nameOrID end
+	if not englishOf then
+		englishOf = {}
+		for en in pairs(P.ZONES) do
+			local zid = P.ZoneID(en)
+			if zid and englishOf[zid] == nil then englishOf[zid] = en end
+		end
+		for en, zid in pairs(ns.Places and ns.Places.ZONE_MAP or {}) do
+			local real = P.ZoneID(en)
+			if real and englishOf[real] == nil then englishOf[real] = en end
+		end
+	end
+	return englishOf[id] or (type(nameOrID) == "string" and nameOrID) or ns.Nav.MapName(id)
+end
+
+function P.ForgetZones()
+	wipe(zoneIDs)
+	englishOf = nil
+end
+
+-- The name to show for a zone: what this client calls it.
+function P.Display(name)
+	local id = P.ZoneID(name)
+	local shown = id and ns.Nav.MapName(id)
+	return (shown and shown ~= "?") and shown or name
 end
 
 -- Level range for a zone: the game's own numbers when available, else the table above.
@@ -457,7 +508,7 @@ function P.ZoneLevels(name)
 		minL, maxL = ns.Num(minL), ns.Num(maxL)
 		if minL and maxL and minL > 0 then return minL, maxL, true end
 	end
-	local z = P.ZONES[name]
+	local z = P.ZONES[name] or P.ZONES[P.Canon(name) or ""]
 	if z then return z[1], z[2], false end
 end
 
@@ -468,7 +519,7 @@ end
 P.HEADROOM = 3
 function P.LevelsLeft(name, level)
 	local _, gameMax = P.ZoneLevels(name)
-	local z = P.ZONES[name]
+	local z = P.ZONES[name] or P.ZONES[P.Canon(name) or ""]
 	local top = gameMax
 	if z and (not top or z[2] < top) then top = z[2] end
 	if not top then return nil end
@@ -575,7 +626,8 @@ end
 local function HereZoneName()
 	local m = C_Map.GetBestMapForUnit("player")
 	m = m and ns.Nav.GetZoneMap(m)
-	return m and ns.Nav.MapName(m) or nil, m
+	-- (by the plans' English name, so it compares with them on any client)
+	return m and P.Canon(m) or nil, m
 end
 
 local function SameZone(a, b)
@@ -603,12 +655,12 @@ function P:Focus(plan, level, zoneWork, zoneWorkAll)
 		f.nearEnd = level >= leg.to - 1
 		local inFocus = SameZone(here, leg.zone) or (leg.alt and SameZone(here, leg.alt))
 		f.moveOn = not inFocus
-		f.reason = string.format("Your route: %s for levels %d-%d.%s", leg.zone, leg.from, leg.to, leg.note and (" " .. leg.note) or "")
+		f.reason = ns.Lf("Your route: %s for levels %d-%d.%s", leg.zone, leg.from, leg.to, leg.note and (" " .. leg.note) or "")
 		-- Nothing left for you here while the next leg's zone has quests you can already take:
 		-- go now rather than grind out the rest of the window.
 		if inFocus and f.nextZone and zoneWork(here) == 0 and zoneWork(f.nextZone) > 0 then
 			f.zoneDone, f.moveOn = true, true
-			f.reason = string.format("Nothing left for you in %s. %s is next on your route and already has quests for you.", here, f.nextZone)
+			f.reason = ns.Lf("Nothing left for you in %s. %s is next on your route and already has quests for you.", here, f.nextZone)
 			f.primary = f.nextZone
 			f.zones = { [f.nextZone] = true }
 			local after = nextLeg and self:NextLeg(plan, nextLeg)
@@ -664,7 +716,7 @@ function P:Focus(plan, level, zoneWork, zoneWorkAll)
 		f.nearEnd = level >= band.to - 1
 		f.moveOn = not SameZone(here, f.primary)
 		f.reason = stay and string.format(zoneWorkAll and "Zone by zone: finishing every quest in %s." or "Zone by zone: finishing %s.", stay)
-			or string.format("Zone by zone: %s is next in your plan (levels %d-%d).", f.primary, band.from, band.to)
+			or ns.Lf("Zone by zone: %s is next in your plan (levels %d-%d).", f.primary, band.from, band.to)
 	end
 	f.primaryID = self.ZoneID(f.primary)
 	return f
@@ -787,7 +839,7 @@ function P:PlanItems(plan, level)
 		local done = ns.char.milestones[ms.key] or ms.level < level - 3
 		table.insert(items, {
 			key = "plan:ms:" .. ms.key, kind = ms.class and "train" or "level", level = ms.level + 0.1,
-			title = string.format("Lv %d   %s", ms.level, ms.text), milestoneKey = ms.key,
+			title = string.format("Lv %d   %s", ms.level, TR[ms.text]), milestoneKey = ms.key,
 			color = (done and level >= ms.level) and { 0.55, 0.55, 0.55 } or { 0.6, 0.85, 1 },
 			right = (level >= ms.level and not done) and "|cffffd100due|r" or "",
 		})
@@ -795,7 +847,7 @@ function P:PlanItems(plan, level)
 	for _, d in ipairs(plan.dungeons) do
 		table.insert(items, {
 			key = "plan:dg:" .. d.name, kind = "dungeon", icon = "Dungeon", level = d.from + 0.2,
-			title = string.format("Lv %d-%d   Dungeon: %s", d.from, d.to, d.name),
+			title = ns.Lf("Lv %d-%d   Dungeon: %s", d.from, d.to, d.name),
 			color = level > d.to and { 0.55, 0.55, 0.55 } or { 0.85, 0.7, 1 },
 			right = (level >= d.from and level <= d.to) and "|cff66ff66good now|r" or "",
 		})

@@ -1,7 +1,13 @@
 ## Interface: 16001
 ## Title: NeverQuest
 ## Notes: Leveling guide, quest database, reward upgrades, raid attunements, waypoint arrow, spawn and objective maps, quest buttons, XP tracker, auto loot, junk selling and repairs for WoW Forever.
-## Version: 1.28.24
+## Notes-deDE: Levelguide, Questdatenbank, Belohnungsverbesserungen, Schlachtzug-Einstimmungen, Wegpunktpfeil, Spawn- und Zielkarten, Quest-Buttons, EP-Anzeige, automatisches Plündern, Plunderverkauf und Reparaturen für WoW Forever.
+## Notes-frFR: Guide de montée en niveau, base de données de quêtes, améliorations de récompenses, harmonisations de raid, flèche de navigation, cartes des apparitions et objectifs, boutons de quête, suivi d'XP, fouille automatique, vente de camelote et réparations pour WoW Forever.
+## Notes-esES: Guía de subida de nivel, base de datos de misiones, mejoras de recompensas, sintonizaciones de banda, flecha de navegación, mapas de apariciones y objetivos, botones de misión, seguimiento de XP, despojo automático, venta de chatarra y reparaciones para WoW Forever.
+## Notes-ruRU: Руководство по прокачке, база заданий, улучшения из наград, допуски в рейды, стрелка навигации, карты появлений и целей, кнопки заданий, учёт опыта, автосбор добычи, продажа хлама и ремонт для WoW Forever.
+## Notes-esMX: Guía de subida de nivel, base de datos de misiones, mejoras de recompensas, sintonizaciones de banda, flecha de navegación, mapas de apariciones y objetivos, botones de misión, seguimiento de XP, despojo automático, venta de chatarra y reparaciones para WoW Forever.
+## Notes-ptBR: Guia de evolução, banco de dados de missões, melhorias de recompensas, sintonizações de raide, seta de navegação, mapas de surgimentos e objetivos, botões de missão, acompanhamento de XP, saque automático, venda de sucata e reparos para WoW Forever.
+## Version: 1.28.26
 ## X-Curse-Project-ID: 1810798
 ## X-License: GPL-3.0-or-later
 ## OptionalDeps: QuestieDB
@@ -11,6 +17,12 @@
 ## Author: NeverHeal84
 ## AddonCompartmentFunc: NeverQuest_OnAddonCompartmentClick
 
+Locale.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
 Core.lua
 Style.lua
 Nav.lua
@@ -19,6 +31,7 @@ XP.lua
 QuestSpots.lua
 Quests.lua
 Data\Starts.lua
+Data\Places.lua
 # Quest data comes from QuestieDB, the Questie team's database, installed as its own addon
 # and read through its public API (Library.lua). NeverQuest ships no copy of it.
 Library.lua

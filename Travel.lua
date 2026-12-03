@@ -4,6 +4,7 @@
 -- the world map draws). Your hearthstone spot is noted where you stand when you bind it.
 
 local ADDON, ns = ...
+local TR = ns.L
 local T = {}
 ns.Travel = T
 
@@ -36,7 +37,7 @@ function T:MissingFlightPaths(zoneMap)
 			local x, y = info.position:GetXY()
 			x, y = ns.Num(x), ns.Num(y)
 			if x and y and x > 0 and x < 1 and y > 0 and y < 1 then
-				local name = type(info.name) == "string" and not ns.IsSecret(info.name) and info.name or "Flight master"
+				local name = type(info.name) == "string" and not ns.IsSecret(info.name) and info.name or TR["Flight master"]
 				table.insert(out, { id = info.nodeID, name = name, m = zoneMap, x = x, y = y, dist = ns.Nav.Distance(zoneMap, x, y) })
 			end
 		end
@@ -62,8 +63,8 @@ function T:FlightStep()
 	local fp = self:MissingFlightPaths()[1]
 	if not fp then return nil end
 	return { kind = "tip", icon = "FlightMaster", key = "fp:" .. (fp.id or fp.name), m = fp.m, x = fp.x, y = fp.y,
-		title = "Get the flight path: " .. fp.name:gsub(",.*$", ""),
-		sub = "Talk to the flight master once and you can fly here from now on. Click to point the arrow.",
+		title = ns.Lf("Get the flight path: %s", (fp.name:gsub(",.*$", ""))),
+		sub = TR["Talk to the flight master once and you can fly here from now on. Click to point the arrow."],
 		right = fp.dist and ns.Yards(fp.dist) or "", color = { 0.55, 0.85, 1 }, near = fp.dist and fp.dist < 400,
 		later = not (fp.dist and fp.dist < 400) }   -- far ones stay off the route line until you choose them
 end
@@ -135,9 +136,10 @@ function T:HearthStep()
 	local names = {}
 	for i = 1, math.min(3, #plan.quests) do names[i] = plan.quests[i].title end
 	return { kind = "tip", icon = "Innkeeper", key = "hearth:" .. (plan.name or "?"), hearth = true,
-		title = string.format("Hearth to %s: %d turn-in%s wait there", plan.name or "your inn", #plan.quests, #plan.quests == 1 and "" or "s"),
-		sub = "Your hearthstone is ready and nothing's left nearby. " .. table.concat(names, ", ") .. (#plan.quests > 3 and ", ..." or "") ..
-			(ns.db.buttons.items and ".  It's on your quest item bar." or "."),
+		title = #plan.quests == 1 and ns.Lf("Hearth to %s: 1 turn-in waits there", plan.name or TR["your inn"])
+			or ns.Lf("Hearth to %s: %d turn-ins wait there", plan.name or TR["your inn"], #plan.quests),
+		sub = TR["Your hearthstone is ready and nothing's left nearby."] .. " " .. table.concat(names, ", ") .. (#plan.quests > 3 and ", ..." or "") ..
+			(ns.db.buttons.items and (".  " .. TR["It's on your quest item bar."]) or "."),
 		right = plan.away and ns.Yards(plan.away) or "", color = { 0.9, 0.8, 0.5 } }
 end
 
@@ -172,8 +174,8 @@ ns:RegisterEvent("PLAYER_UPDATE_RESTING", function()
 	for _, o in ipairs(ns.Quests.offers) do if not o.trivial and o.dist and o.dist < 2500 then nearby = nearby + 1 end end
 	if nearby < 3 then return end
 	T.nagged[here] = true
-	ns.Print(string.format("your hearthstone is set to %s%s. If you'll quest around here a while, make this inn your home (talk to the innkeeper).",
-		bind, away and (", " .. ns.Yards(away) .. " away") or ""))
+	ns.Print(ns.Lf("your hearthstone is set to %s%s. If you'll quest around here a while, make this inn your home (talk to the innkeeper).",
+		bind, away and (", " .. ns.Lf("%s away", ns.Yards(away))) or ""))
 end)
 
 -- Rows for the guide: flight path (near the top when it's close), hearth (first).
