@@ -311,9 +311,17 @@ local function Pres(qid, q)
 	return out
 end
 
+-- The item a quest starts from, when it starts from one (Library.lua), or nil.
+local function StartItem(qid)
+	local L = ns.Library
+	return qid and L and L.StartItem and L:StartItem(qid) or nil
+end
+
 -- The first quest you can pick up that leads to this one: the quest itself when it is open,
 -- else the earliest open quest back along its chain. Second answer: a quest on the way that is
 -- already in your log (nothing to pick up, just finish it).
+-- An open quest on the way that starts from a dropped item has no giver to pick it up from, so
+-- it isn't an answer; it's left in seen.drop for the caller (somewhere to go instead).
 local function FirstOpen(qid, depth, seen)
 	local D = ns.QuestDB
 	local q = D:Get(qid)
@@ -326,6 +334,7 @@ local function FirstOpen(qid, depth, seen)
 				if st == "available" then
 					local pq = D:Get(pre)
 					if pq and pq.m and pq.x then return pre end
+					if not seen.drop and StartItem(pre) then seen.drop = pre end
 				elseif st == "locked" and depth < PRE_DEPTH then
 					local found, inLog = FirstOpen(pre, depth + 1, seen)
 					if found or inLog then return found, inLog end
@@ -445,7 +454,14 @@ function DQ:KeyRows()
 			if st == "available" and q and q.m and q.x then
 				r.target = kq
 			elseif st == "available" or st == "locked" then
-				r.target, r.preInLog = FirstOpen(kq, 1, { [kq] = true })
+				local seen = { [kq] = true }
+				r.target, r.preInLog = FirstOpen(kq, 1, seen)
+				if not r.target and not r.preInLog then
+					-- Nothing to pick up from a giver: a quest that starts from a dropped item, or
+					-- an open quest whose giver isn't known.
+					r.drop = (st == "available" and StartItem(kq)) and kq or seen.drop
+					r.unplaced = (st == "available" and not r.drop) or nil
+				end
 			end
 		end
 		out[#out + 1] = r
@@ -600,7 +616,12 @@ function DQ:Details(name)
 			if st == "available" and q and q.m and q.x then
 				r.target = qid
 			elseif st == "available" or st == "locked" then
-				r.target, r.preInLog = FirstOpen(qid, 1, { [qid] = true })
+				local seen = { [qid] = true }
+				r.target, r.preInLog = FirstOpen(qid, 1, seen)
+				if not r.target and not r.preInLog then
+					r.drop = (st == "available" and StartItem(qid)) and qid or seen.drop
+					r.unplaced = (st == "available" and not r.drop) or nil
+				end
 			end
 			out[#out + 1] = r
 		end
@@ -707,6 +728,10 @@ function DQ:QuestLine(r, ent, plan)
 		line.sub = ns.Lf("first finish %s (in your log)", self:Title(r.preInLog))
 		local pe = ns.Quests.byID[r.preInLog]
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
+	elseif r.drop then
+		self:DropLine(line, r.drop, r.dungeon, r.drop ~= r.qid and r.qid or nil, "dq:" .. r.qid)
+	elseif r.unplaced then
+		line.sub = "|cff999999" .. TR["open, but who hands it out isn't known yet"] .. "|r"
 	else
 		line.sub = "|cff999999" .. TR["needs an earlier quest NeverQuest can't place yet"] .. "|r"
 	end
@@ -772,11 +797,76 @@ function DQ:KeyLine(r, plan)
 		line.sub = ns.Lf("first finish %s (in your log), then %s", self:Title(r.preInLog), self:Title(kq))
 		local pe = ns.Quests.byID[r.preInLog]
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
+	elseif r.drop then
+		self:DropLine(line, r.drop, k.dungeon, r.drop ~= kq and kq or nil, "key:" .. k.item)
 	else
-		line.sub = "|cff999999" .. ns.Lf("%s: needs an earlier quest NeverQuest can't place yet", self:Title(kq)) .. "|r"
+		line.sub = "|cff999999" .. (r.unplaced and ns.Lf("%s: open, but who hands it out isn't known yet", self:Title(kq))
+			or ns.Lf("%s: needs an earlier quest NeverQuest can't place yet", self:Title(kq))) .. "|r"
+		-- Still somewhere to go: the key's dungeon, where its chain ends.
+		self:GoLine(line, self:Entrance(k.dungeon), ns.Lf("Entrance: %s", self:Display(k.dungeon) or ""), "key:" .. k.item)
 	end
 	line.navTitle = line.navTitle or ns.Lf("Key: %s", self:KeyName(k))
 	return line
+end
+
+-- A quest that starts from an item you loot: who drops it and where, and somewhere to go (the
+-- dropper out in the world, or the dungeon's entrance when it drops inside). then: the quest it
+-- leads to, when that's a different one. tag: which line this is, for its tick (GoTo).
+function DQ:DropLine(line, drop, dungeon, thenQid, tag)
+	local it = StartItem(drop) or {}
+	local spot = it.spots and it.spots[1]
+	local where = self:Display(dungeon) or ""
+	local sub
+	if spot then
+		sub = ns.Lf("%s: from an item %s drops in %s", self:Title(drop), it.npc or "?", ns.Nav.MapName(spot.m) or "?")
+	elseif it.npc then
+		sub = ns.Lf("%s: from an item %s drops inside %s", self:Title(drop), it.npc, where)
+	else
+		sub = ns.Lf("%s: from an item found inside %s", self:Title(drop), where)
+	end
+	if thenQid then sub = sub .. "  ·  " .. ns.Lf("then %s", self:Title(thenQid)) end
+	line.sub = sub
+	if spot then
+		self:GoLine(line, spot, it.npc or self:Title(drop), tag)
+	else
+		self:GoLine(line, self:Entrance(dungeon), ns.Lf("Entrance: %s", where), tag)
+	end
+	return line
+end
+
+-- Somewhere to go for a line with nothing to pick up from a giver: clicking points the arrow
+-- there, and its tick puts a waypoint there (GoTo). to: { m, x, y }, or nil for nowhere known.
+function DQ:GoLine(line, to, title, tag)
+	if not (to and to.m and to.x and to.y) then return line end
+	line.m, line.x, line.y, line.navTitle = to.m, to.x, to.y, title
+	line.go = { m = to.m, x = to.x, y = to.y, title = title, tag = tag }
+	line.canGet = true
+	line.going = self:Going(tag)
+	return line
+end
+
+-- Is there a waypoint of yours for this line (GoTo)?
+function DQ:Going(tag)
+	for _, wp in ipairs(ns.char and ns.char.waypoints or {}) do
+		if wp.dq == tag then return true end
+	end
+	return false
+end
+
+-- A line's tick, when there's nothing to pick up: a waypoint of your own, first in line, that the
+-- arrow and the route head for. It goes when you get there, like any waypoint, or when unticked.
+function DQ:GoTo(go, on)
+	local list = ns.char and ns.char.waypoints
+	if not (go and list) then return end
+	for i = #list, 1, -1 do
+		if list[i].dq == go.tag then table.remove(list, i) end
+	end
+	if on then
+		table.insert(list, 1, { m = go.m, x = go.x, y = go.y, title = go.title, src = "user", arrive = true, dq = go.tag })
+		ns.Print(ns.Lf("waypoint added: %s %.1f, %.1f%s", ns.Nav.MapName(go.m) or "?", go.x * 100, go.y * 100,
+			go.title and (" (" .. go.title .. ")") or ""))
+	end
+	ns.Nav:Update()
 end
 
 -- A dungeon's key, in a few words, or nil.

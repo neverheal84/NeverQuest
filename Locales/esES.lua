@@ -1489,4 +1489,10 @@ ns.AddLocale("esES esMX", {
 	["update notes: %s. Newest version seen: %s (you have %s)."] = "avisos de actualización: %s. Versión más nueva vista: %s (tienes la %s).",
 	["NeverQuest was updated to %s while the game was running. Exit the game and start it again so all of it loads: a /reload doesn't load new files."] = "NeverQuest se actualizó a la %s con el juego abierto. Sal del juego y vuelve a abrirlo para que se cargue entero: un /reload no carga archivos nuevos.",
 	["%s: not accepted for you, as accepting it starts the escort or event. Accept it yourself when your group is ready."] = "%s: no se ha aceptado por ti, porque aceptarla inicia la escolta o el evento. Acéptala tú cuando tu grupo esté listo.",
+	["open, but who hands it out isn't known yet"] = "disponible, pero aún no se sabe quién la entrega",
+	["%s: open, but who hands it out isn't known yet"] = "%s: disponible, pero aún no se sabe quién la entrega",
+	["%s: from an item %s drops in %s"] = "%s: a partir de un objeto que suelta %s en %s",
+	["%s: from an item %s drops inside %s"] = "%s: a partir de un objeto que suelta %s dentro de %s",
+	["%s: from an item found inside %s"] = "%s: a partir de un objeto que se encuentra dentro de %s",
+	["then %s"] = "luego %s",
 })

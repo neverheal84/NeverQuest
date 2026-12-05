@@ -301,7 +301,26 @@ function L:Ends(questID)
 				Places(objectID, name, res[key], true)
 			end
 		end
-		if #res.start == 0 and #res.finish == 0 and not res.start.name and not res.finish.name then res = false end
+		-- Or a quest starts from an item you loot (Krol'dok Moulding, from Tunk inside Krol'dok
+		-- Stronghold): no giver to stand at, but somewhere to go. Kept apart from the spots above,
+		-- so it's never taken for a giver: start.item = { id, name, npc, npcID, spots }, where
+		-- spots are the dropper's places out in the world (none when it's inside a dungeon).
+		local by = type(q.startedBy) == "table" and q.startedBy or {}
+		for _, itemID in ipairs(Ids(by[3])) do
+			if not res.start.item then
+				local it = { id = itemID, name = Name("Item", itemID), spots = {} }
+				for _, npcID in ipairs(Ids(Field("Item", itemID, "npcDrops"))) do
+					local name = Name("Npc", npcID)
+					if name then
+						it.npc, it.npcID = name, npcID
+						Places(npcID, name, it.spots)
+						break
+					end
+				end
+				res.start.item = it
+			end
+		end
+		if #res.start == 0 and #res.finish == 0 and not res.start.name and not res.finish.name and not res.start.item then res = false end
 	end
 	ends[questID] = res
 	return res or nil
@@ -332,6 +351,21 @@ end
 function L:StartName(questID)
 	local e = self:Ends(questID)
 	return e and e.start.name or nil
+end
+
+-- The item a quest starts from, when that's how it starts: { id, name, npc, npcID, spots }, or nil.
+-- spots: where the one who drops it is out in the world, nearest first when that can be measured.
+function L:StartItem(questID)
+	local e = self:Ends(questID)
+	local it = e and e.start.item
+	if it and #it.spots > 1 then
+		local best = Pick(it.spots)
+		if best ~= it.spots[1] then
+			for i, s in ipairs(it.spots) do if s == best then table.remove(it.spots, i) break end end
+			table.insert(it.spots, 1, best)
+		end
+	end
+	return it or nil
 end
 
 function L:FinishName(questID)

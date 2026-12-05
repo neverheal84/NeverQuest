@@ -1489,4 +1489,10 @@ ns.AddLocale("ruRU", {
 	["update notes: %s. Newest version seen: %s (you have %s)."] = "уведомления об обновлениях: %s. Новейшая замеченная версия: %s (у вас %s).",
 	["NeverQuest was updated to %s while the game was running. Exit the game and start it again so all of it loads: a /reload doesn't load new files."] = "NeverQuest обновился до %s, пока игра была запущена. Выйдите из игры и запустите её снова, чтобы всё загрузилось: /reload не загружает новые файлы.",
 	["%s: not accepted for you, as accepting it starts the escort or event. Accept it yourself when your group is ready."] = "%s: не принято автоматически, потому что принятие запускает сопровождение или событие. Примите сами, когда группа будет готова.",
+	["open, but who hands it out isn't known yet"] = "доступно, но кто его выдаёт, пока неизвестно",
+	["%s: open, but who hands it out isn't known yet"] = "%s: доступно, но кто его выдаёт, пока неизвестно",
+	["%s: from an item %s drops in %s"] = "%s: от предмета, который оставляет %s (%s)",
+	["%s: from an item %s drops inside %s"] = "%s: от предмета, который оставляет %s внутри подземелья %s",
+	["%s: from an item found inside %s"] = "%s: от предмета, который находят внутри подземелья %s",
+	["then %s"] = "затем %s",
 })

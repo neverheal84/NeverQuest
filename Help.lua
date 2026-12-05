@@ -359,6 +359,11 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.31" .. E,
+		"  " .. Y .. "Quests that start from a dropped item" .. E .. ": NeverQuest only knew quests that start at an NPC or a thing in the world, so one that starts from an item you loot showed as \"needs an earlier quest NeverQuest can't place yet\" and gave you nowhere to go. The Krol'dok Compound Key was the one people met: its chain starts with Krol'dok Moulding, from an item Tunk drops inside Krol'dok Stronghold.",
+		"  Now the Dungeons window says so (\"Krol'dok Moulding: from an item Tunk drops inside Krol'dok Stronghold  ·  then Key Ingredients\"). Click it to point the arrow at the dungeon's entrance (or at the mob, when it drops out in the world), and its tick is back: ticked, a waypoint goes there, first in line, and goes when you arrive or untick it.",
+		"  An instance key whose chain NeverQuest still can't work out at all points to its dungeon's entrance the same way, with a tick, instead of a dead end. A quest that's open but whose giver isn't known now says that, not \"needs an earlier quest\".",
+		"",
 		Y .. "1.28.30" .. E,
 		"  " .. Y .. "Walking between zones" .. E .. ": with a target in another zone, the arrow pointed straight at it, over the mountains if they were in the way (from Kargath in the Badlands to Krom'rosh in the Riverglades, for one). Now it leads to the way out of your zone that makes the shortest walk, then on through the next zone, and says so: \"Walk to Riverglades\", \"Take the tunnel to Searing Gorge\". From Kargath that's east across the Badlands and down through the gap in its southern edge.",
 		"  The ways between zones were worked out from the game's own terrain and zone borders, tunnels included (the South and North Gate passes, Dun Algaz, Blackrock Mountain, Timbermaw Hold, Talondeep Path). The walk to the way out, and from the way in to your target, is measured over the ground a moment after you set the target, and the arrow's \"then:\" time is the whole walk.",

@@ -151,9 +151,14 @@ function W:Build()
 		row.check:SetSize(22, 22)
 		row.check:SetPoint("TOPLEFT", 0, -2)
 		row.check:SetScript("OnClick", function(cb)
-			local r = row.r
+			local r, line = row.r, row.line
 			if r and r.target and ns.Advisor then
 				ns.Advisor:GoBack(r.target, cb:GetChecked() and true or false)
+				W:Refresh()
+			elseif line and line.go then
+				-- Nothing to pick up from a giver (it starts from a dropped item, or its giver
+				-- isn't known): a waypoint to where it drops, or the dungeon's entrance.
+				ns.Dungeons:GoTo(line.go, cb:GetChecked() and true or false)
 				W:Refresh()
 			end
 		end)
