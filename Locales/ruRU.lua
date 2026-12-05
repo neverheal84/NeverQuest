@@ -1499,4 +1499,9 @@ ns.AddLocale("ruRU", {
 	["%s: picked up inside %s"] = "%s: берётся внутри подземелья %s",
 	["from %s, no map spot known yet"] = "у %s, точка на карте пока неизвестна",
 	["%s: from %s, no map spot known yet"] = "%s: у %s, точка на карте пока неизвестна",
+	["it opens the fire around Gimashi's tower"] = "открывает проход через огонь вокруг башни Гимаши",
+	["%s at the %s, using the %s"] = "%s: %s, с помощью: %s",
+	["%s at the %s"] = "%s: %s",
+	["Get the %s"] = "Возьмите: %s",
+	["first get the %s: %s"] = "сначала возьмите %s: %s",
 })

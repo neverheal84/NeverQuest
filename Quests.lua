@@ -66,6 +66,19 @@ local function ApplySpawn(e)
 	local native = e.nativePos or nil
 	e.pos, e.spawn, e.dropMob = native, nil, nil
 	if e.complete or e.failed or not ns.Spawns then return end
+	-- (1.28.35) Something the quest needs before the objective can be reached (the key through
+	-- a wall of fire): that's where to go first, whatever the game marks.
+	local need = ns.Library and ns.Library:FirstNeed(e.questID)
+	if need then
+		local best, bestD
+		for _, p in ipairs(need.pts) do
+			local d = ns.Nav.Distance(p.m, p.x, p.y)
+			if d and (not bestD or d < bestD) then best, bestD = p, d end
+		end
+		best = best or need.pts[1]
+		e.pos = { m = best.m, x = best.x, y = best.y, first = need, label = need.name }
+		return
+	end
 	local sp = ns.Spawns:NearestFor(e.questID)
 	if not sp then
 		-- Nothing learned, and the game marks nothing (or only the quest NPC): QuestieDB's place
@@ -845,6 +858,23 @@ end
 
 ns:RegisterEvent("UNIT_QUEST_LOG_CHANGED", function(_, unit)
 	if unit == "player" then Q:RequestScan() end
+end)
+
+-- (1.28.35) Looting what a quest needs first (Library.FIRST, the key through the fire) moves its
+-- stop on to the objective; it isn't a quest item, so the quest log doesn't change.
+local firstHave = {}
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+	local L = ns.Library
+	if not (L and L.FIRST and L.ItemCount) then return end
+	for qid, f in pairs(L.FIRST) do
+		if Q.byID[qid] then
+			local have = (L.ItemCount(f.item) or 0) > 0
+			if firstHave[qid] ~= have then
+				firstHave[qid] = have
+				Q:RequestScan()
+			end
+		end
+	end
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()

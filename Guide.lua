@@ -93,7 +93,12 @@ function G:MakeStep(kind, e)
 		local dungeonNote = ns.Dungeons and ns.Dungeons:Note(e.questID)
 		if dungeonNote then table.insert(parts, "|cffd8a8ff" .. dungeonNote .. "|r") end
 		table.insert(parts, e.objective or TR["Complete the objectives"])
-		if e.pos and e.pos.spawn and e.pos.label then
+		if e.pos and e.pos.first then
+			-- (1.28.35) what the quest needs before its objective can be reached
+			local f = e.pos.first
+			s.navTitle = f.itemName and ns.Lf("Get the %s", f.itemName) or nil
+			table.insert(parts, "|cffffd070" .. ns.Lf("first get the %s: %s", f.itemName or f.name or "?", f.why or "") .. "|r")
+		elseif e.pos and e.pos.spawn and e.pos.label then
 			table.insert(parts, "|cffffd070" .. ns.Lf("known spot: %s", e.pos.label) .. "|r")
 		elseif e.pos and e.pos.rough and e.pos.place then
 			-- (an exploration objective or where an escort ends: QuestieDB gives the place itself)
@@ -109,6 +114,9 @@ function G:MakeStep(kind, e)
 			s.npcOnly = true
 			table.insert(parts, "|cff999999" .. TR["the map only marks the quest NPC; NeverQuest learns the objective area as you play"] .. "|r")
 		end
+		-- (1.28.35) a step the quest log doesn't list: put the gem on the statue to summon the boss
+		local extra = ns.Library and ns.Library.ExtraSteps and ns.Library:ExtraSteps(e.questID)
+		for _, line in ipairs(extra or {}) do table.insert(parts, "|cffffd070" .. line .. "|r") end
 		local party = cfg.partyInSteps and ns.Party and ns.Party:Summary(e.questID)
 		if party then table.insert(parts, "|cff66ccff" .. ns.Lf("party: %s", party) .. "|r") end
 		-- (1.28.22) Some of what it collects is in your bank.

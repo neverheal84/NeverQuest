@@ -622,7 +622,7 @@ function L:ObjectiveSpawns(questID)
 		local n = Field(kind, id, "name")
 		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil
 	end
-	local function Add(kind, id, match, drop)
+	local function Add(kind, id, match, drop, extra)
 		local raw, pts = {}, {}
 		SpawnPoints(kind == "npc" and "Npc" or "Object", id, raw)
 		for _, s in ipairs(raw) do
@@ -631,7 +631,7 @@ function L:ObjectiveSpawns(questID)
 		end
 		local name = Name(kind == "npc" and "Npc" or "Object", id)
 		if #pts > 0 and name then
-			res[#res + 1] = { kind = kind, id = id, name = name, match = match or name, drop = drop, pts = pts }
+			res[#res + 1] = { kind = kind, id = id, name = name, match = match or name, drop = drop, pts = pts, extra = extra }
 		end
 	end
 	if type(ob) == "table" then
@@ -688,13 +688,67 @@ function L:ObjectiveSpawns(questID)
 			if type(x[1]) == "table" then AddPlace(x[1], text) end
 			for _, ref in ipairs(type(x[5]) == "table" and x[5] or {}) do
 				local id = type(ref) == "table" and ns.Num(ref[2])
-				if id and ref[1] == "object" then Add("obj", id, text)
-				elseif id and ref[1] == "monster" then Add("npc", id, text) end
+				if id and ref[1] == "object" then Add("obj", id, text, nil, true)
+				elseif id and ref[1] == "monster" then Add("npc", id, text, nil, true) end
 			end
 		end
 	end
 	spawnCache[questID] = res
 	return res
+end
+
+-- How many of an item are in your bags (nil where the game gives no way to ask).
+local function ItemCount(id)
+	local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+	return f and (ns.Num(f(id)) or 0) or nil
+end
+L.ItemCount = ItemCount
+
+-- (1.28.35) What a quest needs before its objective can be reached, where QuestieDB doesn't
+-- say: the item, the object it's looted from, and why. Notes on Draenethyst: Gimashi's tower is
+-- ringed by fire, and the Burning Keystone looted in the ravine below gets you through.
+L.FIRST = {
+	[93465] = { item = 259357, obj = 613836, why = ns.Mark("it opens the fire around Gimashi's tower") },
+}
+
+-- The thing to get first for a quest, while you don't have it: { item, itemName, name, why, pts }.
+function L:FirstNeed(questID)
+	questID = ns.Num(questID)
+	local f = questID and self.FIRST[questID]
+	if not f or not self:Get() then return nil end
+	if (ItemCount(f.item) or 0) > 0 then return nil end
+	local raw, pts = {}, {}
+	SpawnPoints("Object", f.obj, raw)
+	for _, s in ipairs(raw) do
+		local m = L:AreaMap(s.a)
+		if m then pts[#pts + 1] = { m = m, x = s.x, y = s.y } end
+	end
+	if #pts == 0 then return nil end
+	local function Name(kind, id)
+		local n = Field(kind, id, "name")
+		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil
+	end
+	local itemName = Name("Item", f.item) or Name("Object", f.obj)
+	return { item = f.item, itemName = itemName, name = Name("Object", f.obj) or itemName, why = TR[f.why], pts = pts }
+end
+
+-- (1.28.35) The steps the quest log doesn't list (QuestieDB's extra objectives: put the gem on
+-- the statue to summon the boss), as lines for the guide: "Summon Lord Kragaru at the Serpent
+-- Statue, using the Gem of the Serpent". The item is the one the quest gave you, while you have it.
+function L:ExtraSteps(questID)
+	questID = ns.Num(questID)
+	if not questID or not self:Get() then return nil end
+	local spawns, out, seen = self:ObjectiveSpawns(questID), {}, {}
+	local src = ns.Num(Field("Quest", questID, "sourceItemId"))
+	local srcName = src and Field("Item", src, "name")
+	if type(srcName) ~= "string" or srcName == "" or ns.IsSecret(srcName) or ItemCount(src) == 0 then srcName = nil end
+	for _, s in ipairs(spawns or {}) do
+		if s.extra and s.match and s.match ~= s.name and not seen[s.match] then
+			seen[s.match] = true
+			out[#out + 1] = srcName and ns.Lf("%s at the %s, using the %s", s.match, s.name, srcName) or ns.Lf("%s at the %s", s.match, s.name)
+		end
+	end
+	return #out > 0 and out or nil
 end
 
 -- A class or profession quest (QuestieDB lists the classes, or the skill it needs).

@@ -1499,4 +1499,9 @@ ns.AddLocale("frFR", {
 	["%s: picked up inside %s"] = "%s : s'obtient à l'intérieur de %s",
 	["from %s, no map spot known yet"] = "auprès de %s, aucun point sur la carte pour l'instant",
 	["%s: from %s, no map spot known yet"] = "%s : auprès de %s, aucun point sur la carte pour l'instant",
+	["it opens the fire around Gimashi's tower"] = "permet de franchir le feu autour de la tour de Gimashi",
+	["%s at the %s, using the %s"] = "%s : %s, avec %s",
+	["%s at the %s"] = "%s : %s",
+	["Get the %s"] = "Obtenir : %s",
+	["first get the %s: %s"] = "d'abord obtenir %s : %s",
 })
