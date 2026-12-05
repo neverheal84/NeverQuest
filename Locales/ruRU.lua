@@ -1495,4 +1495,8 @@ ns.AddLocale("ruRU", {
 	["%s: from an item %s drops inside %s"] = "%s: от предмета, который оставляет %s внутри подземелья %s",
 	["%s: from an item found inside %s"] = "%s: от предмета, который находят внутри подземелья %s",
 	["then %s"] = "затем %s",
+	["%s: from %s inside %s"] = "%s: у %s внутри подземелья %s",
+	["%s: picked up inside %s"] = "%s: берётся внутри подземелья %s",
+	["from %s, no map spot known yet"] = "у %s, точка на карте пока неизвестна",
+	["%s: from %s, no map spot known yet"] = "%s: у %s, точка на карте пока неизвестна",
 })

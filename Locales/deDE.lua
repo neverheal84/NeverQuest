@@ -1495,4 +1495,8 @@ ns.AddLocale("deDE", {
 	["%s: from an item %s drops inside %s"] = "%s: durch einen Gegenstand, den %s im Inneren von %s fallen lässt",
 	["%s: from an item found inside %s"] = "%s: durch einen Gegenstand aus dem Inneren von %s",
 	["then %s"] = "dann %s",
+	["%s: from %s inside %s"] = "%s: von %s im Inneren von %s",
+	["%s: picked up inside %s"] = "%s: wird im Inneren von %s angenommen",
+	["from %s, no map spot known yet"] = "von %s, noch kein Kartenpunkt bekannt",
+	["%s: from %s, no map spot known yet"] = "%s: von %s, noch kein Kartenpunkt bekannt",
 })

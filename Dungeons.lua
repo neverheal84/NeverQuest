@@ -317,11 +317,33 @@ local function StartItem(qid)
 	return qid and L and L.StartItem and L:StartItem(qid) or nil
 end
 
+-- A quest picked up inside a dungeon you aren't in now (its giver is in there): the dungeon, as
+-- the Dungeons window names it, and the giver's name. Nil when it's picked up out in the world,
+-- or you're in that dungeon (then it's a pickup like any other).
+local function Away(qid)
+	if not qid then return nil end
+	local L = ns.Library
+	local d, giver
+	if L and L.StartInside then d, giver = L:StartInside(qid) end
+	if not d then
+		-- (or what's known of where it's picked up is on the dungeon's own map)
+		local q = ns.QuestDB and ns.QuestDB:Get(qid)
+		local info = q and q.m and C_Map and C_Map.GetMapInfo and ns.SafeCall(C_Map.GetMapInfo, q.m)
+		local dungeonType = Enum and Enum.UIMapType and Enum.UIMapType.Dungeon or 4
+		if info and info.mapType == dungeonType then d = info.name end
+	end
+	if not d then return nil end
+	d = DQ:ByName(d) or d
+	if DQ:Inside(d) then return nil end
+	return d, giver or (ns.Quests.GiverName and ns.Quests:GiverName(qid))
+end
+
 -- The first quest you can pick up that leads to this one: the quest itself when it is open,
 -- else the earliest open quest back along its chain. Second answer: a quest on the way that is
 -- already in your log (nothing to pick up, just finish it).
--- An open quest on the way that starts from a dropped item has no giver to pick it up from, so
--- it isn't an answer; it's left in seen.drop for the caller (somewhere to go instead).
+-- An open quest on the way that starts from a dropped item, or from a giver inside a dungeon
+-- you aren't in, can't be picked up out in the world, so it isn't an answer; it's left in
+-- seen.drop or seen.inside for the caller (somewhere to go instead).
 local function FirstOpen(qid, depth, seen)
 	local D = ns.QuestDB
 	local q = D:Get(qid)
@@ -333,8 +355,10 @@ local function FirstOpen(qid, depth, seen)
 				local st = D:Status(pre)
 				if st == "available" then
 					local pq = D:Get(pre)
-					if pq and pq.m and pq.x then return pre end
-					if not seen.drop and StartItem(pre) then seen.drop = pre end
+					local away = Away(pre)
+					if pq and pq.m and pq.x and not away then return pre end
+					if StartItem(pre) then seen.drop = seen.drop or pre
+					elseif away then seen.inside = seen.inside or pre end
 				elseif st == "locked" and depth < PRE_DEPTH then
 					local found, inLog = FirstOpen(pre, depth + 1, seen)
 					if found or inLog then return found, inLog end
@@ -343,6 +367,16 @@ local function FirstOpen(qid, depth, seen)
 		end
 	end
 	return nil
+end
+
+-- A row with nothing to pick up out in the world: what there is instead. drop: a quest that
+-- starts from a dropped item. inside: one picked up from a giver inside a dungeon. unplaced: an
+-- open quest whose giver isn't known.
+local function Elsewhere(r, qid, st, seen)
+	if st == "available" and StartItem(qid) then r.drop = qid
+	elseif st == "available" and Away(qid) then r.inside = qid
+	else r.drop, r.inside = seen.drop, (not seen.drop) and seen.inside or nil end
+	r.unplaced = (st == "available" and not r.drop and not r.inside) or nil
 end
 
 ---------------------------------------------------------------------------
@@ -451,16 +485,15 @@ function DQ:KeyRows()
 		local r = { key = k, quest = kq, status = st, have = self:HasKey(k) }
 		if not r.have and kq and D then
 			local q = D:Get(kq)
-			if st == "available" and q and q.m and q.x then
+			if st == "available" and q and q.m and q.x and not Away(kq) then
 				r.target = kq
 			elseif st == "available" or st == "locked" then
 				local seen = { [kq] = true }
 				r.target, r.preInLog = FirstOpen(kq, 1, seen)
 				if not r.target and not r.preInLog then
-					-- Nothing to pick up from a giver: a quest that starts from a dropped item, or
-					-- an open quest whose giver isn't known.
-					r.drop = (st == "available" and StartItem(kq)) and kq or seen.drop
-					r.unplaced = (st == "available" and not r.drop) or nil
+					-- Nothing to pick up out in the world: a quest that starts from a dropped item
+					-- or from a giver inside a dungeon, or an open quest whose giver isn't known.
+					Elsewhere(r, kq, st, seen)
 				end
 			end
 		end
@@ -502,8 +535,10 @@ function DQ:Plan()
 					row.later = row.later + 1
 				elseif active then
 					local target, inLog
-					if st == "available" and q and q.m and q.x then
+					if st == "available" and q and q.m and q.x and not Away(qid) then
 						target = qid
+					elseif st == "available" and Away(qid) then
+						target = nil   -- picked up inside: when you run it, not a stop out in the world
 					else
 						target, inLog = FirstOpen(qid, 1, { [qid] = true })
 					end
@@ -613,15 +648,12 @@ function DQ:Details(name)
 		local st = D:Status(qid, q)
 		if st ~= "faction" and st ~= "other" and st ~= "repeat" then
 			local r = { qid = qid, q = q, status = st, dungeon = name }
-			if st == "available" and q and q.m and q.x then
+			if st == "available" and q and q.m and q.x and not Away(qid) then
 				r.target = qid
 			elseif st == "available" or st == "locked" then
 				local seen = { [qid] = true }
 				r.target, r.preInLog = FirstOpen(qid, 1, seen)
-				if not r.target and not r.preInLog then
-					r.drop = (st == "available" and StartItem(qid)) and qid or seen.drop
-					r.unplaced = (st == "available" and not r.drop) or nil
-				end
+				if not r.target and not r.preInLog then Elsewhere(r, qid, st, seen) end
 			end
 			out[#out + 1] = r
 		end
@@ -692,8 +724,8 @@ function DQ:Summary(all)
 			if r.status == "log" then c.log = c.log + 1
 			elseif r.status == "done" then c.done = c.done + 1
 			elseif r.status == "later" then c.later = c.later + 1
-			elseif r.target == r.qid then c.open = c.open + 1
-			elseif r.target then c.pre = c.pre + 1 end
+			elseif r.target == r.qid or r.inside == r.qid or r.drop == r.qid then c.open = c.open + 1
+			elseif r.target or r.inside or r.drop then c.pre = c.pre + 1 end
 		end
 		if all or (d.to >= level - 1 and d.from <= level + 6) or c.log > 0 then
 			local gathering = self:On() and self:Wanted(d.name) and level >= self:GatherFrom(d) and level <= d.to
@@ -730,8 +762,14 @@ function DQ:QuestLine(r, ent, plan)
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
 	elseif r.drop then
 		self:DropLine(line, r.drop, r.dungeon, r.drop ~= r.qid and r.qid or nil, "dq:" .. r.qid)
+	elseif r.inside then
+		self:InsideLine(line, r.inside, r.dungeon, r.inside ~= r.qid and r.qid or nil, "dq:" .. r.qid)
 	elseif r.unplaced then
-		line.sub = "|cff999999" .. TR["open, but who hands it out isn't known yet"] .. "|r"
+		-- (Celebras the Redeemed, Vaelan: only there once you're inside, so no spot for them)
+		local giver = ns.Quests.GiverName and ns.Quests:GiverName(r.qid)
+		line.sub = "|cff999999" .. (giver and ns.Lf("from %s, no map spot known yet", giver)
+			or TR["open, but who hands it out isn't known yet"]) .. "|r"
+		self:GoLine(line, ent, ns.Lf("Entrance: %s", self:Display(r.dungeon) or ""), "dq:" .. r.qid)
 	else
 		line.sub = "|cff999999" .. TR["needs an earlier quest NeverQuest can't place yet"] .. "|r"
 	end
@@ -799,8 +837,12 @@ function DQ:KeyLine(r, plan)
 		if pe and pe.pos then line.m, line.x, line.y = pe.pos.m, pe.pos.x, pe.pos.y end
 	elseif r.drop then
 		self:DropLine(line, r.drop, k.dungeon, r.drop ~= kq and kq or nil, "key:" .. k.item)
+	elseif r.inside then
+		self:InsideLine(line, r.inside, k.dungeon, r.inside ~= kq and kq or nil, "key:" .. k.item)
 	else
-		line.sub = "|cff999999" .. (r.unplaced and ns.Lf("%s: open, but who hands it out isn't known yet", self:Title(kq))
+		local giver = r.unplaced and ns.Quests.GiverName and ns.Quests:GiverName(kq)
+		line.sub = "|cff999999" .. ((giver and ns.Lf("%s: from %s, no map spot known yet", self:Title(kq), giver))
+			or (r.unplaced and ns.Lf("%s: open, but who hands it out isn't known yet", self:Title(kq)))
 			or ns.Lf("%s: needs an earlier quest NeverQuest can't place yet", self:Title(kq))) .. "|r"
 		-- Still somewhere to go: the key's dungeon, where its chain ends.
 		self:GoLine(line, self:Entrance(k.dungeon), ns.Lf("Entrance: %s", self:Display(k.dungeon) or ""), "key:" .. k.item)
@@ -814,7 +856,8 @@ end
 -- leads to, when that's a different one. tag: which line this is, for its tick (GoTo).
 function DQ:DropLine(line, drop, dungeon, thenQid, tag)
 	local it = StartItem(drop) or {}
-	local spot = it.spots and it.spots[1]
+	if it.inside then dungeon = self:ByName(it.inside) or it.inside end
+	local spot = (not it.inside) and it.spots and it.spots[1]
 	local where = self:Display(dungeon) or ""
 	local sub
 	if spot then
@@ -832,6 +875,19 @@ function DQ:DropLine(line, drop, dungeon, thenQid, tag)
 		self:GoLine(line, self:Entrance(dungeon), ns.Lf("Entrance: %s", where), tag)
 	end
 	return line
+end
+
+-- A quest picked up from a giver inside a dungeon: who and where, and its entrance to go to.
+-- dungeon: the one to fall back on when Away can't say (you're inside it now).
+function DQ:InsideLine(line, qid, dungeon, thenQid, tag)
+	local d, giver = Away(qid)
+	d = d or dungeon
+	local where = self:Display(d) or ""
+	local sub = giver and ns.Lf("%s: from %s inside %s", self:Title(qid), giver, where)
+		or ns.Lf("%s: picked up inside %s", self:Title(qid), where)
+	if thenQid then sub = sub .. "  ·  " .. ns.Lf("then %s", self:Title(thenQid)) end
+	line.sub = sub
+	return self:GoLine(line, self:Entrance(d), ns.Lf("Entrance: %s", where), tag)
 end
 
 -- Somewhere to go for a line with nothing to pick up from a giver: clicking points the arrow

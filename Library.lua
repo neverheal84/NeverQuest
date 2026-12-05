@@ -273,7 +273,21 @@ local function Name(kind, id)
 	return type(name) == "string" and name ~= "" and name or nil
 end
 
+-- The dungeon an NPC or object is only ever inside (QuestieDB's name for it), or nil when it's
+-- out in the world anywhere.
+local function OnlyInside(id, object)
+	local spawns = Field(object and "Object" or "Npc", id, "spawns")
+	if type(spawns) ~= "table" then return nil end
+	local inside, outside
+	for areaID in pairs(spawns) do
+		local d = L:DungeonName(areaID)
+		if d then inside = inside or d else outside = true end
+	end
+	return (not outside) and inside or nil
+end
+
 -- { start = { spots }, finish = { spots } } for a quest, each spot { m, x, y, name, npcID }.
+-- start.inside: the dungeon its givers are all inside (they're picked up in there).
 -- False when QuestieDB has nothing; remembered for the session either way.
 function L:Ends(questID)
 	questID = ns.Num(questID)
@@ -301,11 +315,23 @@ function L:Ends(questID)
 				Places(objectID, name, res[key], true)
 			end
 		end
+		local by = type(q.startedBy) == "table" and q.startedBy or {}
+		-- Givers that are all inside one dungeon (Marshal Windsor in Blackrock Depths, Knot
+		-- Thimblejack in Dire Maul): the quest is picked up in there, and the way to it is the
+		-- dungeon's entrance, not the giver's spot on the dungeon's own map.
+		local inside, outside = nil, false
+		for i, list in ipairs({ Ids(by[1]), Ids(by[2]) }) do
+			for _, id in ipairs(list) do
+				local d = OnlyInside(id, i == 2)
+				if d then inside = inside or d else outside = true end
+			end
+		end
+		if inside and not outside then res.start.inside = inside end
 		-- Or a quest starts from an item you loot (Krol'dok Moulding, from Tunk inside Krol'dok
 		-- Stronghold): no giver to stand at, but somewhere to go. Kept apart from the spots above,
-		-- so it's never taken for a giver: start.item = { id, name, npc, npcID, spots }, where
-		-- spots are the dropper's places out in the world (none when it's inside a dungeon).
-		local by = type(q.startedBy) == "table" and q.startedBy or {}
+		-- so it's never taken for a giver: start.item = { id, name, npc, npcID, spots, inside },
+		-- where spots are the dropper's places out in the world, and inside the dungeon it drops
+		-- in when that's the only place it is (no spots then).
 		for _, itemID in ipairs(Ids(by[3])) do
 			if not res.start.item then
 				local it = { id = itemID, name = Name("Item", itemID), spots = {} }
@@ -313,8 +339,21 @@ function L:Ends(questID)
 					local name = Name("Npc", npcID)
 					if name then
 						it.npc, it.npcID = name, npcID
-						Places(npcID, name, it.spots)
+						it.inside = OnlyInside(npcID)
+						if not it.inside then Places(npcID, name, it.spots) end
 						break
+					end
+				end
+				-- (dropped by a thing in the world instead: a chest, a pile of books)
+				if not it.npc then
+					for _, objectID in ipairs(Ids(Field("Item", itemID, "objectDrops"))) do
+						local name = Name("Object", objectID)
+						if name then
+							it.npc = name
+							it.inside = OnlyInside(objectID, true)
+							if not it.inside then Places(objectID, name, it.spots, true) end
+							break
+						end
 					end
 				end
 				res.start.item = it
@@ -353,8 +392,17 @@ function L:StartName(questID)
 	return e and e.start.name or nil
 end
 
--- The item a quest starts from, when that's how it starts: { id, name, npc, npcID, spots }, or nil.
--- spots: where the one who drops it is out in the world, nearest first when that can be measured.
+-- The dungeon a quest's givers are all inside (QuestieDB's name for it) and the giver's name, or
+-- nil when it's picked up out in the world.
+function L:StartInside(questID)
+	local e = self:Ends(questID)
+	if e and e.start.inside then return e.start.inside, e.start.name end
+	return nil
+end
+
+-- The item a quest starts from, when that's how it starts: { id, name, npc, npcID, spots, inside },
+-- or nil. npc: who (or what) drops it. spots: where that is out in the world, nearest first when
+-- that can be measured. inside: the dungeon it drops in, when it's only in there.
 function L:StartItem(questID)
 	local e = self:Ends(questID)
 	local it = e and e.start.item

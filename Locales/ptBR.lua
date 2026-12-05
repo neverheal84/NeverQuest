@@ -1495,4 +1495,8 @@ ns.AddLocale("ptBR ptPT", {
 	["%s: from an item %s drops inside %s"] = "%s: a partir de um item que %s deixa cair dentro de %s",
 	["%s: from an item found inside %s"] = "%s: a partir de um item encontrado dentro de %s",
 	["then %s"] = "depois %s",
+	["%s: from %s inside %s"] = "%s: com %s, dentro de %s",
+	["%s: picked up inside %s"] = "%s: é aceita dentro de %s",
+	["from %s, no map spot known yet"] = "com %s, ainda sem ponto conhecido no mapa",
+	["%s: from %s, no map spot known yet"] = "%s: com %s, ainda sem ponto conhecido no mapa",
 })
