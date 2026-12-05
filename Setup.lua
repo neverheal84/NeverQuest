@@ -83,7 +83,7 @@ Setup.PAGES = {
 			U.Check(p, 0, row(), TR["Route lines on the world map"], function() return db.pins.routeLine end, function(v) db.pins.routeLine = v Pins() end,
 				TR["Joins the guide's next steps on the world map. The numbered pins stay either way."])
 			U.Check(p, 0, row(), TR["Route line on the minimap"], function() return db.pins.mmLine end, function(v) db.pins.mmLine = v Pins() end,
-				TR["Off by default. The same line on the minimap, cut off at its edge. /nq mmline switches it too."])
+				TR["Off by default. On the minimap, the line from you to where the arrow points, cut off at its edge. /nq mmline switches it too."])
 			U.Check(p, 0, row(), TR["Lines follow the walkable way"], function() return db.pins.pathLine ~= false end,
 				function(v) db.pins.pathLine = v and true or false if ns.Paths and not ns.Paths:On() then ns.Paths:Reset() end ns:SendMessage("PATHS_READY") Pins() end,
 				TR["The lines bend round cliffs, deep water and mountains instead of running straight over them. A line is straight for a second or two after the route changes while the way is worked out."])

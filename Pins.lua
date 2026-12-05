@@ -84,6 +84,28 @@ local function Inside(x, y)
 	return x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1
 end
 
+-- The part of the line from (ax, ay) to (bx, by) that's on the map (0 to 1 both ways), or nil
+-- when none of it is (Liang-Barsky).
+local function ClipToMap(ax, ay, bx, by)
+	local dx, dy = bx - ax, by - ay
+	local t0, t1 = 0, 1
+	for _, pq in ipairs({ { -dx, ax }, { dx, 1 - ax }, { -dy, ay }, { dy, 1 - ay } }) do
+		local p, q = pq[1], pq[2]
+		if p == 0 then
+			if q < 0 then return nil end
+		else
+			local r = q / p
+			if p < 0 then
+				if r > t1 then return nil elseif r > t0 then t0 = r end
+			else
+				if r < t0 then return nil elseif r < t1 then t1 = r end
+			end
+		end
+	end
+	if t1 - t0 <= 1e-9 then return nil end
+	return ax + dx * t0, ay + dy * t0, ax + dx * t1, ay + dy * t1
+end
+
 -- What your party still needs that you can help with (Party:HelpList), one blue marker per
 -- quest where its work is: quests they're on that you've finished or don't have.
 function P:PartyPoints()
@@ -287,8 +309,9 @@ local function HideMinimapPins(from)
 	for i = from, #mm.pins do mm.pins[i]:Hide() end
 end
 
--- The route line on the minimap (1.28.3): from where you stand through the guide's next steps,
--- the same stops the world map joins up. Option: pins.mmLine.
+-- The route line on the minimap (1.28.3): from where you stand to where the arrow points, the
+-- first piece of the world map's line (1.28.34; it used to run on through the guide's next
+-- steps). Option: pins.mmLine.
 mm.lines, mm.route = {}, {}
 local function HideMinimapLines(from)
 	for i = from, #mm.lines do mm.lines[i]:Hide() end
@@ -317,33 +340,60 @@ function P.WantWays(m, list)
 	for _, s in ipairs(list) do Pa:Want(m, s.rx or s.x, s.ry or s.y) end
 end
 
--- The stops the line runs through, on the map you're standing on: the active target's next leg,
--- then the guide's steps (not the ones left for later), as many as the world map numbers.
+-- The stops the route line runs through, in order: one list for the minimap and the world map
+-- (1.28.33: each picked its own, so their lines often differed: the minimap went to your
+-- waypoint, the world map past it to the guide's steps; the world map left out stops off the map
+-- you're looking at and joined the rest). The active target's next leg; then your own waypoint
+-- or your corpse, where the line stops; else the guide's next steps (not the ones left for later),
+-- as many as the map numbers, with turn-ins on the way between them. Each stop: { m, x, y, leg,
+-- step, label }: label, its number on the world map (nil for an unnumbered one). Second list:
+-- the guide's steps when the line stops at your waypoint first (the world map still shows them).
+-- 1.28.34: the guide step the arrow points at comes first, even when it isn't the guide's first
+-- (a step you clicked, one kept while a new step came in above it, or one past a step the arrow
+-- passes over), so the line starts where the arrow goes; the others follow in the guide's order.
+function P:RouteStops()
+	local out, steps = {}, {}
+	local active = ns.Nav:GetActive()
+	local leg = active and ns.Route:Leg(active)
+	if leg and leg.m and leg.x and leg.y then out[#out + 1] = { m = leg.m, x = leg.x, y = leg.y, leg = leg } end
+	local stopHere = active and active.src ~= "guide" and active.m and active.x and active.y
+	-- Your own waypoint (or your corpse) is where you're going: the line goes there and stops.
+	if stopHere then out[#out + 1] = { m = active.m, x = active.x, y = active.y, target = active } end
+	local aim = not stopHere and active and active.m and active.x and active.y and active or nil
+	local head, aimed = #out + 1, nil
+	local n, withTurnins, cap = 0, ns.db.pins.routeTurnins, ns.db.pins.routeSteps or 5
+	local list = stopHere and steps or out
+	for _, step in ipairs(ns.Guide.steps) do
+		-- (past the last numbered step, only the arrow's own step is still looked for)
+		local full = n >= cap
+		if full and (aimed or not aim) then break end
+		if step.m and step.x and step.y and not step.later then
+			local quiet = (step.predicted or step.npcOnly) and not withTurnins
+			if not quiet then n = n + 1 end
+			local stop = { m = step.m, x = step.x, y = step.y, step = step, label = (not quiet) and n or nil }
+			if aim and not aimed and ((aim.key and step.key == aim.key) or (step.m == aim.m and step.x == aim.x and step.y == aim.y)) then
+				aimed = stop
+			elseif not full then
+				list[#list + 1] = stop
+			end
+		end
+	end
+	-- (a target that isn't one of the steps, like a quest giver you shift+clicked, has its own pin)
+	if aim then table.insert(out, head, aimed or { m = aim.m, x = aim.x, y = aim.y, target = aim }) end
+	return out, steps
+end
+
+-- The minimap's line (1.28.34): only the current piece, from where you stand to where the arrow
+-- points (the route's next leg, your waypoint, or the guide step it's on), cut off at the
+-- minimap's edge. That's the first piece of the world map's line, which carries on through the
+-- rest. Before, the minimap drew the whole route too, which got busy in a small circle.
 function P:MinimapRoute(ref)
 	local out = {}
 	if not ns.db.pins.mmLine then return out end
-	local function Add(m, x, y)
-		local rx, ry = ns.Nav.TranslatePoint(m, x, y, ref)
-		if rx then out[#out + 1] = { rx = rx, ry = ry, m = m, x = x, y = y } end
-		return rx ~= nil
-	end
-	local wp = ns.char.waypoints[1]
-	local active = ns.Nav:GetActive()
-	local leg = active and ns.Route:Leg(active)
-	if leg and leg.m then Add(leg.m, leg.x, leg.y) end
-	if wp then
-		-- Your own waypoint is where you're going: the line goes there and stops.
-		Add(wp.m, wp.x, wp.y)
-		P.WantWays(ref, out)
-		return out
-	end
-	local n = 0
-	for _, step in ipairs(ns.Guide.steps) do
-		if n >= (ns.db.pins.routeSteps or 5) then break end
-		if step.m and step.x and not step.later then
-			if Add(step.m, step.x, step.y) and not (step.predicted or step.npcOnly) then n = n + 1 end
-		end
-	end
+	local stop = (self:RouteStops())[1]
+	local rx, ry
+	if stop then rx, ry = ns.Nav.TranslatePoint(stop.m, stop.x, stop.y, ref) end
+	if rx then out[1] = { rx = rx, ry = ry, m = stop.m, x = stop.x, y = stop.y } end
 	P.WantWays(ref, out)
 	return out
 end
@@ -656,10 +706,11 @@ function provider:FollowPlayer()
 	if not map or map:GetMapID() ~= self.liveMap then return end
 	local lx, ly = ns.Nav.PlayerXY(self.liveMap)
 	if not lx then return end
-	-- Along the walkable way, the corners ahead change as you move: drawn again every 40 yards.
+	-- Along the walkable way, the corners ahead change as you move: drawn again every 15 yards,
+	-- as the minimap's line is (at 40 the two disagreed near you for a while).
 	if self.drawnX and ns.Paths and ns.Paths:Lines() and ns.Paths:Has(self.liveMap) then
 		local w, h = C_Map.GetMapWorldSize(self.liveMap)
-		if w and sqrt(((lx - self.drawnX) * w) ^ 2 + ((ly - self.drawnY) * h) ^ 2) > 40 then return self:RefreshAllData() end
+		if w and sqrt(((lx - self.drawnX) * w) ^ 2 + ((ly - self.drawnY) * h) ^ 2) > 15 then return self:RefreshAllData() end
 	end
 	local canvas = map:GetCanvas()
 	line:SetStartPoint("TOPLEFT", canvas, lx * canvas:GetWidth(), -ly * canvas:GetHeight())
@@ -780,32 +831,46 @@ function provider:RefreshAllData()
 	end
 
 	-- Route preview: the guide's next steps, numbered and joined by a line from where you stand.
+	-- The same stops as the minimap's line (RouteStops); one off the map you're looking at still
+	-- bends the line, which heads off the map's edge toward it, as the minimap's heads off its rim.
 	if ns.db.pins.route then
 		local canvas = map:GetCanvas()
 		local cw, ch = canvas:GetWidth(), canvas:GetHeight()
 		local lx, ly = ns.Nav.PlayerXY(mapID)
 		self.drawnX, self.drawnY = lx, ly
-		-- (the way to each stop on the line, for Paths.lua to work out)
+		local stops, after = {}, {}
+		local onLine, rest = P:RouteStops()
+		for _, list in ipairs({ { onLine, stops }, { rest, after } }) do
+			for _, stop in ipairs(list[1]) do
+				local x, y = ns.Nav.TranslatePoint(stop.m, stop.x, stop.y, mapID)
+				if x then stop.wx, stop.wy = x, y list[2][#list[2] + 1] = stop end
+			end
+		end
+		-- (the way to each stop on this map, for Paths.lua to work out: the leg's too)
 		do
 			local want = {}
-			for _, step in ipairs(ns.Guide.steps) do
-				if #want >= (ns.db.pins.routeSteps or 5) + 3 then break end
-				if step.m == mapID and step.x and not step.later then want[#want + 1] = step end
+			for _, stop in ipairs(stops) do
+				if Inside(stop.wx, stop.wy) then want[#want + 1] = { x = stop.wx, y = stop.wy } end
 			end
 			P.WantWays(mapID, want)
 		end
 		local thickness = (ns.db.pins.lineWidth or 3) / math.max(0.1, map:GetCanvasScale())
-		local n, lines = 0, 0
+		local lines = 0
 		local fromYou = lx ~= nil
 		self.liveMap = mapID
+		-- A piece of the line, the part of it on the map: from (lx, ly) to (x, y), cut at the edges.
 		local function Straight(x, y)
-			lines = lines + 1
-			local line = self:Line(lines)
-			line:SetThickness(thickness)
-			line:SetStartPoint("TOPLEFT", canvas, lx * cw, -ly * ch)
-			line:SetEndPoint("TOPLEFT", canvas, x * cw, -y * ch)
-			line:Show()
-			if lines == 1 and fromYou then self.liveLine = line end
+			local ax, ay, bx, by = ClipToMap(lx, ly, x, y)
+			if ax then
+				lines = lines + 1
+				local line = self:Line(lines)
+				line:SetThickness(thickness)
+				line:SetStartPoint("TOPLEFT", canvas, ax * cw, -ay * ch)
+				line:SetEndPoint("TOPLEFT", canvas, bx * cw, -by * ch)
+				line:Show()
+				-- (the piece that starts where you stand moves with you: FollowPlayer)
+				if lines == 1 and fromYou and ax == lx and ay == ly then self.liveLine = line end
+			end
 			lx, ly = x, y
 		end
 		-- The line follows the walk over real ground where Paths.lua knows it (this zone's own map).
@@ -817,43 +882,36 @@ function provider:RefreshAllData()
 			end
 			lx, ly = x, y
 		end
-		-- The route runs through the active target's next leg first.
+		-- Where you need to go next: the active target's next leg, then objectives, finished
+		-- turn-ins and pickups, numbered by their place on the route. Turn-ins for quests that
+		-- aren't done yet (and the NPC standing in for an unknown objective area) are still stops,
+		-- so the line goes through them, as small unnumbered markers unless "turn-ins on the route"
+		-- is on. Your own waypoint has its own pin (above).
 		local active = ns.Nav:GetActive()
-		local leg = active and ns.Route:Leg(active)
-		if leg and leg.m then
-			local x, y = ns.Nav.TranslatePoint(leg.m, leg.x, leg.y, mapID)
+		-- (after: the guide's steps past your waypoint, pins with no line to them)
+		for _, stop in ipairs(after) do stop.noLine = true stops[#stops + 1] = stop end
+		for _, stop in ipairs(stops) do
+			local x, y = stop.wx, stop.wy
 			if Inside(x, y) then
-				local pin = map:AcquirePin("NeverQuestMapPinTemplate", {
-					x = x, y = y, legPin = true, label = "", atlas = ATLAS.active,
-					title = leg.text or TR["Next waypoint"], sub = ns.Lf("On the way to: %s", active.title or TR["your target"]),
-				})
-				firstPin = firstPin or pin
-				Segment(x, y)
-			end
-		end
-		-- Where you need to go next: objectives, finished turn-ins and pickups, numbered. Turn-ins
-		-- for quests that aren't done yet (and the NPC standing in for an unknown objective area)
-		-- are still stops on the route, so the line goes through them, as small unnumbered
-		-- markers unless "turn-ins on the route" is on. Quests left for later aren't on the route.
-		local withTurnins = ns.db.pins.routeTurnins
-		for _, step in ipairs(ns.Guide.steps) do
-			if n >= (ns.db.pins.routeSteps or 5) then break end
-			local quiet = (step.predicted or step.npcOnly) and not withTurnins
-			if step.m and step.x and not step.later then
-				local x, y = ns.Nav.TranslatePoint(step.m, step.x, step.y, mapID)
-				if Inside(x, y) then
+				local pin
+				if stop.leg then
+					pin = map:AcquirePin("NeverQuestMapPinTemplate", {
+						x = x, y = y, legPin = true, label = "", atlas = ATLAS.active,
+						title = stop.leg.text or TR["Next waypoint"], sub = ns.Lf("On the way to: %s", active and active.title or TR["your target"]),
+					})
+				elseif stop.step then
+					local step = stop.step
 					local info = { x = x, y = y, step = step, atlas = StepAtlas(step), title = step.title, sub = step.sub }
-					if quiet then
-						info.label, info.size, info.alpha = "", 14, 0.7
+					if stop.label then
+						info.label = tostring(stop.label)
 					else
-						n = n + 1
-						info.label = tostring(n)
+						info.label, info.size, info.alpha = "", 14, 0.7
 					end
-					local pin = map:AcquirePin("NeverQuestMapPinTemplate", info)
-					firstPin = firstPin or pin
-					Segment(x, y)
+					pin = map:AcquirePin("NeverQuestMapPinTemplate", info)
 				end
+				firstPin = firstPin or pin
 			end
+			if not stop.noLine then Segment(x, y) end
 		end
 	end
 	-- Keep the route line just under the pins.
