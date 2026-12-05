@@ -87,6 +87,7 @@ Help.TOPICS = {
 	{ key = "arrow", title = "Arrow and waypoints", text = function() return Lines(
 		Y .. "Waypoint arrow" .. E,
 		"Points at the guide's top step, your own waypoints (they come first), or your corpse after you release. It shows distance, how long it takes and coordinates, and when a target needs a special path it says what to do (enter a cave, take a tunnel, fly).",
+		"Where the ground is known it walks you round ridges, cliffs and lakes instead of pointing straight over them. A target in another zone: it leads to the way out of your zone that makes the shortest walk (a road, a pass, a tunnel), then on through the next zone, and says so (\"Walk to Riverglades\", \"Take the tunnel to Searing Gorge\"). It flies you instead when you know the flight masters at both ends and flying is clearly faster. The ways between zones were worked out from the game's terrain; islands and the insides of cities are still straight lines.",
 		"Times are at your speed: on foot, and mounted too when you have a mount and it saves time. On a flight leg it adds the flight, and the \"then:\" line has the whole trip. Every flight you take is timed and counted down from then on; ~ means an estimate. " .. Y .. "/nq flights" .. E .. " lists the timed ones.",
 		"The arrow itself is NeverQuest's own art, drawn well above the size it shows at, so it stays clean at any size and at every angle. Four sizes under Options > Display & Maps, and the whole panel scales separately under Scale & Text.",
 		"",
@@ -223,7 +224,7 @@ Help.TOPICS = {
 	end },
 	{ key = "automation", title = "Automation", text = function() return Lines(
 		Y .. "Quests" .. E,
-		"NeverQuest can accept quests and turn in finished ones for you, and pick quests in NPC dialog windows. Gray and repeatable quests are skipped by default.",
+		"NeverQuest can accept quests and turn in finished ones for you, and pick quests in NPC dialog windows. Gray and repeatable quests are skipped by default. In a dungeon or a group, escort and event quests are left for you to accept: accepting one starts it, and the rest of the group may not have done the quest before it yet.",
 		"\"Which quests\" can be set to only the ones the route will do: quests the guide plans to do, class and profession quests, quests for your chosen dungeons and attunement, and others worth their time against your route. Dungeon and raid quests wait for a group. Anything else you can still accept by hand.",
 		"",
 		Y .. "Quest rewards" .. E,
@@ -258,6 +259,9 @@ Help.TOPICS = {
 		"",
 		Y .. "Hearthstone" .. E,
 		"NeverQuest notes where you bind your hearthstone. When it's ready, nothing is left near you, and finished quests are handed in near your inn, the guide's first step says to hearth back, and the hearthstone appears on your quest item bar. At an inn far from your hearth spot it can suggest binding there.",
+		"",
+		Y .. "Updates" .. E,
+		"The game gives addons no way to check the internet, so copies of NeverQuest in your guild and group tell each other which version they are (a short addon message when you log in or join a group). When someone's is newer than yours, chat says so once a session, and at each login until you update. " .. Y .. "/nq updates" .. E .. " shows the newest seen; " .. Y .. "/nq updates off" .. E .. " stops it (yours then doesn't say its version either).",
 		"",
 		Y .. "Session summary" .. E,
 		Y .. "/nq session" .. E .. " shows time played, XP and XP per hour, levels, quests, kills, gold and deaths since you logged in.",
@@ -355,6 +359,16 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.28.30" .. E,
+		"  " .. Y .. "Walking between zones" .. E .. ": with a target in another zone, the arrow pointed straight at it, over the mountains if they were in the way (from Kargath in the Badlands to Krom'rosh in the Riverglades, for one). Now it leads to the way out of your zone that makes the shortest walk, then on through the next zone, and says so: \"Walk to Riverglades\", \"Take the tunnel to Searing Gorge\". From Kargath that's east across the Badlands and down through the gap in its southern edge.",
+		"  The ways between zones were worked out from the game's own terrain and zone borders, tunnels included (the South and North Gate passes, Dun Algaz, Blackrock Mountain, Timbermaw Hold, Talondeep Path). The walk to the way out, and from the way in to your target, is measured over the ground a moment after you set the target, and the arrow's \"then:\" time is the whole walk.",
+		"  " .. Y .. "The arrow follows the ground in your zone too" .. E .. ": where the route line on the map bends round a ridge or a lake, the arrow turns toward the next bend instead of pointing straight over it.",
+		"  " .. Y .. "Flights" .. E .. ": a flight is weighed against the walk as it really goes, so a long way round a mountain range makes flying count for more. It still only flies between flight masters you know (open a flight map once at any flight master); without the flight path at the far end, it walks you.",
+		"  Both follow Options > Guide & Routes > " .. Y .. "Follow the game's paths" .. E .. " (on), and the arrow's bends follow the route lines switch (" .. Y .. "/nq paths line" .. E .. ").",
+		"  " .. Y .. "Told when there's an update" .. E .. ": copies of NeverQuest in your guild and group now tell each other which version they are, and when someone's is newer than yours, chat says so (\"a newer version is out: 1.28.31 (you have 1.28.30)\"), once a session and at each login until you update. Switch: Options > NeverQuest > " .. Y .. "Tell me when a newer NeverQuest is out" .. E .. ", or " .. Y .. "/nq updates off" .. E .. ". It can only hear from people who have 1.28.30 or later.",
+		"  " .. Y .. "Updated while the game was running" .. E .. " (the CurseForge app does that): WoW reads an addon's list of files only when the game starts, so after a /reload the new code runs without the files it added. NeverQuest now notices and says in chat to exit the game and start it again.",
+		"  " .. Y .. "Escort quests wait for your group" .. E .. ": accepting an escort or event quest starts it (Belnistrasz begins the ritual in Razorfen Downs), and it's often offered straight after the quest before it is turned in, before the rest of the group has done that one. In a dungeon or a group, auto-accept now leaves these for you to accept when everyone's ready, and says so in chat. Solo and outside, they're taken as before.",
+		"",
 		Y .. "1.28.26" .. E,
 		"  " .. Y .. "NeverQuest in your language" .. E .. ": German, French, Spanish, Brazilian Portuguese and Russian, alongside English. The guide, tracker, arrow, XP panel, windows, settings and setup wizard are all translated.",
 		"  It follows your game's language. To pick another, use the " .. Y .. "Language" .. E .. " choice on the setup wizard's first page or at the top of Options > NeverQuest, or " .. Y .. "/nq lang de" .. E .. " (fr, es, pt, ru, en, auto).",

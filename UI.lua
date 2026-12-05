@@ -1338,6 +1338,9 @@ function UI:CreateOptions()
 	Cycle(p, L.x, L:Next(30), TR["Language:"], ns.LanguageChoices(), function() return db.language or "auto" end,
 		function(v) if v ~= (db.language or "auto") then ns.ChooseLanguage(v) end end,
 		TR["NeverQuest's own text: the guide, tracker, arrow, windows and settings. Quest, NPC, item and place names stay as your game shows them. The settings pages switch after /reload. Russian needs a game font with Cyrillic letters; if you see boxes, pick another language."])
+	Check(p, L.x, L:Next(), TR["Tell me when a newer NeverQuest is out"], function() return db.updates.enabled ~= false end,
+		function(v) db.updates.enabled = v if v then ns.Updates:Announce() end end,
+		TR["Copies of NeverQuest in your guild and group tell each other which version they are. When one is newer than yours, chat says so once a session, and at each login until you update."])
 	Heading(p, L.x, L:Next(), TR["Automation"])
 	Check(p, L.x, L:Next(), TR["Auto-accept quests"], function() return db.auto.accept end, function(v) db.auto.accept = v end)
 	Cycle(p, L.x, L:Next(30), TR["Which quests:"], { { "all", TR["Every quest"] }, { "route", TR["Only ones the route will do"] } },
@@ -1654,7 +1657,7 @@ function UI:CreateOptions()
 	Heading(g, R1.x, R1:Next(), TR["Paths"])
 	Check(g, R1.x, R1:Next(), TR["Follow the game's paths"], function() return db.nav.paths end,
 		function(v) db.nav.paths = v ns.Route:Invalidate() ns.Quests:RequestScan() end,
-		TR["Caves, buildings, tunnels and zone exits: the arrow goes to the entrance first, with the game's directions."])
+		TR["Caves, buildings, tunnels and zone exits: the arrow goes to the entrance first, with the game's directions. With the target in another zone, it leads through the ways from one zone into the next (a pass, a tunnel), and round mountains and lakes on the way."])
 	Check(g, R1.x, R1:Next(), TR["Suggest flight paths for long trips"], function() return db.nav.flights end,
 		function(v) db.nav.flights = v ns.Route.flight = nil ns.Route.plannedFor = nil ns.Route:Invalidate() end,
 		TR["Only flight masters you've discovered, and only when flying is clearly faster."])

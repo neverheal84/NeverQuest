@@ -46,6 +46,15 @@ local floor, huge = math.floor, math.huge
 
 local zones = {}              -- [uiMapID] = { w, h, cost = { [cell] = cost }, fields = { [cell] = field } } or false
 local queue = {}              -- fields being worked out, oldest first
+local reach = {}              -- [key] = { done = field, work = field }: the route between zones' own walks (Reach)
+
+-- A zone a Reach walk is kept for stays unpacked.
+local function Held(z)
+	for _, r in pairs(reach) do
+		if (r.done and r.done.z == z) or (r.work and r.work.z == z) then return true end
+	end
+	return false
+end
 local stamp, count, round = 0, 0, 0
 
 -- paused: set by the test harness, whose older sections were written against straight lines.
@@ -82,7 +91,7 @@ local function Zone(m)
 		for _, zz in pairs(zones) do if zz then n = n + 1 end end
 		if n >= MAX_ZONES then
 			for id, zz in pairs(zones) do
-				if zz and not next(zz.fields) then zones[id] = nil end
+				if zz and not next(zz.fields) and not Held(zz) then zones[id] = nil end
 			end
 		end
 		z = { w = d.w, h = d.h, sx = d.yw / CELL, sy = d.yh / CELL, yw = d.yw, yh = d.yh, fields = {},
@@ -233,6 +242,11 @@ function P:Work()
 	if not f then return false end
 	if Step(f.z, f) then
 		table.remove(queue, 1)
+		-- A walk the route between zones asked for (Reach): it takes over from the one before.
+		if f.reachKey then
+			local r = reach[f.reachKey]
+			if r and r.work == f then r.done, r.work = f, nil end
+		end
 		if #queue == 0 then
 			-- What the route was guessing at, it now knows.
 			if ns.Planner and P:Planning() then ns.Planner.dirty = true end
@@ -331,6 +345,54 @@ function P:Yards(m, x1, y1, x2, y2)
 	return n * r * CELL
 end
 
+-- The route between zones (Route.lua) needs the walk from you to each way out of your zone, and
+-- from each way into the target's zone to the target. One walk to everywhere in a zone answers
+-- each end: Reach keeps one per key ("you", "target"), apart from the planner's spots (KEEP), and
+-- starts a new one only when the spot has moved more than tol yards from the last one (you,
+-- walking): the last finished one is used meanwhile. Returns the walk when there's one for this
+-- zone, false while the first is worked out, nil where there's no ground data.
+function P:Reach(key, m, x, y, tol)
+	if not self:On() then return nil end
+	local z = Zone(m)
+	if not z then return nil end
+	local r = reach[key]
+	if not r then r = {} reach[key] = r end
+	local done = r.done and r.done.z == z and r.done or nil
+	local function Near(f)
+		if not f or f.z ~= z then return false end
+		local dx, dy = (x - f.x) * z.yw, (y - f.y) * z.yh
+		return dx * dx + dy * dy <= (tol or 0) ^ 2
+	end
+	if Near(done) or Near(r.work) then return done or false end
+	local cell = CellOf(z, x, y)
+	if not cell then return done or nil end
+	if done and done.cell == cell then return done end
+	if r.work and r.work.z == z and r.work.cell == cell then return done or false end
+	-- A new spot: what was being worked out for the old one is dropped.
+	if r.work then
+		for i, g in ipairs(queue) do if g == r.work then table.remove(queue, i) break end end
+	end
+	local dist = {}
+	for i = 1, z.w * z.h do dist[i] = huge end
+	dist[cell] = 0
+	r.work = { dist = dist, heap = { cell, 0 }, n = 1, z = z, cell = cell, x = x, y = y, reachKey = key }
+	queue[#queue + 1] = r.work
+	if not done then r.done = nil end
+	return done or false
+end
+
+-- Yards of walking from a Reach walk's spot to a point on its zone's map (rough ground counting
+-- for more, as everywhere here), or nil when there's no way inside the zone.
+function P:ReachYards(f, x, y)
+	if not f or not x or not y then return nil end
+	local z = f.z
+	-- (a way between zones sits on the zone's edge, sometimes a step past it)
+	x, y = math.min(math.max(x, 0), 0.9999), math.min(math.max(y, 0), 0.9999)
+	local d = Between(z, f.dist, x, y)
+	if not d or d >= huge then return nil end
+	return d * CELL
+end
+
 -- What walking straight from one cell to another costs, cell by cell, or nil when the straight
 -- line has no way through.
 local function Straight(z, x0, y0, x1, y1)
@@ -407,7 +469,7 @@ end
 
 -- (for the offline tools: the cell a spot stands in)
 function P:CellOf(m, x, y) local z = Zone(m) return z and CellOf(z, x, y) or nil end
-function P:Reset() zones, queue, count, round = {}, {}, 0, 0 end
+function P:Reset() zones, queue, count, round, reach = {}, {}, 0, 0, {} end
 function P:Count() return count end
 function P:Has(m) return self:On() and Zone(m) and true or false end
 -- (for the tests: what walking dead straight between two spots would cost, and what the way costs,

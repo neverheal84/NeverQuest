@@ -19,6 +19,7 @@ if [ "${1:-}" = "--bump" ]; then
 	old="$(version)"
 	new="$(echo "$old" | awk -F. '{ printf "%d.%d.%d", $1, $2, $3 + 1 }')"
 	sed -i "s/^## Version: *$old/## Version: $new/" NeverQuest.toc NeverQuest_Camelot.toc
+	sed -i "s/^ns.BUILD = \"$old\"/ns.BUILD = \"$new\"/" Core.lua
 	echo "version $old -> $new"
 fi
 
@@ -28,6 +29,7 @@ camelot="$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' NeverQuest_Camelot.toc | 
 zip="$out/NeverQuest-$v.zip"
 [ ! -e "$zip" ] || { echo "NeverQuest-$v.zip was built before. Run with --bump for a new number." >&2; exit 1; }
 grep -q "\"$v\"" Help.lua || { echo "/nq news has no entry for $v (Help.lua)" >&2; exit 1; }
+grep -q "^ns.BUILD = \"$v\"" Core.lua || { echo "Core.lua's ns.BUILD isn't $v" >&2; exit 1; }
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT

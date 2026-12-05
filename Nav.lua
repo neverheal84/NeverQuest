@@ -150,8 +150,9 @@ local function BuildZoneIndex()
 	end
 end
 
--- Read the game's map names again (tests; the names don't change while you play).
-function Nav.ForgetZones() zoneIndex = nil end
+-- Read the game's map names again, and which zone and continent each map is in (tests; none of
+-- it changes while you play).
+function Nav.ForgetZones() zoneIndex = nil wipe(continentCache) wipe(zoneCache) end
 
 -- strict: only the same name (or the same but for "The", spaces and punctuation), not the
 -- nearest-starting one.
@@ -414,6 +415,35 @@ local function WalkTo(m, x, y)
 	return P:Yards(m, px, py, x, y)
 end
 
+-- 1.28.30: the arrow pointed straight at what it led to even where the route line on the map went
+-- round a mountain or a lake. Where Paths.lua knows the ground of the zone you're in (and lines
+-- follow it, the default), it now turns toward the next corner of that same way instead: the
+-- first one more than CORNER_NEAR yards off. Worked out again every half second as you move.
+local CORNER_NEAR = 15
+local corner = {}
+function Nav.WalkCorner(m, x, y)
+	local P = ns.Paths
+	if not (P and P.Route and P:Lines() and ns.db.nav.paths) or not m then return nil end
+	if Nav.GetZoneMap(m) ~= m or not P:Has(m) then return nil end
+	local px, py = Nav.PlayerXY(m)
+	if not px then return nil end
+	local now = GetTime()
+	if corner.m ~= m or corner.x ~= x or corner.y ~= y or now - corner.t >= 0.5 then
+		P:Want(m, x, y)
+		corner.m, corner.x, corner.y, corner.t = m, x, y, now
+		corner.way = P:Route(m, px, py, x, y)
+	end
+	local way = corner.way
+	if not way or #way == 0 then return nil end
+	local w, h = C_Map.GetMapWorldSize(m)
+	if not w or w <= 0 then return nil end
+	for i = 1, #way - 1, 2 do
+		local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
+		if dx * dx + dy * dy > CORNER_NEAR * CORNER_NEAR then return way[i], way[i + 1] end
+	end
+	return nil
+end
+
 -- On foot with a mount you've ridden before: how long it'd take mounted, when that's a real saving.
 local function MountedSecs(yards, walk, onFoot)
 	local R = ns.Route
@@ -604,6 +634,14 @@ local function CreateArrow()
 			return
 		end
 
+		-- Round what's in the way: toward the next corner of the walk, where the ground is known.
+		do
+			local cx, cy = Nav.WalkCorner(aimM, aimX, aimY)
+			if cx then
+				local _, a = Nav.Vector(aimM, cx, cy)
+				if a then angle = a end
+			end
+		end
 		local facing = GetPlayerFacing()
 		if facing and not ns.IsSecret(facing) then
 			local rel = angle - facing
@@ -648,8 +686,14 @@ local function CreateArrow()
 					if after and after < math.huge then total = here + R.TALK + air + R.GroundSecs(after, nil, R.MountSpeed() or speed) end
 				end
 			elseif viaLeg then
-				local after = Nav.DistanceBetween(aimM, aimX, aimY, wp.m, wp.x, wp.y)
-				if after and after < math.huge then total = here + R.GroundSecs(after, nil, mounted and R.MountSpeed() or speed) end
+				-- On from the leg: the walk the route measured through the zones ahead, or the straight line.
+				local spd = mounted and R.MountSpeed() or speed
+				if leg.rest then
+					total = here + R.GroundSecs(leg.rest, leg.rest, spd)
+				else
+					local after = Nav.DistanceBetween(aimM, aimX, aimY, wp.m, wp.x, wp.y)
+					if after and after < math.huge then total = here + R.GroundSecs(after, nil, spd) end
+				end
 			end
 		end
 		-- Shown to the yard and to the second, so that is how often the text is rebuilt.

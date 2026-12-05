@@ -7,6 +7,11 @@ _G.NeverQuest = ns
 
 ns.name = ADDON
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.0.0"
+-- The code's own version (tools/package.sh --bump keeps it the same as the TOCs'). WoW reads an
+-- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
+-- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
+-- still says the old version. CheckBuild says so.
+ns.BUILD = "1.28.30"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -37,6 +42,7 @@ local DEFAULTS = {
 	questdb = { scan = true, notify = false, worldmap = true, minimap = true, ahead = 3, grayBelow = 6, share = true, deep = true, guild = true,
 	           bundled = true, fixes = true },  -- bundled: read QuestieDB (true) or build your own (false); fixes: note where QuestieDB is wrong
 	compat = { questie = true, questieNoted = false },   -- hide our quest giver and spawn pins while Questie runs
+	updates = { enabled = true },   -- Updates.lua: say in chat when someone's NeverQuest is newer; newest: the newest seen
 	alerts = { complete = true, sound = true, trackTurnin = false },
 	announce = { enabled = true, objectives = true, quests = true, turnins = false, attunements = true,
 	             raid = false, sharedOnly = false, links = true, tag = true },
@@ -219,6 +225,16 @@ end
 -- rest of the file that asked from loading. It's noted instead (/nq report lists them), and
 -- that handler simply never runs.
 ns.unknownEvents = {}
+-- Updated while the game was running: the TOC (and so its list of files) is the old one until the
+-- game restarts, so say to restart. (1.0.0: no TOC version to compare, as in the test harness.)
+function ns.CheckBuild()
+	if ns.version == ns.BUILD or ns.version == "1.0.0" then return false end
+	ns.After(5, function()
+		ns.Print(ns.Lf("NeverQuest was updated to %s while the game was running. Exit the game and start it again so all of it loads: a /reload doesn't load new files.", ns.BUILD))
+	end)
+	return true
+end
+
 function ns:RegisterEvent(event, fn)
 	if not eventHandlers[event] then
 		eventHandlers[event] = {}
@@ -427,6 +443,7 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
 	-- the library off asked for NeverQuest's own data only, so they keep that.
 	if ns.db.questdb.library == false then ns.db.questdb.bundled = false end
 	ns.db.questdb.library, ns.db.questdb.lookups = nil, nil
+	ns.CheckBuild()
 	-- After an update: one line pointing at what changed.
 	if ns.db.lastVersion ~= ns.version then
 		if ns.db.lastVersion or not ns.freshInstall then

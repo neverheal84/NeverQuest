@@ -625,6 +625,16 @@ function L:ClassOrProfession(questID)
 	return (ns.Num(Field("Quest", questID, "requiredSpecialization")) or 0) > 0
 end
 
+-- QuestieDB's party-accept flag (questFlags bit 2) for a quest: escort and event quests, whose
+-- start the game offers the whole group ("X has started ... Do you want to join?") because
+-- accepting one starts it: the escort sets off, the ritual begins. Read when asked.
+function L:IsEscort(questID)
+	questID = ns.Num(questID)
+	if not questID or not self:Get() then return false end
+	local flags = ns.Num(Field("Quest", questID, "questFlags"))
+	return flags ~= nil and math.floor(flags / 2) % 2 == 1
+end
+
 -- QuestieDB's raid flag (questFlags bit 64) for a quest. Read when asked, not kept in the layer.
 function L:IsRaid(questID)
 	questID = ns.Num(questID)

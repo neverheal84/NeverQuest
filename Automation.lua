@@ -23,6 +23,17 @@ local function Wanted(questID, title)
 end
 A.Wanted = Wanted
 
+-- An escort or event quest starts the moment it's accepted (Belnistrasz begins the ritual in
+-- Razorfen Downs). In a dungeon or a group the others may not have done the quest before it yet
+-- (it's often offered straight after that one is turned in), so auto-accept leaves it for you to
+-- accept when everyone's ready. Solo and outside, it's taken as any other.
+local held = {}   -- [questID] = when chat last said it was left
+function A.HoldEscort(questID)
+	local inside, kind = IsInInstance()
+	if not ((inside and (kind == "party" or kind == "raid")) or IsInGroup()) then return false end
+	return ns.Library and ns.Library:IsEscort(questID) or false
+end
+
 ---------------------------------------------------------------------------
 -- Quest dialog
 ---------------------------------------------------------------------------
@@ -34,7 +45,16 @@ ns:RegisterEvent("QUEST_DETAIL", function(_, questStartItemID)
 	if not questID or questID == 0 then return end
 	if QuestFlagsPVP and QuestFlagsPVP() then return end            -- PvP quests need a confirmation
 	if cfg.skipGray and IsGray(questID) then return end
-	if not Wanted(questID, GetTitleText and GetTitleText()) then return end
+	local title = GetTitleText and GetTitleText()
+	if not Wanted(questID, title) then return end
+	if A.HoldEscort(questID) then
+		if not held[questID] or GetTime() - held[questID] > 60 then
+			held[questID] = GetTime()
+			title = (type(title) == "string" and title ~= "" and not ns.IsSecret(title)) and title or (ns.SafeCall(C_QuestLog.GetTitleForQuestID, questID) or TR["this quest"])
+			ns.Print(ns.Lf("%s: not accepted for you, as accepting it starts the escort or event. Accept it yourself when your group is ready.", title))
+		end
+		return
+	end
 	if QuestGetAutoAccept() then
 		if QuestIsFromAreaTrigger and QuestIsFromAreaTrigger() then return end
 		AcknowledgeAutoAcceptQuest()

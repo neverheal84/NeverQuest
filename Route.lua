@@ -6,6 +6,7 @@
 --   2. the game's own route: quest waypoints for quests, or the route Blizzard computes for
 --      the tracked map pin (NeverQuest places that pin for non-quest targets)
 --   3. a map link (cave, building or zone entrance) leading to the target's map
+--   4. the way out of your zone toward the target's (Data/Crossings.lua), when it's in another zone
 -- With no leg, the arrow points straight at the target.
 
 local ADDON, ns = ...
@@ -263,12 +264,253 @@ function R.PlanFlight(t)
 	if not from or not to or from.id == to.id then return nil end
 	local hop = ns.Nav.DistanceBetween(from.m, from.x, from.y, to.m, to.x, to.y)
 	local speed = math.max(7, R.speed)
-	local walkTime = direct / speed
+	-- The walk as it really goes when the ways between zones are known (round a mountain range,
+	-- say), else the straight line.
+	local walk = R:GroundYards(t)
+	local walkTime = math.max(direct, walk or 0) / speed
 	local air = R.FlightSecs(from.name, to.name, hop) or (hop / FLY_SPEED + FLY_OVERHEAD - TALK)
 	local flyTime = toFrom / speed + TALK + air + toTarget / speed
 	if flyTime < walkTime * 0.75 and walkTime - flyTime > 30 then
 		return { from = from, to = to, hop = hop, saves = walkTime - flyTime }
 	end
+end
+
+---------------------------------------------------------------------------
+-- Walking between zones
+---------------------------------------------------------------------------
+-- 1.28.30: with the target in another zone, and no flight, game route or map link to follow, the
+-- arrow pointed straight at it: over the mountains from Kargath to the Riverglades, though the way
+-- is east through the Badlands and down through the gap in its southern edge. Data/Crossings.lua
+-- has every way from one zone into the next (open ground or a tunnel) and the walk between every
+-- two ways of a zone. The arrow now leads to the way out of your zone that makes the shortest
+-- walk, then on through the next zone's, to the target. The walk from you to each way out, and
+-- from each way into the target's zone to the target, is measured over the ground (Paths.lua's
+-- Reach) once it's ready, a moment after the target or your zone changes; until then a straight
+-- line plus a bit. No way known (an island, a city's inside), no leg: straight at it as before.
+local ARRIVE = 30            -- yards from a way across: on to what comes after it
+local REACH_YOU = 100        -- yards you walk before the walk from you is measured again
+local TUNNEL_SIDE = 1.3      -- inside a tunnel: within this much of its length from both ends, head for the far end
+-- A city's inside has no ground data: its zone outside stands in for it.
+local CITY = { [1453] = 1429, [1454] = 1411, [1455] = 1426, [1456] = 1412, [1457] = 1438, [1458] = 1420 }
+
+local ground   -- ns.Crossings unpacked on first use: { nodes = { [id] = node }, byZone = { [zone] = { ids, d } } }
+
+-- Each way across has two ends, one in each zone: nodes 2i - 1 and 2i, each knowing the other.
+local function Ground()
+	if ground ~= nil then return ground or nil end
+	local C = ns.Crossings
+	if not (C and C.gates and C.walks) then ground = false return nil end
+	local nodes, byZone, g = {}, {}, C.gates
+	for i = 0, #g / 7 - 1 do
+		local b, len = i * 7, g[i * 7 + 7]
+		local a = { id = 2 * i + 1, other = 2 * i + 2, zone = g[b + 1], x = g[b + 2] / 100, y = g[b + 3] / 100, len = len }
+		local o = { id = 2 * i + 2, other = 2 * i + 1, zone = g[b + 4], x = g[b + 5] / 100, y = g[b + 6] / 100, len = len }
+		nodes[a.id], nodes[o.id] = a, o
+	end
+	for zone, w in pairs(C.walks) do
+		local ids, tri, d = {}, w[2], {}
+		for k, gi in ipairs(w[1]) do
+			local a = nodes[2 * gi - 1]
+			ids[k] = (a and a.zone == zone) and a.id or 2 * gi
+			d[k] = {}
+		end
+		local t = 0
+		for i = 1, #ids do
+			for j = i + 1, #ids do
+				t = t + 1
+				local v = tri[t]
+				v = (v and v >= 0) and v * 10 or nil
+				d[i][j], d[j][i] = v, v
+			end
+		end
+		for k, id in ipairs(ids) do if nodes[id] then nodes[id].k = k end end
+		byZone[zone] = { ids = ids, d = d }
+	end
+	ground = { nodes = nodes, byZone = byZone }
+	return ground
+end
+R.Ground = Ground
+
+-- A zone the crossings know for a map (a cave's or building's zone; a city's outside), and the point
+-- in that zone's coordinates.
+local function GroundZone(G, m, x, y)
+	local z = ns.Nav.GetZoneMap(m)
+	if not G.byZone[z] and CITY[z] then z = CITY[z] end
+	if not G.byZone[z] then return nil end
+	if z ~= m then
+		x, y = ns.Nav.TranslatePoint(m, x, y, z)
+		if not x then return nil end
+	end
+	return z, x, y
+end
+
+-- Yards from a point to each way of its zone: walked when Paths.lua has measured it (key: which
+-- Reach walk), else straight plus a bit. The second return is true when walked.
+local function Ends(G, zone, x, y, key, tol)
+	local P = ns.Paths
+	local f = P and P.Reach and P:Reach(key, zone, x, y, tol)
+	local ids, out, walked = G.byZone[zone].ids, {}, false
+	if f then
+		for _, id in ipairs(ids) do
+			local n = G.nodes[id]
+			local v = P:ReachYards(f, n.x, n.y)
+			out[id] = v
+			if v then walked = true end
+		end
+	end
+	if not walked then
+		for _, id in ipairs(ids) do
+			local n = G.nodes[id]
+			local d = ns.Nav.DistanceBetween(zone, x, y, zone, n.x, n.y)
+			out[id] = d < math.huge and d * DETOUR or nil
+		end
+	end
+	return out, walked
+end
+
+-- Back from the target over the ways: how far each way's end is from the target, walking, and
+-- what comes next from it on the way there (nil: the target).
+local function Toward(G, ends)
+	local dist, nxt, done = {}, {}, {}
+	local heap, n = {}, 0
+	local function Push(id, d)
+		n = n + 1
+		local i = n
+		while i > 1 do
+			local p = math.floor(i / 2)
+			if heap[p][2] <= d then break end
+			heap[i] = heap[p]
+			i = p
+		end
+		heap[i] = { id, d }
+	end
+	local function Pop()
+		local top, last = heap[1], heap[n]
+		heap[n] = nil
+		n = n - 1
+		local i = 1
+		while true do
+			local c = i * 2
+			if c > n then break end
+			if c < n and heap[c + 1][2] < heap[c][2] then c = c + 1 end
+			if heap[c][2] >= last[2] then break end
+			heap[i] = heap[c]
+			i = c
+		end
+		if n > 0 then heap[i] = last end
+		return top[1], top[2]
+	end
+	local function Relax(id, d, from)
+		if not done[id] and (not dist[id] or d < dist[id]) then dist[id], nxt[id] = d, from Push(id, d) end
+	end
+	for id, d in pairs(ends) do Relax(id, d, nil) end
+	while n > 0 do
+		local u, d = Pop()
+		if not done[u] and d <= dist[u] then
+			done[u] = true
+			local node = G.nodes[u]
+			Relax(node.other, d + node.len, u)                    -- across the way (a tunnel's length on)
+			local z = G.byZone[node.zone]
+			local row = node.k and z.d[node.k]
+			if row then
+				for k, id in ipairs(z.ids) do
+					local v = row[k]
+					if v then Relax(id, d + v, u) end           -- to another way of the same zone
+				end
+			end
+		end
+	end
+	return dist, nxt
+end
+
+local function GroundKey(t)
+	return t and (t.key or string.format("%d:%.4f:%.4f", t.m or 0, t.x or 0, t.y or 0)) or nil
+end
+
+-- The walk to the target through the ways between zones, from where you stand: nil when you're in
+-- the target's zone, either zone has no ways, or no way leads there. Otherwise
+-- { total = yards, seq = { the ways' ends in order, starting with the way out of your zone } }.
+function R:GroundPlan(t)
+	-- (ns.Paths.paused: the test harness, whose older sections were written against straight lines)
+	if not t or not t.m or not ns.db.nav.paths or (ns.Paths and ns.Paths.paused) then return nil end
+	local G = Ground()
+	if not G then return nil end
+	local m = C_Map.GetBestMapForUnit("player")
+	local px, py = ns.Nav.PlayerXY(m)
+	if not px then return nil end
+	local pz, tz, tx, ty
+	pz, px, py = GroundZone(G, m, px, py)
+	tz, tx, ty = GroundZone(G, t.m, t.x, t.y)
+	if not pz or not tz or pz == tz then return nil end
+	-- From the target: worked out again only when the target or how its end was measured changes.
+	local ends, walked = Ends(G, tz, tx, ty, "target", 5)
+	local key = GroundKey(t) .. (walked and ":w" or ":s")
+	local back = self.groundBack
+	if not back or back.key ~= key then
+		local dist, nxt = Toward(G, ends)
+		back = { key = key, dist = dist, nxt = nxt }
+		self.groundBack = back
+	end
+	local starts = Ends(G, pz, px, py, "you", REACH_YOU)
+	local best, bestT, inside
+	for _, id in ipairs(G.byZone[pz].ids) do
+		local node = G.nodes[id]
+		local rest = back.dist[node.other]
+		local s = starts[id]
+		if rest and s then
+			local tot = s + node.len + rest
+			if not bestT or tot < bestT then best, bestT, inside = node, tot, false end
+			-- Inside a tunnel (between its two ends, near enough the line between them): on to the far end.
+			if node.len > 0 then
+				local o = G.nodes[node.other]
+				local span = ns.Nav.DistanceBetween(node.zone, node.x, node.y, o.zone, o.x, o.y)
+				local a = ns.Nav.DistanceBetween(pz, px, py, node.zone, node.x, node.y)
+				local b = ns.Nav.DistanceBetween(pz, px, py, o.zone, o.x, o.y)
+				if span < math.huge and a + b <= span * TUNNEL_SIDE then
+					local via = b * DETOUR + rest
+					if via < bestT then best, bestT, inside = node, via, true end
+				end
+			end
+		end
+	end
+	if not best then return nil end
+	local seq = { best }
+	local u = best.other
+	while u and #seq < 40 do
+		seq[#seq + 1] = G.nodes[u]
+		u = back.nxt[u]
+	end
+	return { total = bestT, seq = seq, inside = inside, pz = pz, tz = tz, dist = back.dist }
+end
+
+-- Walking yards to the target through the ways between zones, or nil (the flight planner's measure).
+function R:GroundYards(t)
+	local plan = self:GroundPlan(t)
+	return plan and plan.total or nil
+end
+
+-- The arrow's next leg through the ways between zones, or nil.
+function R:GroundLeg(t)
+	local plan = self:GroundPlan(t)
+	if not plan then return nil end
+	local seq, i = plan.seq, plan.inside and 2 or 1
+	-- At a way across already (its far end too, for open ground): on to what comes after it.
+	while seq[i] do
+		local d = ns.Nav.Distance(seq[i].zone, seq[i].x, seq[i].y)
+		if not d or d > ARRIVE then break end
+		i = i + 1
+	end
+	local aim = seq[i]
+	if not aim then return nil end
+	-- Named for the zone it leads into: the first end past it in another zone than yours.
+	local into = aim.zone
+	for j = i, #seq do
+		if seq[j].zone ~= plan.pz then into = seq[j].zone break end
+	end
+	local tunnel = aim.len > 0
+	local rest = (i == 1) and (aim.len + (plan.dist[aim.other] or 0)) or plan.dist[aim.id]
+	return { m = aim.zone, x = aim.x, y = aim.y, kind = "walk", rest = rest,
+		text = tunnel and ns.Lf("Take the tunnel to %s", ns.Nav.MapName(into)) or ns.Lf("Walk to %s", ns.Nav.MapName(into)) }
 end
 
 ---------------------------------------------------------------------------
@@ -366,7 +608,7 @@ function R:Compute(t)
 	end
 	-- A waypoint at the target itself still carries useful directions ("Take the tunnel...").
 	if leg and (not SameSpot(leg, t) or leg.text) then return leg end
-	return R.LinkLeg(t.m)
+	return R.LinkLeg(t.m) or self:GroundLeg(t)
 end
 
 -- Cached for half a second; events that change routes clear the cache.
