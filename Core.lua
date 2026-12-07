@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.28.35"
+ns.BUILD = "1.29.2"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -41,6 +41,7 @@ local DEFAULTS = {
 	travel = { flightPaths = true, hearth = true, hearthButton = true, hearthMinYards = 1500, setHearth = true },
 	questdb = { scan = true, notify = false, worldmap = true, minimap = true, ahead = 3, grayBelow = 6, share = true, deep = true, guild = true,
 	           bundled = true, fixes = true },  -- bundled: read QuestieDB (true) or build your own (false); fixes: note where QuestieDB is wrong
+	darkmoon = { remind = true, need = {} },  -- (1.29.2) Darkmoon.lua: the login reminder; need: how many each Faire quest takes, from its quest window; seen: where the Faire was seen
 	compat = { questie = true, questieNoted = false },   -- hide our quest giver and spawn pins while Questie runs
 	updates = { enabled = true },   -- Updates.lua: say in chat when someone's NeverQuest is newer; newest: the newest seen
 	alerts = { complete = true, sound = true, trackTurnin = false },
@@ -98,6 +99,7 @@ local CHAR_DEFAULTS = {
 	trackerHidden = {},                      -- quests hidden from the NeverQuest tracker
 	trackerPinned = {},                      -- quests pinned to its top
 	trackerZones = {},                       -- [zone] = true collapsed / false expanded
+	logSeen = {},                            -- (1.29.2) [quest] = { t, l, z } quests last seen in your log, for when a header hides them
 	trackerUntracked = {},                   -- quests NeverQuest untracked in Blizzard's list, to give back
 	cvarBackup = {},                         -- the player's own auto-watch settings, to hand back when we stop hiding
 	attune = {},                             -- [attunement] = { follow, turned, ticks, unticks }

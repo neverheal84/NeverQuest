@@ -483,6 +483,66 @@ function R:GroundPlan(t)
 	return { total = bestT, seq = seq, inside = inside, pz = pz, tz = tz, dist = back.dist }
 end
 
+-- (1.29.2) The ways between zones from one spot to another, neither of them where you stand (two
+-- stops of the route): the ends to walk through, in order, as { { m, x, y } ... }, or nil when
+-- both are in one zone or no way is known. So the route line on the maps leaves a zone by its way
+-- out, as the arrow does, instead of going straight over the mountains to a stop in the next zone.
+-- Measured on foot where Paths.lua has the walk to a spot, else straight plus a bit; kept a few
+-- seconds, since the maps ask on every redraw.
+local betweenCache, BETWEEN_KEEP = {}, 5
+function R:GroundBetween(am, ax, ay, bm, bx, by)
+	if not (am and ax and bm and bx) or not ns.db.nav.paths or (ns.Paths and ns.Paths.paused) then return nil end
+	local G = Ground()
+	if not G then return nil end
+	local key = string.format("%d:%.4f:%.4f>%d:%.4f:%.4f", am, ax, ay, bm, bx, by)
+	local now = GetTime()
+	local hit = betweenCache[key]
+	if hit and now - hit.t < BETWEEN_KEEP then return hit.v or nil end
+	local az, bz
+	az, ax, ay = GroundZone(G, am, ax, ay)
+	bz, bx, by = GroundZone(G, bm, bx, by)
+	local out
+	if az and bz and az ~= bz then
+		local P = ns.Paths
+		local function Ends2(zone, x, y)
+			local e = {}
+			for _, id in ipairs(G.byZone[zone].ids) do
+				local n = G.nodes[id]
+				local v = P and P.Yards and P:Yards(zone, n.x, n.y, x, y)
+				if not v then
+					local d = ns.Nav.DistanceBetween(zone, x, y, zone, n.x, n.y)
+					v = d < math.huge and d * DETOUR or nil
+				end
+				e[id] = v
+			end
+			return e
+		end
+		local dist, nxt = Toward(G, Ends2(bz, bx, by))
+		local starts = Ends2(az, ax, ay)
+		local best, bestT
+		for _, id in ipairs(G.byZone[az].ids) do
+			local node = G.nodes[id]
+			local rest, s = dist[node.other], starts[id]
+			if rest and s and (not bestT or s + node.len + rest < bestT) then best, bestT = node, s + node.len + rest end
+		end
+		if best then
+			out = {}
+			local u, n = best.id, 0
+			while u and n < 40 do
+				local node = G.nodes[u]
+				out[#out + 1] = { m = node.zone, x = node.x, y = node.y }
+				u = (n == 0) and best.other or nxt[u]
+				n = n + 1
+			end
+		end
+	end
+	-- (a few hundred pairs at most in a session; dropped wholesale past that)
+	local size = 0
+	for _ in pairs(betweenCache) do size = size + 1 if size > 300 then betweenCache = {} break end end
+	betweenCache[key] = { t = now, v = out or false }
+	return out
+end
+
 -- Walking yards to the target through the ways between zones, or nil (the flight planner's measure).
 function R:GroundYards(t)
 	local plan = self:GroundPlan(t)

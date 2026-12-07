@@ -78,6 +78,8 @@ local function Unpack(s, f)
 end
 local EDGE = {}
 for k = 0, 25 do EDGE[string.char(97 + k)] = 2 ^ ((k - 4) / 4) end
+-- (1.29.2) A to Z go on past z for the dearest walks (lava, a long scramble): 2^(22/4) .. 2^(47/4)
+for k = 0, 25 do EDGE[string.char(65 + k)] = 2 ^ ((k + 22) / 4) end
 local function Cost(ch) return COST[ch] end
 local function Edge(ch) return EDGE[ch] end
 

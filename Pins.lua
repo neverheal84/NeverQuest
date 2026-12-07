@@ -380,6 +380,21 @@ function P:RouteStops()
 	end
 	-- (a target that isn't one of the steps, like a quest giver you shift+clicked, has its own pin)
 	if aim then table.insert(out, head, aimed or { m = aim.m, x = aim.x, y = aim.y, target = aim }) end
+	-- (1.29.2) From a stop to the next one in another zone, the line goes through the ways between
+	-- the zones (Route.lua), as the arrow does, not straight over the mountains: points with no pin.
+	-- (straight lines asked for, /nq paths line: straight from stop to stop)
+	if ns.Route.GroundBetween and ns.Paths and ns.Paths:Lines() then
+		for i = #out - 1, 1, -1 do
+			local a, b = out[i], out[i + 1]
+			local via = ns.Route:GroundBetween(a.m, a.x, a.y, b.m, b.x, b.y)
+			for k = #(via or {}), 1, -1 do
+				local v = via[k]
+				-- (a way's end at the stop itself, like the leg the arrow is on, isn't a point of its own)
+				local d = ns.Nav.DistanceBetween(a.m, a.x, a.y, v.m, v.x, v.y)
+				if not (d and d < 15) then table.insert(out, i + 1, { m = v.m, x = v.x, y = v.y, via = true }) end
+			end
+		end
+	end
 	return out, steps
 end
 

@@ -283,7 +283,7 @@ local function Placeless(e)
 	return { t = e.t, l = e.l, f = e.f, c = e.c, z = e.z, zm = e.zm, s = e.s, o = e.o, n = e.n,
 		rl = e.rl, pre = e.pre, any = e.any, bar = e.bar, shut = e.shut, twins = e.twins, again = e.again,
 		skill = e.skill, xl = e.xl, parent = e.parent, spell = e.spell, rep = e.rep, repMax = e.repMax,
-		untilDone = e.untilDone, startsWith = e.startsWith, pausedBy = e.pausedBy, lib = e.lib, fixed = true }
+		untilDone = e.untilDone, startsWith = e.startsWith, pausedBy = e.pausedBy, ev = e.ev, lib = e.lib, fixed = true }
 end
 
 local function Borrow(qid, q)
@@ -304,7 +304,7 @@ local function Borrow(qid, q)
 		rl = known.rl, pre = known.pre, any = known.any, bar = known.bar, shut = known.shut, twins = known.twins,
 		again = known.again, skill = known.skill, xl = known.xl, parent = known.parent, spell = known.spell,
 		rep = known.rep, repMax = known.repMax, untilDone = known.untilDone, startsWith = known.startsWith,
-		pausedBy = known.pausedBy, m = s.m, x = s.x, y = s.y, lib = true }
+		pausedBy = known.pausedBy, ev = known.ev, m = s.m, x = s.x, y = s.y, lib = true }
 end
 
 function D:Get(qid)
@@ -872,7 +872,7 @@ function D:Count()
 end
 
 -- "done", "log", "available" (the game offers it now), "later" (level), "other" (seen by your
--- other characters only), or "unknown".
+-- other characters only), "event" (a holiday's quest, out of season), or "unknown".
 function D:Status(qid, q)
 	q = q or self:Get(qid)
 	if ns.SafeCall(C_QuestLog.IsQuestFlaggedCompleted, qid) == true then return "done" end
@@ -908,6 +908,8 @@ function D:Status(qid, q)
 		-- to go and find either.
 		if r.again then return "repeat" end
 	end
+	-- (1.29.2) A holiday's quest outside the holiday: its giver isn't there.
+	if r.ev and ns.Library and ns.Library.InSeason and not ns.Library.InSeason(r.ev) then return "event" end
 	-- Then: this character's race or class can never take it, a level it asks for, and
 	-- quests that have to be done first.
 	if r.bar then return r.bar end
@@ -982,6 +984,7 @@ end
 local STATUS_TEXT = {
 	done = "|cff808080done|r", log = "|cff66ccffin your log|r", available = "|cff33ff33available|r",
 	later = "|cffff9933later|r", other = "|cffccccccseen by your other characters|r", faction = "|cffff6666other faction|r",
+	event = "|cffccccccholiday, not on now|r",
 	unknown = "",
 }
 

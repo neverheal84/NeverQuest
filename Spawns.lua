@@ -425,25 +425,46 @@ function S:Refresh()
 	Changed()
 end
 
-local function AddRef(idx, ent, qid, i)
+local function AddRef(idx, ent, qid, i, noStop)
 	for _, r in ipairs(ent.refs) do
 		if r.q == qid and r.i == i then return end
 	end
-	table.insert(ent.refs, { q = qid, i = i })
+	-- (noStop, 1.29.2: a step the quest log doesn't list, drawn but never the quest's stop)
+	table.insert(ent.refs, { q = qid, i = i, noStop = noStop })
 end
 
 -- Which of a quest's objectives a name from QuestieDB belongs to: index, finished. Matched by
 -- name ("Kobold Vermin", "Candle"); a quest with one objective takes it whatever the name. No
 -- match: nil, false (drawn for the quest as a whole while it is open).
-function S.MatchObjective(q, name)
+-- (1.29.2) nth: which of several objectives with the same name this is, the nth such line in the
+-- log; alt: a second name to try (the mob's or object's own, when the objective's text isn't there).
+function S.MatchObjective(q, name, nth, alt)
 	local names = q and q.names or {}
-	local k = type(name) == "string" and Key(name) or nil
-	if k then
-		for i, nm in pairs(names) do
-			if nm.key == k then return i, nm.finished end
-		end
-		for i, nm in pairs(names) do
-			if nm.key and (nm.key:find(k, 1, true) or k:find(nm.key, 1, true)) then return i, nm.finished end
+	for pass = 1, 2 do
+		local nm0 = pass == 1 and name or alt
+		local k = type(nm0) == "string" and Key(nm0) or nil
+		if k then
+			local seen = 0
+			local first
+			for i = 1, #names do
+				local nm = names[i]
+				if nm and nm.key == k then
+					seen = seen + 1
+					first = first or i
+					if not nth or seen == nth then return i, nm.finished end
+				end
+			end
+			if first then return first, names[first].finished end
+			seen = 0
+			for i = 1, #names do
+				local nm = names[i]
+				if nm and nm.key and (nm.key:find(k, 1, true) or k:find(nm.key, 1, true)) then
+					seen = seen + 1
+					first = first or i
+					if not nth or seen == nth then return i, nm.finished end
+				end
+			end
+			if first then return first, names[first].finished end
 		end
 	end
 	if #names == 1 then return 1, names[1].finished end
@@ -528,7 +549,9 @@ function S:Index()
 		local libEnts = {}
 		for qid, q in pairs(idx.quests) do
 			for _, o in ipairs(ns.Library:ObjectiveSpawns(qid) or {}) do
-				local i, done = S.MatchObjective(q, o.match)
+				local i, done = S.MatchObjective(q, o.match, o.nth, o.alt)
+				-- (1.29.2) an item the quest needs: only while you're short of it
+				if o.need and not ns.Library.StillShort(o.need, o.needCount) then done = true end
 				local learned = (o.kind == "npc" and byRec[npcs[Key(o.name)] or false])
 					or (o.kind == "obj" and i and data.objs[qid] and data.objs[qid][i] and byRec[data.objs[qid][i]])
 				if not done and not learned then
@@ -542,7 +565,7 @@ function S:Index()
 							table.insert(idx.lib, { m = s.m, x = s.x, y = s.y, w = 0, ent = ent, lib = true, few = #o.pts <= FEW_POINTS })
 						end
 					end
-					AddRef(idx, ent, qid, i)
+					AddRef(idx, ent, qid, i, o.noStop)
 				end
 			end
 		end
@@ -625,7 +648,7 @@ function S:RoughFor(questID)
 	local best, bestD, first
 	for _, p in ipairs(self:Index().lib) do
 		local mine = false
-		for _, r in ipairs(p.ent.refs) do if r.q == questID then mine = true break end end
+		for _, r in ipairs(p.ent.refs) do if r.q == questID and not r.noStop then mine = true break end end
 		if mine then
 			first = first or p
 			local d = ns.Nav.Distance(p.m, p.x, p.y)

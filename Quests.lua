@@ -153,6 +153,37 @@ function Q:Scan()
 	CollectPositions(playerMap, positions)
 	if zoneMap ~= playerMap then CollectPositions(zoneMap, positions) end
 
+	-- What the game says of a quest by its number, whether or not its line in the log is showing.
+	local function Fill(e)
+		local qid = e.questID
+		e.complete = Bool(C_QuestLog.IsComplete(qid) or C_QuestLog.ReadyForTurnIn(qid))
+		e.failed = Bool(C_QuestLog.IsFailed(qid))
+		e.trivial = Bool(C_QuestLog.IsQuestTrivial(qid))
+		e.elite = Bool(C_QuestLog.IsEliteQuest and C_QuestLog.IsEliteQuest(qid))
+		e.xp = ns.Num(GetQuestLogRewardXP(qid))
+		local count
+		e.progress, e.objective, e.mob, count, e.objType = ObjectiveSummary(qid, e.complete)
+		e.noObjectives = count == 0   -- "find the place" quests: the text is the only guide
+		local p = positions[qid]
+		-- Not on the maps around you: ask the game which map the quest points to (for a
+		-- finished quest, where it's handed in) and read its marker there.
+		if not p and GetQuestUiMapID then
+			local qm = ns.Num(ns.SafeCall(GetQuestUiMapID, qid, true))
+			if qm and qm ~= 0 and not scannedMaps[qm] then
+				scannedMaps[qm] = true
+				CollectPositions(qm, positions)
+			end
+			p = positions[qid]
+		end
+		if not p then
+			local m, x, y = C_QuestLog.GetNextWaypoint(qid)
+			if m and ns.Num(x) and ns.Num(y) then p = { m = m, x = x, y = y, waypoint = true } end
+		end
+		e.pos, e.nativePos = p, p or false
+	end
+
+	local prev = self.lastByID or {}
+	local seen = ns.char and ns.char.logSeen
 	local header
 	for i = 1, C_QuestLog.GetNumQuestLogEntries() do
 		local info = C_QuestLog.GetInfo(i)
@@ -161,48 +192,60 @@ function Q:Scan()
 				header = info.title
 			elseif not info.isHidden and info.questID and info.questID > 0 then
 				local qid = info.questID
-				local complete = Bool(C_QuestLog.IsComplete(qid) or C_QuestLog.ReadyForTurnIn(qid))
 				local e = {
 					questID = qid,
 					title = info.title or C_QuestLog.GetTitleForQuestID(qid) or ns.Lf("Quest %s", qid),
 					level = info.difficultyLevel or info.level,
 					zone = header,
-					complete = complete,
-					failed = Bool(C_QuestLog.IsFailed(qid)),
-					trivial = Bool(C_QuestLog.IsQuestTrivial(qid)),
-					elite = Bool(C_QuestLog.IsEliteQuest and C_QuestLog.IsEliteQuest(qid)),
 					group = (info.suggestedGroup or 0) > 1 and info.suggestedGroup or nil,
-					xp = ns.Num(GetQuestLogRewardXP(qid)),
 				}
-				local count
-				e.progress, e.objective, e.mob, count, e.objType = ObjectiveSummary(qid, complete)
-				e.noObjectives = count == 0   -- "find the place" quests: the text is the only guide
+				Fill(e)
 				e.logIndex = i
 				local link, icon, charges, showWhenComplete = GetQuestLogSpecialItemInfo(i)
-				if link and not ns.IsSecret(link) and (not complete or showWhenComplete) then
-					e.item = { link = link, icon = icon, charges = ns.Num(charges), id = tonumber(link:match("item:(%d+)")) }
+				if link and not ns.IsSecret(link) and (not e.complete or showWhenComplete) then
+					e.item = { link = link, icon = icon, charges = ns.Num(charges), id = tonumber(link:match("item:(%d+)")), showWhenComplete = showWhenComplete and true or nil }
 				end
-				local p = positions[qid]
-				-- Not on the maps around you: ask the game which map the quest points to (for a
-				-- finished quest, where it's handed in) and read its marker there.
-				if not p and GetQuestUiMapID then
-					local qm = ns.Num(ns.SafeCall(GetQuestUiMapID, qid, true))
-					if qm and qm ~= 0 and not scannedMaps[qm] then
-						scannedMaps[qm] = true
-						CollectPositions(qm, positions)
-					end
-					p = positions[qid]
-				end
-				if not p then
-					local m, x, y = C_QuestLog.GetNextWaypoint(qid)
-					if m and ns.Num(x) and ns.Num(y) then p = { m = m, x = x, y = y, waypoint = true } end
-				end
-				e.pos, e.nativePos = p, p or false
 				table.insert(self.log, e)
 				self.byID[qid] = e
+				if seen then
+					local s = seen[qid]
+					if not s or s.t ~= e.title or s.l ~= e.level or s.z ~= header then seen[qid] = { t = e.title, l = e.level, z = header } end
+				end
 			end
 		end
 	end
+
+	-- (1.29.2) The classic quest log leaves out the quests under a header you've collapsed, so they'd
+	-- drop off the guide, the arrow and the maps. A quest that was in the log before (this session,
+	-- or last time you played: logSeen) and that the game says you're still on is kept, from what the
+	-- game tells by its number. Anything you're no longer on is forgotten.
+	local maybe = {}
+	for qid in pairs(prev) do maybe[qid] = true end
+	if seen then for qid in pairs(seen) do maybe[qid] = true end end
+	for qid in pairs(maybe) do
+		if not self.byID[qid] then
+			if ns.SafeCall(C_QuestLog.IsOnQuest, qid) == true then
+				local was, s = prev[qid], seen and seen[qid] or {}
+				local e = {
+					questID = qid,
+					title = (was and was.title) or s.t or C_QuestLog.GetTitleForQuestID(qid) or ns.Lf("Quest %s", qid),
+					level = (was and was.level) or s.l,
+					zone = (was and was.zone) or s.z,
+					group = was and was.group,
+					item = was and was.item,
+					underHeader = true,
+				}
+				Fill(e)
+				if e.complete and e.item and not e.item.showWhenComplete then e.item = nil end
+				table.insert(self.log, e)
+				self.byID[qid] = e
+			elseif seen then
+				seen[qid] = nil
+			end
+		end
+	end
+	self.lastByID = {}
+	for qid, e in pairs(self.byID) do self.lastByID[qid] = e end
 
 	-- Known spawn spots need the whole log, so paths are worked out once it's built.
 	if ns.Spawns then ns.Spawns:Invalidate() end
@@ -678,6 +721,9 @@ local textInfo = {}
 local function TextInfo(e)
 	local qid = e.questID
 	local info = textInfo[qid]
+	-- (1.29.2) A quest under a collapsed header has no line to read: with none, the game would read
+	-- whichever quest is selected in the log, and that's another quest's text.
+	if not e.logIndex then return info or {} end
 	if not info then
 		info = {}
 		local ok, _, objectives = pcall(GetQuestLogQuestText, e.logIndex)
@@ -862,19 +908,35 @@ end)
 
 -- (1.28.35) Looting what a quest needs first (Library.FIRST, the key through the fire) moves its
 -- stop on to the objective; it isn't a quest item, so the quest log doesn't change.
-local firstHave = {}
+-- (1.29.2) The same for the items QuestieDB says a quest needs (Library:Needs): their places come
+-- off the maps once you have enough, and back when you've used them.
+local firstHave, needSig = {}, nil
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 	local L = ns.Library
 	if not (L and L.FIRST and L.ItemCount) then return end
+	local rescan, respawn = false, false
 	for qid, f in pairs(L.FIRST) do
 		if Q.byID[qid] then
-			local have = (L.ItemCount(f.item) or 0) > 0
+			local have = (L.ItemCount(f.item) or 0) >= (f.count or 1)
 			if firstHave[qid] ~= have then
 				firstHave[qid] = have
-				Q:RequestScan()
+				rescan = true
 			end
 		end
 	end
+	if L.Needs and L:Present() then
+		local sig = {}
+		for _, e in ipairs(Q.log) do
+			for _, need in ipairs(L:Needs(e.questID) or {}) do
+				sig[#sig + 1] = e.questID .. ":" .. need.item .. (L.StillShort(need.item, need.count) and "-" or "+")
+			end
+		end
+		sig = table.concat(sig, ",")
+		if sig ~= needSig and (needSig ~= nil or sig ~= "") then rescan, respawn = true, true end
+		needSig = sig
+	end
+	if respawn and ns.Spawns then ns.Spawns:Refresh() end
+	if rescan then Q:RequestScan() end
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()

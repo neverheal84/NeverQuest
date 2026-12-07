@@ -37,18 +37,18 @@ local lib, looked, refused
 local areaMap, ends = {}, {}
 local layer, layerCount, nameOnly, warming = {}, 0, 0, nil
 local nextCache = {}
-local ancestors = {}
+local ancestors, laterCache = {}, {}
 local zoneTable, dungeonOf, entranceOf
-local xpTable, objCache, spawnCache = nil, {}, {}
+local xpTable, objCache, spawnCache, needCache, pointCache = nil, {}, {}, {}, {}
 
 function L:Reset()
-	ancestors = {}
+	ancestors, laterCache = {}, {}
 	lib, looked, refused = nil, nil, nil
 	areaMap, ends = {}, {}
 	layer, layerCount, nameOnly, warming = {}, 0, 0, nil
 	nextCache = {}
 	zoneTable, dungeonOf, entranceOf = nil, nil, nil
-	xpTable, objCache, spawnCache = nil, {}, {}
+	xpTable, objCache, spawnCache, needCache, pointCache = nil, {}, {}, {}, {}
 end
 
 -- QuestieDB's API when it is installed and this version of NeverQuest can read it, whatever
@@ -377,14 +377,19 @@ local function Pick(list)
 	return best
 end
 
+-- (1.29.2) A Darkmoon Faire quest: only the site the Faire is at (or goes to next) (Darkmoon.lua).
+local function Sited(questID, list)
+	return (ns.Darkmoon and ns.Darkmoon.Spots) and ns.Darkmoon:Spots(questID, list) or list
+end
+
 function L:Start(questID)
 	local e = self:Ends(questID)
-	return e and Pick(e.start) or nil
+	return e and Pick(Sited(ns.Num(questID), e.start)) or nil
 end
 
 function L:Finish(questID)
 	local e = self:Ends(questID)
-	return e and Pick(e.finish) or nil
+	return e and Pick(Sited(ns.Num(questID), e.finish)) or nil
 end
 
 function L:StartName(questID)
@@ -461,24 +466,111 @@ function L:QuestXP(questID, level)
 	return math.floor(xp * L.XPShare(qlevel, level or UnitLevel("player") or 1) + 0.5), qlevel
 end
 
+local BestSources
 local SPAWN_CAP = 40    -- places read per mob or object
+local SPREAD_LOOK = 240 -- (1.29.2) places weighed when choosing which SPAWN_CAP to keep
 local DROP_SOURCES = 6  -- mobs or objects read per item
 
+-- (1.29.2) SPAWN_CAP places spread over all of a zone's list, not its first SPAWN_CAP: QuestieDB
+-- lists a mob's places in no order of where they are, so the first 40 of 136 bears could all be in
+-- one corner of Elwynn. Each next place kept is the one farthest from those kept so far.
+local function Spread(list, cap)
+	local pts = {}
+	for i = 1, #list do
+		local s = list[i]
+		local x, y = type(s) == "table" and ns.Num(s[1]), type(s) == "table" and ns.Num(s[2])
+		if x and y and x > 0 and y > 0 and x <= 100 and y <= 100 then pts[#pts + 1] = { x, y } end
+	end
+	if #pts <= cap then return pts end
+	-- A very long list (a herb's thousand nodes) is first thinned evenly to SPREAD_LOOK, so this
+	-- stays quick; the spread is then worked out over those.
+	if #pts > SPREAD_LOOK then
+		local thin = {}
+		for i = 1, SPREAD_LOOK do thin[i] = pts[math.floor((i - 1) * #pts / SPREAD_LOOK) + 1] end
+		pts = thin
+	end
+	local kept, near = { pts[1] }, {}
+	for i = 1, #pts do
+		local dx, dy = pts[i][1] - pts[1][1], pts[i][2] - pts[1][2]
+		near[i] = dx * dx + dy * dy
+	end
+	while #kept < cap do
+		local far, at = -1, nil
+		for i = 1, #pts do if near[i] > far then far, at = near[i], i end end
+		if not at or far <= 0 then break end
+		local p = pts[at]
+		kept[#kept + 1] = p
+		for i = 1, #pts do
+			local dx, dy = pts[i][1] - p[1], pts[i][2] - p[2]
+			local d = dx * dx + dy * dy
+			if d < near[i] then near[i] = d end
+		end
+	end
+	return kept
+end
+L.Spread = Spread
+
+-- (1.29.2) Each mob's or object's places are worked out once a session (pointCache, at the top).
 local function SpawnPoints(kind, id, out)
-	local spawns = Field(kind, id, "spawns")
-	if type(spawns) ~= "table" then return end
-	for areaID, list in pairs(spawns) do
-		if type(list) == "table" then
-			for i = 1, math.min(#list, SPAWN_CAP) do
-				local s = list[i]
-				local x, y = type(s) == "table" and ns.Num(s[1]), type(s) == "table" and ns.Num(s[2])
-				if x and y and x > 0 and y > 0 and x <= 100 and y <= 100 then
-					out[#out + 1] = { a = areaID, x = x / 100, y = y / 100 }
+	local key = kind .. ":" .. tostring(id)
+	local known = pointCache[key]
+	if not known then
+		known = {}
+		local spawns = Field(kind, id, "spawns")
+		if type(spawns) == "table" then
+			for areaID, list in pairs(spawns) do
+				if type(list) == "table" then
+					for _, p in ipairs(Spread(list, SPAWN_CAP)) do
+						known[#known + 1] = { a = areaID, x = p[1] / 100, y = p[2] / 100 }
+					end
 				end
 			end
 		end
+		pointCache[key] = known
 	end
+	for _, p in ipairs(known) do out[#out + 1] = { a = p.a, x = p.x, y = p.y } end
 end
+
+-- (1.29.2) Which of an item's many droppers to read (DROP_SOURCES of them): those in the quest's own
+-- zone first, then those with the most places. QuestieDB lists them by number, so the first six
+-- spiders for Thelsamar Blood Sausages were all outside Loch Modan. Only the first SOURCE_LOOK are
+-- weighed, so an item every mob drops (a potion) costs little.
+local SOURCE_LOOK = 60
+BestSources = function(ids, kind, questID)
+	if type(ids) ~= "table" or #ids <= DROP_SOURCES then return ids end
+	local zones = {}
+	local z = ns.Num(Field("Quest", questID, "zoneOrSort"))
+	if z and z > 0 then zones[z] = true end
+	local starts = Field("Quest", questID, "startedBy")
+	local giver = type(starts) == "table" and type(starts[1]) == "table" and ns.Num(starts[1][1])
+	local gs = giver and Field("Npc", giver, "spawns")
+	if type(gs) == "table" then for a in pairs(gs) do zones[a] = true end end
+	local scored = {}
+	for i = 1, math.min(#ids, SOURCE_LOOK) do
+		local id = ns.Num(ids[i])
+		if id then
+			local sp, here, all = Field(kind, id, "spawns"), 0, 0
+			if type(sp) == "table" then
+				for a, list in pairs(sp) do
+					local n = type(list) == "table" and #list or 0
+					all = all + n
+					if zones[a] then here = here + n end
+				end
+			end
+			scored[#scored + 1] = { id = id, here = here, all = all, i = i }
+		end
+	end
+	table.sort(scored, function(a, b)
+		if (a.here > 0) ~= (b.here > 0) then return a.here > 0 end
+		if a.here ~= b.here then return a.here > b.here end
+		if a.all ~= b.all then return a.all > b.all end
+		return a.i < b.i
+	end)
+	local out = {}
+	for _, s in ipairs(scored) do out[#out + 1] = s.id end
+	return out
+end
+L.BestSources = function(...) return BestSources(...) end
 
 -- Places QuestieDB gives directly, as { [area] = { { x, y }, ... } }: where an exploration
 -- objective or an escort ends (triggerEnd), and where a hidden step is done (extraObjectives).
@@ -486,12 +578,8 @@ local function ListPoints(list, out)
 	if type(list) ~= "table" then return end
 	for areaID, spots in pairs(list) do
 		if type(spots) == "table" then
-			for i = 1, math.min(#spots, SPAWN_CAP) do
-				local s = spots[i]
-				local x, y = type(s) == "table" and ns.Num(s[1]), type(s) == "table" and ns.Num(s[2])
-				if x and y and x > 0 and y > 0 and x <= 100 and y <= 100 then
-					out[#out + 1] = { a = areaID, x = x / 100, y = y / 100 }
-				end
+			for _, p in ipairs(Spread(spots, SPAWN_CAP)) do
+				out[#out + 1] = { a = areaID, x = p[1] / 100, y = p[2] / 100 }
 			end
 		end
 	end
@@ -622,7 +710,17 @@ function L:ObjectiveSpawns(questID)
 		local n = Field(kind, id, "name")
 		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil
 	end
-	local function Add(kind, id, match, drop, extra)
+	-- (1.29.2) nth: which of the quest's objectives with this same name it is (four "Fragment of the
+	-- Nightmare's Corruption" lines, one for each place), so each goes with its own line in the log.
+	local nthOf, nth = {}, nil
+	local function Nth(name)
+		if type(name) ~= "string" then nth = nil return end
+		local k = name:lower()
+		nthOf[k] = (nthOf[k] or 0) + 1
+		nth = nthOf[k]
+	end
+	-- alt: the mob's or object's own name, tried when the objective's text (match) isn't in the log.
+	local function Add(kind, id, match, drop, extra, alt)
 		local raw, pts = {}, {}
 		SpawnPoints(kind == "npc" and "Npc" or "Object", id, raw)
 		for _, s in ipairs(raw) do
@@ -631,28 +729,53 @@ function L:ObjectiveSpawns(questID)
 		end
 		local name = Name(kind == "npc" and "Npc" or "Object", id)
 		if #pts > 0 and name then
-			res[#res + 1] = { kind = kind, id = id, name = name, match = match or name, drop = drop, pts = pts, extra = extra }
+			res[#res + 1] = { kind = kind, id = id, name = name, match = match or name, drop = drop, pts = pts, extra = extra,
+				nth = nth, alt = (alt and alt ~= (match or name)) and alt or nil }
 		end
+	end
+	-- (1.29.2) The text QuestieDB gives an objective is what the quest log shows ("Check First Cage",
+	-- "Western Tower Ablaze"), where the object's own name ("First Witherbark Cage") is not.
+	local function Said(c)
+		local s = type(c) == "table" and c[2]
+		return (type(s) == "string" and s ~= "" and not ns.IsSecret(s)) and s or nil
 	end
 	if type(ob) == "table" then
 		for _, c in ipairs(type(ob[1]) == "table" and ob[1] or {}) do
 			local id = IdOf(c)
-			if id then Add("npc", id) end
+			if id then
+				local said = Said(c)
+				Nth(said or Name("Npc", id))
+				Add("npc", id, said, nil, nil, said and Name("Npc", id))
+			end
 		end
 		for _, c in ipairs(type(ob[2]) == "table" and ob[2] or {}) do
 			local id = IdOf(c)
-			if id then Add("obj", id) end
+			if id then
+				local said = Said(c)
+				Nth(said or Name("Object", id))
+				Add("obj", id, said, nil, nil, said and Name("Object", id))
+			end
 		end
 		for _, c in ipairs(type(ob[3]) == "table" and ob[3] or {}) do
 			local id = IdOf(c)
 			local item = id and Name("Item", id)
 			if item then
+				Nth(item)
 				local npcs, objs = Field("Item", id, "npcDrops"), Field("Item", id, "objectDrops")
+				npcs = BestSources(npcs, "Npc", questID)
 				for i = 1, math.min(type(npcs) == "table" and #npcs or 0, DROP_SOURCES) do
 					local n = ns.Num(npcs[i]) if n then Add("npc", n, item, item) end
 				end
+				local twinned = {}
+				objs = BestSources(objs, "Object", questID)
 				for i = 1, math.min(type(objs) == "table" and #objs or 0, DROP_SOURCES) do
-					local o = ns.Num(objs[i]) if o then Add("obj", o, item, item) end
+					local o = ns.Num(objs[i])
+					if o then
+						Add("obj", o, item, item)
+						-- (1.29.2) the herb's WoW Forever nodes too, which QuestieDB doesn't link
+						local twin = L.TWINS[o]
+						if twin and not twinned[twin] and Name("Object", o) == item then twinned[twin] = true Add("obj", twin, item, item) end
+					end
 				end
 			end
 		end
@@ -660,11 +783,14 @@ function L:ObjectiveSpawns(questID)
 		for _, c in ipairs(type(ob[5]) == "table" and ob[5] or {}) do
 			local ids = type(c) == "table" and c[1]
 			local text = type(c) == "table" and type(c[3]) == "string" and c[3] or nil
+			Nth(text)
+			ids = BestSources(ids, "Npc", questID)
 			for i = 1, math.min(type(ids) == "table" and #ids or 0, DROP_SOURCES) do
 				local n = ns.Num(ids[i]) if n then Add("npc", n, text) end
 			end
 		end
 	end
+	nth = nil
 	-- A place QuestieDB gives directly, with what to do there.
 	local function AddPlace(list, text)
 		local raw, pts = {}, {}
@@ -693,9 +819,143 @@ function L:ObjectiveSpawns(questID)
 			end
 		end
 	end
+	-- (1.29.2) Objectives QuestieDB leaves out, from our own list (L.MORE). One with a line is a step
+	-- the quest log doesn't list: it's drawn on the maps and the guide says it, but it's no stop of its
+	-- own (there's nothing to tick it off).
+	for _, m in ipairs(self.MORE[questID] or {}) do
+		local before = #res
+		Add(m[1], m[2], m[3], m.drop and Name("Item", m.drop) or nil, m.line and true or nil)
+		if m.line and #res > before then res[#res].line, res[#res].noStop = TR[m.line], true end
+	end
+	-- (1.29.2) Items the quest needs that aren't its objectives (QuestieDB's requiredSourceItems: the
+	-- key to a cage, the cones to grind into salve): where they drop, while you have fewer than the
+	-- quest text asks for. Not the item the quest hands you, nor one another quest rewards.
+	for _, need in ipairs(self:Needs(questID) or {}) do
+		for _, s in ipairs(need.sources) do
+			local before = #res
+			Add(s[1], s[2], need.name, need.name)
+			if #res > before then res[#res].need, res[#res].needCount = need.item, need.count end
+		end
+	end
 	spawnCache[questID] = res
 	return res
 end
+
+-- (1.29.2) WoW Forever's own nodes for a herb whose old node QuestieDB links: { [old] = new }.
+-- Only where the node is named for the herb it gives, and no item in QuestieDB comes from the new one.
+L.TWINS = { [1617] = 657457, [3725] = 657457, [657380] = 657457, [1618] = 657456, [3724] = 657456, [657382] = 657456 }
+
+-- How many of an item a quest's text asks for ("Gather 8 Windfury Cones"): 1 when it doesn't say.
+local function CountInText(text, name)
+	if type(text) ~= "string" or type(name) ~= "string" or name == "" then return 1 end
+	local low, nm = text:lower(), name:lower()
+	local at = low:find(nm, 1, true) or low:find(nm:gsub("y$", "ie"), 1, true)
+	while at do
+		local n = tonumber(low:sub(1, at - 1):match("(%d+)%s+$") or "")
+		if n and n >= 1 and n <= 100 then return n end
+		at = low:find(nm, at + 1, true)
+	end
+	return 1
+end
+L.CountInText = CountInText
+
+-- The items a quest needs that aren't its objectives: { { item, name, count, sources = { { "npc"|"obj", id } } } }.
+-- Kept for the session (the bags are asked each time by whoever uses it).
+function L:Needs(questID)
+	questID = ns.Num(questID)
+	if not questID or not self:Get() then return nil end
+	local known = needCache[questID]
+	if known ~= nil then return known or nil end
+	local res = {}
+	local req = Field("Quest", questID, "requiredSourceItems")
+	if type(req) == "table" and #req > 0 then
+		local skip = {}
+		local src = ns.Num(Field("Quest", questID, "sourceItemId"))
+		if src then skip[src] = true end
+		local ob = Field("Quest", questID, "objectives")
+		for _, c in ipairs(type(ob) == "table" and type(ob[3]) == "table" and ob[3] or {}) do
+			local id = IdOf(c) if id then skip[id] = true end
+		end
+		local f = self.FIRST[questID]
+		if f then skip[f.item] = true end
+		local text = Field("Quest", questID, "objectivesText")
+		text = type(text) == "table" and table.concat(text, " ") or text
+		if ns.IsSecret(text) then text = nil end
+		for i = 1, math.min(#req, 4) do
+			local id = ns.Num(req[i])
+			local name = id and not skip[id] and Field("Item", id, "name")
+			local rewarded = id and Field("Item", id, "questRewards")
+			local starts = id and ns.Num(Field("Item", id, "startQuest"))
+			if type(name) == "string" and name ~= "" and not ns.IsSecret(name)
+				and not (type(rewarded) == "table" and #rewarded > 0) and not (starts and starts > 0) then
+				local sources = {}
+				local npcs, objs = Field("Item", id, "npcDrops"), Field("Item", id, "objectDrops")
+				npcs, objs = BestSources(npcs, "Npc", questID), BestSources(objs, "Object", questID)
+				for k = 1, math.min(type(npcs) == "table" and #npcs or 0, DROP_SOURCES) do
+					local n = ns.Num(npcs[k]) if n then sources[#sources + 1] = { "npc", n } end
+				end
+				for k = 1, math.min(type(objs) == "table" and #objs or 0, DROP_SOURCES) do
+					local o = ns.Num(objs[k]) if o then sources[#sources + 1] = { "obj", o } end
+				end
+				if #sources > 0 then
+					res[#res + 1] = { item = id, name = name, count = CountInText(text, name), sources = sources }
+				end
+			end
+		end
+	end
+	needCache[questID] = (#res > 0) and res or false
+	return needCache[questID] or nil
+end
+
+-- Whether you're still short of a needed item (nil where the game gives no way to ask: then yes).
+function L.StillShort(item, count)
+	local have = L.ItemCount and L.ItemCount(item)
+	return have == nil or have < (count or 1)
+end
+
+-- (1.29.2) Objectives QuestieDB doesn't list for a quest, in WoW Forever: { kind, id, the objective's
+-- name as the quest log writes it }. Powering the Pylons (Shen'dralas) has none in QuestieDB, so only
+-- the pylon the game marks was ever a stop.
+-- (1.29.2) A drop is the item that place gives, for the map's label: "Bundle of Wood (Wood Bundle)".
+-- The quests below have no objectives in QuestieDB; the places are its own mobs and objects, by the
+-- quest's text, in the quest's zone.
+L.MORE = {
+	[96018] = { { "obj", 577959, "Western pylon repaired" }, { "obj", 577960, "Eastern pylon repaired" },
+		{ "npc", 264149, "Unstable Mana Rift", line = ns.Mark("Use the Mana Sieve on the Unstable Mana Rifts to gather the mana") } },
+	-- The Broken Hammer (Desolace): the torn letter the Burning Blade carry
+	[79939] = { { "npc", 4668, "Torn Letter", drop = 216956 }, { "npc", 4705, "Torn Letter", drop = 216956 }, { "npc", 217392, "Torn Letter", drop = 216956 } },
+	-- Transmuted Tincture (Azshara): the beasts to use it on
+	[86812] = { { "npc", 8761, "Mosshoof Courser" }, { "npc", 6378, "Thunderhead Skystormer" } },
+	-- Reclaiming Ravencrest (Azshara)
+	[88812] = { { "npc", 7885, "Spitelash Battlemaster" }, { "npc", 7886, "Spitelash Enchantress" } },
+	-- Area Denial Skunks (Hyjal): the skunks by Johun's camp
+	[92015] = { { "npc", 249746, "Skunk" } },
+	-- Paying Back the Pact (Hyjal): the Blackthorne Pact on the Summit of Eternity
+	[92169] = { { "npc", 264508, "Blackthorne Pact" }, { "npc", 275174, "Blackthorne Pact" } },
+	-- The Dying Ancients (Hyjal)
+	[92959] = { { "npc", 248709, "Sunderbark" } },
+	-- Blood of My Blood (Swamp of Sorrows): the Lost Ones of Fallow Sanctuary
+	[93429] = { { "npc", 763, "Lost One" }, { "npc", 761, "Lost One" }, { "npc", 762, "Lost One" }, { "npc", 1106, "Lost One" },
+		{ "npc", 759, "Lost One" }, { "npc", 760, "Lost One" } },
+	-- Bait the Beast (Hyjal): the guardian, then Ghansurok on the northern ridge
+	[93444] = { { "npc", 249493, "Nightsaber Guardian" }, { "npc", 264867, "Ghansurok" } },
+	-- What We Lost (Riverglades): the mementos the Twilight Raiders carry
+	[94829] = { { "npc", 256952, "Farmers' Memento", drop = 266148 } },
+	-- No Soldier Left Behind (Riverglades): the scouts held in the Twilight's Shroud
+	[94888] = { { "npc", 256904, "Farholde Scout" } },
+	-- Mystic Mix (Hyjal)
+	[95108] = { { "npc", 259876, "Deadwood Death Mystic" } },
+	-- Abominable Magics (Riverglades): the ritual circles and cultists under Sunnyglade
+	[95642] = { { "npc", 262006, "Twilight Ritual Circle" }, { "npc", 256798, "Twilight Neophyte" } },
+	-- Fetch 'n' Fletch (Riverglades): the woodpiles, until the spears are made
+	[95951] = { { "obj", 645516, "Makeshift Stickin' Spear", drop = 271629 } },
+	-- A Pain in the Neck (Durotar): the trolls whose pendants disenchant into the residue
+	[96873] = { { "npc", 3207, "Luminous Residue", drop = 275724 }, { "npc", 3206, "Luminous Residue", drop = 275724 } },
+	-- An Enchanting Lesson (Elwynn): the same, with the kobolds' effigies
+	[91753] = { { "npc", 476, "Luminous Residue", drop = 247883 } },
+	-- Brewer's Trade (Hillsbrad): the hops at Dun Garok
+	[98071] = { { "obj", 670348, "Sack of Homebrew Hops" } },
+}
 
 -- How many of an item are in your bags (nil where the game gives no way to ask).
 local function ItemCount(id)
@@ -709,6 +969,20 @@ L.ItemCount = ItemCount
 -- ringed by fire, and the Burning Keystone looted in the ravine below gets you through.
 L.FIRST = {
 	[93465] = { item = 259357, obj = 613836, why = ns.Mark("it opens the fire around Gimashi's tower") },
+	-- (1.29.2) Powering the Pylons: the Mana Sieve, inside the temple, gathers the mana the pylons need.
+	[96018] = { item = 255662, obj = 584729, why = ns.Mark("it gathers the mana the pylons need") },
+	-- (1.29.2) Where it comes from can be mobs too (npc), and either can be a list.
+	-- No Honor Among Thieves: Illari's key, in the pouch she dropped by her cache.
+	[79242] = { item = 212347, obj = 423569, why = ns.Mark("it opens Illari's loot cache") },
+	-- Phantasmal Problems: Vindael's unfinished sword lies beside him.
+	[93450] = { item = 258734, obj = 613223, why = ns.Mark("it's the sword to carry into the spirit realm") },
+	-- Break Their Chains / No Soldier Left Behind: a Twilight Champion's key for each scout.
+	[94748] = { item = 265821, npc = 256799, why = ns.Mark("it unlocks a scout's chains") },
+	[94888] = { item = 265821, npc = 256799, why = ns.Mark("it unlocks a scout's chains") },
+	-- Supplies and Studies: the ogres of the Dustbowl carry Mus'hale's supplies.
+	[97663] = { item = 278515, npc = { 2701, 2715 }, why = ns.Mark("you need them to take the rubbings") },
+	-- Kyle's Gone Missing!: the plainstriders' tender meat.
+	[99411] = { item = 287505, npc = { 2956, 2957 }, why = ns.Mark("it's what Kyle eats") },
 }
 
 -- The thing to get first for a quest, while you don't have it: { item, itemName, name, why, pts }.
@@ -716,20 +990,29 @@ function L:FirstNeed(questID)
 	questID = ns.Num(questID)
 	local f = questID and self.FIRST[questID]
 	if not f or not self:Get() then return nil end
-	if (ItemCount(f.item) or 0) > 0 then return nil end
-	local raw, pts = {}, {}
-	SpawnPoints("Object", f.obj, raw)
+	if (ItemCount(f.item) or 0) >= (f.count or 1) then return nil end
+	local function Name(kind, id)
+		local n = Field(kind, id, "name")
+		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil
+	end
+	local raw, pts, from = {}, {}, nil
+	for _, part in ipairs({ { "Object", f.obj }, { "Npc", f.npc } }) do
+		local ids = type(part[2]) == "table" and part[2] or { part[2] }
+		for _, id in ipairs(ids) do
+			if ns.Num(id) then
+				local before = #raw
+				SpawnPoints(part[1], id, raw)
+				if #raw > before then from = from or Name(part[1], id) end
+			end
+		end
+	end
 	for _, s in ipairs(raw) do
 		local m = L:AreaMap(s.a)
 		if m then pts[#pts + 1] = { m = m, x = s.x, y = s.y } end
 	end
 	if #pts == 0 then return nil end
-	local function Name(kind, id)
-		local n = Field(kind, id, "name")
-		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil
-	end
-	local itemName = Name("Item", f.item) or Name("Object", f.obj)
-	return { item = f.item, itemName = itemName, name = Name("Object", f.obj) or itemName, why = TR[f.why], pts = pts }
+	local itemName = Name("Item", f.item) or from
+	return { item = f.item, itemName = itemName, name = from or itemName, why = TR[f.why], pts = pts }
 end
 
 -- (1.28.35) The steps the quest log doesn't list (QuestieDB's extra objectives: put the gem on
@@ -742,8 +1025,23 @@ function L:ExtraSteps(questID)
 	local src = ns.Num(Field("Quest", questID, "sourceItemId"))
 	local srcName = src and Field("Item", src, "name")
 	if type(srcName) ~= "string" or srcName == "" or ns.IsSecret(srcName) or ItemCount(src) == 0 then srcName = nil end
+	-- (1.29.2) for an item the quest needs, the mob or object with the most places is the one named
+	local mainSource = {}
 	for _, s in ipairs(spawns or {}) do
-		if s.extra and s.match and s.match ~= s.name and not seen[s.match] then
+		if s.need and (not mainSource[s.need] or #s.pts > #mainSource[s.need].pts) then mainSource[s.need] = s end
+	end
+	for _, s in ipairs(spawns or {}) do
+		if s.need then
+			-- (1.29.2) an item the quest needs that isn't an objective, while you're short of it
+			if not seen["need" .. s.need] and L.StillShort(s.need, s.needCount) then
+				seen["need" .. s.need] = true
+				local from = mainSource[s.need] or s
+				out[#out + 1] = (from.name == s.match) and ns.Lf("Get the %s", s.match) or ns.Lf("Get the %s from the %s", s.match, from.name)
+			end
+		elseif s.line and not seen[s.line] then
+			seen[s.line] = true
+			out[#out + 1] = s.line   -- (our own, written out in full)
+		elseif s.extra and not s.line and s.match and s.match ~= s.name and not seen[s.match] then
 			seen[s.match] = true
 			out[#out + 1] = srcName and ns.Lf("%s at the %s, using the %s", s.match, s.name, srcName) or ns.Lf("%s at the %s", s.match, s.name)
 		end
@@ -836,10 +1134,12 @@ local function Barred(q)
 	return nil
 end
 
+-- (1.29.2) Up to 40: a quest can list more than 6 earlier steps of which any one will do (one per
+-- class or race), and the one you did may be the 7th; read fewer and the quest stays locked.
 local function IdList(list, limit)
 	local out
 	if type(list) == "table" then
-		for i = 1, math.min(#list, limit or 6) do
+		for i = 1, math.min(#list, limit or 40) do
 			local id = ns.Num(list[i])
 			if id and id > 0 then out = out or {} out[#out + 1] = id end
 		end
@@ -888,6 +1188,39 @@ local function Ancestors(qid)
 	return known
 end
 
+-- (1.29.2) The quests after this one in its chain, by QuestieDB's nextQuestInChain (laterCache: at the top).
+local function Later(qid)
+	local known = laterCache[qid]
+	if known then return known end
+	known = {}
+	laterCache[qid] = known
+	local id = qid
+	for _ = 1, 12 do
+		id = ns.Num(Field("Quest", id, "nextQuestInChain"))
+		if not id or id <= 0 or known[id] or id == qid then break end
+		known[id] = true
+	end
+	return known
+end
+
+-- (1.29.2) Whether two quests are one quest under two numbers: same level, same turn-in, same objectives.
+local function Sig(v, depth)
+	if type(v) ~= "table" then return tostring(v) end
+	if (depth or 0) > 4 then return "{}" end
+	local keys = {}
+	for k in pairs(v) do keys[#keys + 1] = k end
+	table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	local parts = {}
+	for _, k in ipairs(keys) do parts[#parts + 1] = tostring(k) .. "=" .. Sig(v[k], (depth or 0) + 1) end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+local function SameQuest(a, b)
+	for _, key in ipairs({ "questLevel", "finishedBy", "objectives" }) do
+		if Sig(Field("Quest", a, key)) ~= Sig(Field("Quest", b, key)) then return false end
+	end
+	return true
+end
+
 local function Entry(qid)
 	local q = Quest(qid)
 	if not q then return nil end
@@ -916,7 +1249,8 @@ local function Entry(qid)
 		if id and id > 0 and id ~= qid then shut = shut or {} shut[#shut + 1] = id end
 	end
 	if type(q.exclusiveTo) == "table" then
-		for i = 1, math.min(#q.exclusiveTo, 8) do Shut(q.exclusiveTo[i]) end
+		-- (1.29.2) all of them: the first riding quests each shut 12 others
+		for i = 1, math.min(#q.exclusiveTo, 40) do Shut(q.exclusiveTo[i]) end
 	end
 	Shut(q.breadcrumbForQuestId)
 	-- The same quest under another number: the game keeps separate copies of one quest for
@@ -924,6 +1258,9 @@ local function Entry(qid)
 	-- them finishes it as far as a player is concerned. A quest earlier or later in this one's
 	-- own chain is a real part of it, not a twin, and is left out: every part of a chain like
 	-- The Defias Brotherhood has the same title and giver.
+	-- (1.29.2) And a twin is the same quest: the same level, the same turn-in and the same objectives.
+	-- Same-titled quests that differ are different quests: The Binding at 10 and at 20, a
+	-- battleground's quest for each bracket, the steps of a class chain QuestieDB links only forwards.
 	local twins
 	if s.npcID then
 		local also = Field("Npc", s.npcID, "questStarts")
@@ -931,7 +1268,8 @@ local function Entry(qid)
 			for i = 1, math.min(#also, 60) do
 				local other = ns.Num(also[i])
 				if other and other ~= qid and Name("Quest", other) == title
-					and not Ancestors(qid)[other] and not Ancestors(other)[qid] then
+					and not Ancestors(qid)[other] and not Ancestors(other)[qid]
+					and not Later(qid)[other] and not Later(other)[qid] and SameQuest(qid, other) then
 					twins = twins or {} twins[#twins + 1] = other
 				end
 			end
@@ -967,7 +1305,42 @@ local function Entry(qid)
 		shut = shut, twins = twins, again = (special % 2 == 1) or nil, zs = (zs and zs > 0) and zs or nil,
 		skill = skill, xl = (xl and xl > 0) and xl or nil, parent = (parent and parent > 0 and parent ~= qid) and parent or nil,
 		spell = (spell and spell ~= 0) and spell or nil, rep = Rep(q.requiredMinRep), repMax = Rep(q.requiredMaxRep),
-		untilDone = Id(q.availableUntilCompleted), startsWith = Id(q.availableStartingWith), pausedBy = Id(q.disabledByQuest) }
+		untilDone = Id(q.availableUntilCompleted), startsWith = Id(q.availableStartingWith), pausedBy = Id(q.disabledByQuest),
+		ev = L.HOLIDAY_SORT[zs or 0] }
+end
+
+-- (1.29.2) QuestieDB's categories for holiday quests, whose givers are only there for the holiday.
+-- -22 holds Hallow's End, Winter Veil, the New Year and Love is in the Air.
+L.HOLIDAY_SORT = { [-22] = "seasonal", [-366] = "lunar", [-369] = "midsummer" }
+-- When each is on, as { from month, from day, to month, to day }, a few days wide either side:
+-- a quest is offered then and not otherwise. Blizzard moves them a little from year to year.
+L.HOLIDAY_DATES = {
+	seasonal = { { 10, 15, 11, 3 }, { 12, 13, 1, 4 }, { 2, 1, 2, 21 } },
+	lunar = { { 1, 15, 2, 28 } },
+	midsummer = { { 6, 18, 7, 8 } },
+}
+-- Whether a holiday is on, today or on the date given ({ month, day }). True when the date can't be told.
+function L.InSeason(kind, when)
+	local spans = L.HOLIDAY_DATES[kind]
+	if not spans then return true end
+	if not when then
+		-- WoW has date() (no os table); the tests' Lua has os.date
+		local clock = (type(date) == "function" and date) or (type(os) == "table" and os.date) or nil
+		if not clock then return true end
+		local ok, d = pcall(clock, "*t")
+		if not ok or type(d) ~= "table" or not d.month then return true end
+		when = { d.month, d.day }
+	end
+	local here = when[1] * 100 + when[2]
+	for _, s in ipairs(spans) do
+		local from, to = s[1] * 100 + s[2], s[3] * 100 + s[4]
+		if from <= to then
+			if here >= from and here <= to then return true end
+		elseif here >= from or here <= to then
+			return true
+		end
+	end
+	return false
 end
 
 -- The quest QuestieDB says comes next in this one's chain, or nil.

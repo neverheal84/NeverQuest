@@ -396,11 +396,12 @@ function UI:Create()
 		function()
 			local n = MissedN()
 			return { { "log", TR["Your quest log"] }, { "missed", n > 0 and ns.Lf("Missed list (%d)", n) or TR["Missed list"] },
-				{ "dungeons", TR["Dungeon quests..."] } }
+				{ "dungeons", TR["Dungeon quests..."] }, { "darkmoon", TR["Darkmoon Faire..."] } }
 		end,
 		function() return ns.db.window.questsView == "missed" and "missed" or "log" end,
 		function(v)
 			if v == "dungeons" then UI:ShowDungeons() return end   -- its own window
+			if v == "darkmoon" then UI:ShowDarkmoon() return end   -- (1.29.2) its own window too
 			ns.db.window.questsView = v UI.list.offset = 0 UI:Refresh()
 		end,
 		function(v)
@@ -614,6 +615,11 @@ end
 -- The Dungeons window (DungeonsUI.lua).
 function UI:ShowDungeons()
 	if ns.DungeonsUI then ns.DungeonsUI:Open() end
+end
+
+-- (1.29.2) The Darkmoon Faire window (DarkmoonUI.lua).
+function UI:ShowDarkmoon()
+	if ns.DarkmoonUI then ns.DarkmoonUI:Open() end
 end
 
 function UI:DungeonMenu(item)
