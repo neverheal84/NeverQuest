@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.29.2"
+ns.BUILD = "1.29.3"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"

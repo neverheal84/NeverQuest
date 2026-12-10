@@ -359,6 +359,12 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.29.3" .. E,
+		"  " .. Y .. "Ready for QuestieDB 1.1.12" .. E .. ": NeverQuest now asks QuestieDB for its data the new way (GetLibQuestieDB). The old way, the LibQuestieDB global, is going away, and a coming QuestieDB will tell players to update every addon that still uses it. Older QuestieDB versions still work.",
+		"  " .. Y .. "QuestieDB's own objectives first" .. E .. ": QuestieDB 1.1.12 now has the objectives for most of the WoW Forever quests NeverQuest was filling in itself (Powering the Pylons, Blood of My Blood, Abominable Magics and others). Where it has them, NeverQuest uses QuestieDB's and only adds what it leaves out, like the quest log's own wording, so nothing is shown twice.",
+		"  " .. Y .. "Steps the quest log doesn't list" .. E .. " read better: \"Throw the Depleted Crystal Heart into it\" says \"into the Unstable Mana Rift\". Notes on Draenethyst now says to use the Burning Keystone at the Wall of Fire.",
+		"  " .. Y .. "The same quest under two numbers" .. E .. " is known as one even when its giver has no place on the map.",
+		"",
 		Y .. "1.29.2" .. E,
 		"  " .. Y .. "The Darkmoon Faire" .. E .. ": a new window (" .. Y .. "/nq faire" .. E .. ", or Darkmoon Faire... in the Quests tab's Show menu) lists the Faire's people and what each takes for prize tickets: the items, how many, how many you have in your bags and bank, what each hand-in pays, and the level and reputation it needs. It says where the Faire is and when: in WoW Forever it opens on the Monday after the first Friday of the month for a week, in Elwynn Forest in odd months and Mulgore in even ones, and meeting its people somewhere settles it for the month. Click a row to point the arrow at the right person at the right site. A Faire quest in your log now points to the site the Faire is at, not just the nearer one. When the Faire is open and you have things to hand in, NeverQuest says so when you log in (" .. Y .. "/nq faire remind" .. E .. " turns that off).",
 		"  " .. Y .. "Holiday quests in season only" .. E .. ": quests for the Lunar Festival, Midsummer, Hallow's End, Winter Veil, the New Year and Love is in the Air showed as quests to pick up all year, though their givers are only there for the holiday. Now they're offered only around the holiday's dates.",

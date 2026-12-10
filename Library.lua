@@ -23,7 +23,8 @@ local TR = ns.L
 local L = {}
 ns.Library = L
 
-local CONTRACT = 4       -- the QuestieDB API contract this file was written against
+local CONTRACT = 6       -- the QuestieDB API contract this file was written against
+local OLD_CONTRACT = 4   -- (1.29.3) asked of a QuestieDB from before GetLibQuestieDB (1.1.11 and older)
 local MAX_SPOTS = 6      -- places kept per NPC; a patrol or a rare has many
 
 -- What NeverQuest asks QuestieDB about each quest, in one read.
@@ -56,18 +57,28 @@ end
 local function Find()
 	if not looked then
 		looked = true
-		local q = rawget(_G, "LibQuestieDB")
-		if type(q) == "table" and type(q.Quest) == "table" and type(q.Npc) == "table" then
-			local ok, fine = true, true
-			if type(q.RequireContract) == "function" then
-				ok, fine = pcall(q.RequireContract, CONTRACT)
-				-- An older QuestieDB still has every field NeverQuest reads (they are all in the
-				-- first contract), so it is used rather than turned away.
-				if not (ok and fine) and (ns.Num(q.contractVersion) or 0) < CONTRACT then
-					ok, fine = pcall(q.RequireContract, 1)
+		local get = rawget(_G, "GetLibQuestieDB")
+		if type(get) == "function" then
+			-- (1.29.3) QuestieDB 1.1.12 and later: ask for the library by contract and by name. Its
+			-- LibQuestieDB global is going away, and QuestieDB tells players to update any addon
+			-- that still reads it, so it isn't read at all here. When the contract is refused,
+			-- QuestieDB tells the player what to update.
+			local ok, q = pcall(get, CONTRACT, ADDON)
+			if ok and type(q) == "table" and type(q.Quest) == "table" and type(q.Npc) == "table" then lib = q else refused = true end
+		else
+			local q = rawget(_G, "LibQuestieDB")
+			if type(q) == "table" and type(q.Quest) == "table" and type(q.Npc) == "table" then
+				local ok, fine = true, true
+				if type(q.RequireContract) == "function" then
+					ok, fine = pcall(q.RequireContract, OLD_CONTRACT, ADDON)
+					-- An older QuestieDB still has every field NeverQuest reads (they are all in the
+					-- first contract), so it is used rather than turned away.
+					if not (ok and fine) and (ns.Num(q.contractVersion) or 0) < OLD_CONTRACT then
+						ok, fine = pcall(q.RequireContract, 1, ADDON)
+					end
 				end
+				if ok and fine then lib = q else refused = true end
 			end
-			if ok and fine then lib = q else refused = true end
 		end
 	end
 	return lib
@@ -84,7 +95,7 @@ end
 function L:Present() return self:Get() ~= nil end
 
 -- Is QuestieDB installed at all, whatever the setting says?
-function L:Installed() return type(rawget(_G, "LibQuestieDB")) == "table" end
+function L:Installed() return type(rawget(_G, "GetLibQuestieDB")) == "function" or type(rawget(_G, "LibQuestieDB")) == "table" end
 
 -- One field of one quest, NPC or object. QuestieDB's getters are plain functions: Get(id, key).
 local function Field(kind, id, key)
@@ -822,10 +833,23 @@ function L:ObjectiveSpawns(questID)
 	-- (1.29.2) Objectives QuestieDB leaves out, from our own list (L.MORE). One with a line is a step
 	-- the quest log doesn't list: it's drawn on the maps and the guide says it, but it's no stop of its
 	-- own (there's nothing to tick it off).
+	-- (1.29.3) QuestieDB 1.1.12 has most of these quests' objectives now. Where it already has the
+	-- mob or object, ours only fills in what it leaves out: the quest log's own wording for the
+	-- objective, the item the place gives, and our line for a step the log doesn't list.
+	local have = {}
+	for _, r in ipairs(res) do local k = r.kind .. ":" .. r.id have[k] = have[k] or r end
 	for _, m in ipairs(self.MORE[questID] or {}) do
-		local before = #res
-		Add(m[1], m[2], m[3], m.drop and Name("Item", m.drop) or nil, m.line and true or nil)
-		if m.line and #res > before then res[#res].line, res[#res].noStop = TR[m.line], true end
+		local same = have[m[1] .. ":" .. m[2]]
+		if same then
+			-- (the log's wording is the objective's own: the two Shen'dralar Pylons are Western and Eastern)
+			if m[3] and same.match == same.name and m[3] ~= same.name then same.match, same.alt, same.nth = m[3], same.name, nil end
+			if m.drop and not same.drop then same.drop = Name("Item", m.drop) end
+			if m.line then same.line, same.noStop = TR[m.line], true end
+		else
+			local before = #res
+			Add(m[1], m[2], m[3], m.drop and Name("Item", m.drop) or nil, m.line and true or nil)
+			if m.line and #res > before then res[#res].line, res[#res].noStop = TR[m.line], true end
+		end
 	end
 	-- (1.29.2) Items the quest needs that aren't its objectives (QuestieDB's requiredSourceItems: the
 	-- key to a cage, the cones to grind into salve): where they drop, while you have fewer than the
@@ -1043,7 +1067,11 @@ function L:ExtraSteps(questID)
 			out[#out + 1] = s.line   -- (our own, written out in full)
 		elseif s.extra and not s.line and s.match and s.match ~= s.name and not seen[s.match] then
 			seen[s.match] = true
-			out[#out + 1] = srcName and ns.Lf("%s at the %s, using the %s", s.match, s.name, srcName) or ns.Lf("%s at the %s", s.match, s.name)
+			-- (1.29.3) QuestieDB's "it" is the mob or object the step is at: "Gather Coalesced Mana
+			-- Crystals by standing near it" says "near the Unstable Mana Rift" instead.
+			local named = s.match:find("%f[%a]it%f[%A]") and (s.match:gsub("%f[%a]it%f[%A]", (("the " .. s.name):gsub("%%", "%%%%")), 1))
+			if named then out[#out + 1] = named
+			else out[#out + 1] = srcName and ns.Lf("%s at the %s, using the %s", s.match, s.name, srcName) or ns.Lf("%s at the %s", s.match, s.name) end
 		end
 	end
 	return #out > 0 and out or nil
@@ -1262,8 +1290,10 @@ local function Entry(qid)
 	-- Same-titled quests that differ are different quests: The Binding at 10 and at 20, a
 	-- battleground's quest for each bracket, the steps of a class chain QuestieDB links only forwards.
 	local twins
-	if s.npcID then
-		local also = Field("Npc", s.npcID, "questStarts")
+	-- (1.29.3) The giver from the quest's own list when none of them has a place on a map.
+	local giver = s.npcID or (type(q.startedBy) == "table" and type(q.startedBy[1]) == "table" and ns.Num(q.startedBy[1][1])) or nil
+	if giver then
+		local also = Field("Npc", giver, "questStarts")
 		if type(also) == "table" then
 			for i = 1, math.min(#also, 60) do
 				local other = ns.Num(also[i])
