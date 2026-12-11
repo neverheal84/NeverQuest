@@ -27,10 +27,18 @@ local LEG_CAP = 2500          -- yards: one leg of a quest never counts for more
 local ZONE_HORIZON = 2700     -- a zone is scored on its best 45 minutes of quests
 local THIN = 900              -- under 15 minutes of quests left counts as a thin zone
 local BETWEEN = 1.15          -- getting from one quest to the next
--- STAY and FAR_SHARE come from a 1-60 simulation on QuestieDB's data (a human, a dwarf and a night
--- elf): staying until another zone is twice as good, and counting the other continent at 0.7, levels
--- about 10% faster than the plan alone and changes zone the least.
-local STAY = 2                -- another zone must be this much better to leave the one you're in
+-- FAR_SHARE comes from a 1-60 simulation on QuestieDB's data: counting the other continent at 0.7.
+-- (Until 1.29.x you stayed until another zone was twice as good, STAY = 2.)
+-- 1.30: fewer trips. A 1-60 simulation of all six starting races on QuestieDB 1.1.12 showed the
+-- "twice as good" rule changing zone 65 times on the way to 60 and crossing the sea 24 times, with
+-- a third of the visits under 45 minutes, because a zone's best few quests always look better than
+-- what's left where you are. Now you stay while your zone has anything worth doing, and the next
+-- zone is the one that pays best for the whole trip: 37 changes, 11 crossings, and no slower.
+local WORTH_SHARE = 0.2       -- a quest paying under this share of a typical quest for your level isn't worth staying (or going) for
+local MOVE_COST = 600         -- seconds: what changing zone costs beyond the travel (hearth, flight master, repairs, a new hub)
+local SEA_COST = 1200         -- ...and this much more when it's across the sea
+local TRIP_HORIZON = 7200     -- a trip is judged on up to two hours of quests at the other end
+local MIN_TRIP = 2700         -- a zone needs 45 minutes of quests to be worth a trip
 local PLAN_BONUS = 1.1        -- zones your 1-60 plan names for now (only while there's little of your own path to go on)
 local PATTERN_MIN = 10        -- quests handed in within your last few levels before your own path outweighs the race plan
 local PATTERN_LEVELS = 8      -- ...counting back this many levels
@@ -267,14 +275,35 @@ local function Factor(id, name, planZones, pat)
 end
 A._Factor = Factor
 
+-- (1.30) Does this quest count toward staying in a zone, or going to one? Only what the route
+-- would send you to on your own now: not one more than three levels above you, not one done
+-- inside a dungeon or raid, and not an elite or group quest unless you're in a group. Those are
+-- still done when you're there for them; they just don't hold you in a zone that's otherwise
+-- finished, or bring you to one.
+function A:Counts(qid, questLevel, complete)
+	if complete then return true end
+	local level = UnitLevel("player") or 1
+	if questLevel and questLevel - level > 3 then return false end
+	local kind = ns.Quests and ns.Quests.Kind and ns.Quests:Kind(qid)
+	if kind == "Dungeon" or kind == "Raid" then return false end
+	if (kind == "Elite" or kind == "Group") and not (IsInGroup and IsInGroup()) then return false end
+	return true
+end
+
 function A:ScoreZone(id, name, here, planZones, pat)
-	local list = {}
+	local list, counts = {}, {}
 	for _, k in ipairs(ns.QuestDB and ns.QuestDB:OpenIn(id) or {}) do
-		if not self:IsSkipped(k.qid) then list[#list + 1] = self:Estimate(k.qid, k.q) end
+		if not self:IsSkipped(k.qid) then
+			local x = self:Estimate(k.qid, k.q)
+			list[#list + 1] = x
+			counts[x] = self:Counts(k.qid, k.q and ns.Num(k.q.l), false)
+		end
 	end
 	for _, e in ipairs(ns.Quests.log) do
 		if not e.failed and not e.trivial and not self:IsSkipped(e.questID) and ZoneOfQuest(e) == id then
-			list[#list + 1] = self:Estimate(e.questID)
+			local x = self:Estimate(e.questID)
+			list[#list + 1] = x
+			counts[x] = self:Counts(e.questID, ns.Num(e.level), e.complete)
 		end
 	end
 	table.sort(list, function(a, b) return a.rate > b.rate end)
@@ -282,6 +311,16 @@ function A:ScoreZone(id, name, here, planZones, pat)
 	for _, x in ipairs(list) do
 		if secs >= ZONE_HORIZON then break end
 		xp, secs, n = xp + x.xp, secs + x.secs * BETWEEN, n + 1
+	end
+	-- (1.30) What's worth doing here: everything that pays at least a fifth of a typical quest.
+	local floor = WORTH_SHARE * self:AverageXP() / 600
+	local worth, work = 0, 0
+	local good = {}
+	for _, x in ipairs(list) do
+		if x.rate >= floor and counts[x] then
+			worth, work = worth + 1, work + x.secs * BETWEEN
+			good[#good + 1] = x
+		end
 	end
 	local travel, far = 0, false
 	if id ~= here then
@@ -297,9 +336,26 @@ function A:ScoreZone(id, name, here, planZones, pat)
 	end
 	local score = n > 0 and (xp / math.max(60, secs + travel) * 3600) or 0
 	if secs < THIN then score = score * (0.5 + 0.5 * secs / THIN) end
-	score = score * Factor(id, name, planZones, pat)
+	local factor = Factor(id, name, planZones, pat)
+	score = score * factor
 	if far then score = score * FAR_SHARE end
-	return { id = id, name = name, score = score, xp = xp, secs = secs, n = n, travel = travel, here = id == here, far = far }
+	-- (1.30) What going there pays: the best XP per hour over however long it's worth staying (up
+	-- to two hours), counting the way there and the bother of moving. A zone with a lot to do a
+	-- long way off beats three quests next door, and one across the sea has to earn the crossing.
+	local trip = 0
+	do
+		local fixed = (id ~= here) and (travel + MOVE_COST + (far and SEA_COST or 0)) or 0
+		local tx, ts = 0, 0
+		for _, x in ipairs(good) do
+			if ts >= TRIP_HORIZON then break end
+			tx, ts = tx + x.xp, ts + x.secs * BETWEEN
+			local r = tx / math.max(60, ts + fixed) * 3600
+			if r > trip then trip = r end
+		end
+		trip = trip * factor
+	end
+	return { id = id, name = name, score = score, xp = xp, secs = secs, n = n, travel = travel, here = id == here, far = far,
+		worth = worth, work = work, trip = trip }
 end
 
 -- Every zone that fits your level and side, best first. Reused for a few seconds.
@@ -350,8 +406,10 @@ end
 
 -- The quest data chooses the guide's zone (Profiles:Focus) at every level and in both styles,
 -- from wherever you are; the 1-60 plan breaks ties, and stands when too little is known.
---   Optimized: the best zone by XP per hour, but the zone you're in is kept while it is at
---     least half as good, so going somewhere on purpose is followed rather than undone.
+--   Optimized (1.30): you stay in the zone you're in while it has quests worth doing (not gray,
+--     and paying at least a fifth of a typical quest). When it has none, the next zone is the
+--     one that pays best for the whole trip, and it needs 45 minutes of quests to be worth going
+--     to. When nowhere has that, you're told so instead of being sent off for two quests.
 --   Zone by zone: you stay wherever you are while it has quests for you (Profiles:Focus);
 --     once it's done, the next zone is the best one from here.
 function A:ApplyZones(f, level)
@@ -360,8 +418,17 @@ function A:ApplyZones(f, level)
 	for name in pairs(f.zones or {}) do plan[name] = true end
 	local list = self:ZoneScores(plan)
 	local best = list[1]
-	if not best or best.n < MIN_QUESTS then return f end
 	local here = HereZone()
+	if not best then return f end
+	if best.n < MIN_QUESTS then
+		-- Too little known anywhere: the plan stands, unless (1.30) the zone you're in still has
+		-- quests worth doing. Three quests where you stand beat a trip to the plan's zone.
+		local stay = false
+		if f.style ~= "zone" and ns.Library and ns.Library:Get() then
+			for _, z in ipairs(list) do if z.id == here and (z.worth or z.n or 0) > 0 then stay = true end end
+		end
+		if not stay then return f end
+	end
 	if f.style == "zone" then
 		f.scores = list
 		if not f.moveOn then return f end
@@ -381,26 +448,57 @@ function A:ApplyZones(f, level)
 		end
 		return f
 	end
-	local pick = best
+	local hereZ, trip, tripAny
 	for _, z in ipairs(list) do
-		if z.id == here and z ~= best and z.n > 0 and z.score * STAY >= best.score then pick = z end
+		z.worth, z.work, z.trip = z.worth or z.n, z.work or z.secs or 0, z.trip or z.score
+		if z.id == here then
+			hereZ = z
+		elseif z.worth > 0 then
+			if z.work >= MIN_TRIP and (not trip or z.trip > trip.trip) then trip = z end
+			if not tripAny or z.trip > tripAny.trip then tripAny = z end
+		end
 	end
-	local after
-	for _, z in ipairs(list) do
-		if z ~= pick and z.n > 0 then after = z break end
+	-- On a flight you pass over zones with quests of their own: keep to where you were going.
+	local dest = self.dest
+	if dest and dest.id ~= here and UnitOnTaxi and UnitOnTaxi("player") then
+		for _, z in ipairs(list) do if z.id == dest.id and z.worth > 0 then hereZ, trip = nil, z end end
+	end
+	local pick, stay, thin
+	if hereZ and hereZ.worth > 0 then
+		pick, stay = hereZ, true
+	elseif trip then
+		pick = trip
+	elseif hereZ then
+		-- Nothing left here and nowhere worth a trip: say so, rather than a long way for two quests.
+		pick, thin = hereZ, true
+	else
+		pick = tripAny or best
+	end
+	self.dest = (pick.id ~= here) and { id = pick.id } or nil
+	local after = (pick ~= trip and trip) or nil
+	if not after then
+		for _, z in ipairs(list) do
+			if z ~= pick and z.worth > 0 and (not after or z.trip > after.trip) then after = z end
+		end
 	end
 	local planZone = f.primary
 	f.smart, f.planZone, f.scores = true, planZone, list
 	f.primary, f.primaryID = pick.name, pick.id
 	f.zones = { [pick.name] = true }
 	f.nextZone = after and after.name or f.nextZone
-	f.nearEnd = pick.secs < THIN
+	f.nearEnd = pick.work < THIN
 	f.moveOn = pick.id ~= here
-	f.zoneDone = pick.here and pick.n == 0 or false
-	f.reason = ns.Pl(pick.n, "Most XP per hour for you now: about %s XP/hour from %d quest here.",
-		"Most XP per hour for you now: about %s XP/hour from %d quests here.", ns.Comma(math.floor(pick.score / 100 + 0.5) * 100), pick.n)
+	f.zoneDone = pick.here and pick.worth == 0 or false
+	f.thin = thin or false
+	if thin then
+		f.reason = TR["Nothing is worth a trip right now. A dungeon, or the mobs here, until your next level opens more."]
+	elseif stay then
+		f.reason = ns.Pl(pick.worth, "Staying in %s: %d quest worth doing here.", "Staying in %s: %d quests worth doing here.", ns.Profiles.Display(pick.name), pick.worth)
+	else
+		f.reason = ns.Pl(pick.worth, "%s next: the most XP for the trip, with %d quest for you.", "%s next: the most XP for the trip, with %d quests for you.", ns.Profiles.Display(pick.name), pick.worth)
+	end
 	local pat = self:Pattern()
-	if pat.side and ns.Nav.GetContinentMap(pick.id) == pat.side then
+	if not thin and not stay and pat.side and ns.Nav.GetContinentMap(pick.id) == pat.side then
 		f.reason = f.reason .. " " .. ns.Lf("You've been questing in %s, so zones there count for more.", ns.Nav.MapName(pat.side) or TR["this part of the world"])
 	end
 	if planZone and not ns.Profiles.SameZone(planZone, pick.name) then

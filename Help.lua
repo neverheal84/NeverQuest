@@ -359,6 +359,13 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.30.1" .. E,
+		"  " .. Y .. "Fewer trips between zones" .. E .. ": the Optimized guide used to send you to another zone whenever that zone's best few quests beat what was left where you were, so in the middle levels you were always on the move, often across the sea and often for less than 45 minutes. Now you stay in the zone you're in while it has quests worth doing (not gray, and paying at least a fifth of a typical quest for your level).",
+		"  " .. Y .. "Where next" .. E .. ": when your zone is done, the next one is the zone that pays best for the whole trip: getting there, the bother of moving, and up to two hours of quests at the other end. A zone needs 45 minutes of quests to be worth a trip, and one across the sea has to earn the crossing.",
+		"  " .. Y .. "Nothing worth a trip" .. E .. ": when nowhere has 45 minutes of quests for you, the guide says so (a dungeon, or the mobs where you are, until your next level opens more) instead of sending you a long way for two quests.",
+		"  " .. Y .. "Only quests you'd be sent to" .. E .. " hold you in a zone or bring you to one: not a quest more than three levels above you, not one done inside a dungeon, and not an elite or group quest unless you're in a group. And with little known anywhere, a few quests where you stand keep you there rather than a trip to your plan's zone.",
+		"  " .. Y .. "What it does" .. E .. ": worked out by levelling all six starting races from 1 to 60 in a simulator on QuestieDB 1.1.12: about 37 zone changes instead of 65, and 11 sea crossings instead of 24, in the same number of hours. Zone by zone is unchanged. " .. Y .. "/nq zones" .. E .. " lists the zones.",
+		"",
 		Y .. "1.29.3" .. E,
 		"  " .. Y .. "Ready for QuestieDB 1.1.12" .. E .. ": NeverQuest now asks QuestieDB for its data the new way (GetLibQuestieDB). The old way, the LibQuestieDB global, is going away, and a coming QuestieDB will tell players to update every addon that still uses it. Older QuestieDB versions still work.",
 		"  " .. Y .. "QuestieDB's own objectives first" .. E .. ": QuestieDB 1.1.12 now has the objectives for most of the WoW Forever quests NeverQuest was filling in itself (Powering the Pylons, Blood of My Blood, Abominable Magics and others). Where it has them, NeverQuest uses QuestieDB's and only adds what it leaves out, like the quest log's own wording, so nothing is shown twice.",
