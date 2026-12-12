@@ -133,7 +133,8 @@ function D:Check()
 	end
 	Line(out, #missing == 0 and "OK" or "WARN", "Icons", #missing == 0 and ("all " .. #ATLASES .. " found") or ("missing: " .. table.concat(missing, ", ")))
 	Line(out, ns.Pins.attached and "OK" or "FAIL", "World map layer", ns.Pins.attached and "attached" or "not attached")
-	Line(out, ns.UI.category and "OK" or "WARN", "Settings pages", ns.UI.category and "registered" or "using the fallback window")
+	Line(out, ns.UI.optWin and "OK" or "FAIL", "Settings window", ns.UI.optWin and (#(ns.UI.panels or {}) .. " pages, " .. #(ns.UI.settingIndex or {}) .. " settings to search" ..
+		(ns.UI.category and "; opened from Options > AddOns too" or "")) or "missing")
 	Line(out, ns.Buttons.bar and "OK" or "FAIL", "Button bar", ns.Buttons.bar and ("created; item key: " .. (GetBindingKey("CLICK NeverQuestItemButton1:LeftButton") or "none") ..
 		", target key: " .. (GetBindingKey("CLICK NeverQuestTargetButton:LeftButton") or "none")) or "missing")
 	Line(out, "OK", "Party sync", ns.db.party.enabled and (IsInGroup() and "on, in a group" or "on, not in a group") or "off")

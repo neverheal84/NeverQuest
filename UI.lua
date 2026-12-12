@@ -31,13 +31,16 @@ function UI.CreateList(parent, numRows, rowHeight, width)
 		row:SetPoint("TOPLEFT", 0, -(i - 1) * list.rowH)
 		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
+		-- (1.31) the theme's rows: gold bar and wash when chosen, teal on hover, a hairline between
 		row.sel = row:CreateTexture(nil, "BACKGROUND")
 		row.sel:SetAllPoints()
-		row.sel:SetColorTexture(1, 0.82, 0, 0.13)
 		row.sel:Hide()
-		local hl = row:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints()
-		hl:SetColorTexture(1, 1, 1, 0.07)
+		ns.Theme:Row(row, row.sel)
+		row.sep = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+		row.sep:SetColorTexture(1, 1, 1, 0.045)
+		row.sep:SetHeight(1)
+		row.sep:SetPoint("BOTTOMLEFT", 6, 0)
+		row.sep:SetPoint("BOTTOMRIGHT", -6, 0)
 
 		row.icon = row:CreateTexture(nil, "ARTWORK")
 		row.icon:SetSize(20, 20)
@@ -58,7 +61,7 @@ function UI.CreateList(parent, numRows, rowHeight, width)
 		row.sub:SetPoint("RIGHT", -6, 0)
 		row.sub:SetJustifyH("LEFT")
 		row.sub:SetWordWrap(false)
-		row.sub:SetTextColor(0.75, 0.75, 0.75)
+		row.sub:SetTextColor(0.66, 0.71, 0.80)
 
 		row:SetScript("OnClick", function(self, button)
 			if self.item and list.onClick then list.onClick(self.item, button) end
@@ -103,7 +106,7 @@ function UI.CreateList(parent, numRows, rowHeight, width)
 				SetIcon(row.icon, item.icon or ns.Guide.ICONS[item.kind])
 				row.title:SetText(item.title or "")
 				local c = item.color
-				if c then row.title:SetTextColor(c[1], c[2], c[3]) else row.title:SetTextColor(1, 0.82, 0) end
+				if c then row.title:SetTextColor(c[1], c[2], c[3]) else row.title:SetTextColor(1, 0.85, 0.5) end
 				row.sub:SetText(item.sub or "")
 				row.right:SetText(item.right or "")
 				row.sel:SetShown(item.current or (self.selectedKey and item.key == self.selectedKey) or false)
@@ -143,35 +146,22 @@ function UI.CreateList(parent, numRows, rowHeight, width)
 	return list
 end
 
-local function Button(parent, text, width, onClick)
-	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	b:SetSize(width or 90, 22)
-	b:SetText(text)
-	b:SetScript("OnClick", onClick)
-	return b
+-- (1.31) NeverQuest's own buttons (Theme.lua): navy with a gold edge; kind "primary" is gold.
+local function Button(parent, text, width, onClick, kind)
+	return ns.Theme:Button(parent, text, width, onClick, kind)
 end
 
 -- Dropdowns. A button with choices opens a menu of them; it never steps through them on click.
 local function AddArrow(b)
 	if b.nqArrow then return end
-	local a = b:CreateTexture(nil, "OVERLAY")
-	a:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-	a:SetSize(12, 12)
-	a:SetPoint("RIGHT", -6, -2)
-	b.nqArrow = a
-	local fs = b.GetFontString and b:GetFontString()
-	if fs then
-		fs:ClearAllPoints()
-		fs:SetPoint("LEFT", 8, 0)
-		fs:SetPoint("RIGHT", -18, 0)
-		fs:SetWordWrap(false)
-	end
+	b.nqArrow = ns.Theme:Chevron(b)
 end
 UI.AddArrow = AddArrow
 
--- A menu of { value, label } choices at the cursor; picking one calls set(value). Without the
--- game's menu system it falls back to the next choice.
+-- A menu of { value, label } choices under the button; picking one calls set(value). (1.31) The
+-- theme's own menu; the game's, or stepping to the next choice, only without it.
 function UI.Choose(owner, title, values, get, set)
+	if ns.Theme and ns.Theme.Menu then return ns.Theme:Menu(owner, title, values, get, set) end
 	if MenuUtil and MenuUtil.CreateContextMenu then
 		MenuUtil.CreateContextMenu(owner, function(_, root)
 			if title and title ~= "" then root:CreateTitle(title) end
@@ -212,13 +202,9 @@ end
 UI.Dropdown = Dropdown
 
 local function EditBox(parent, width)
-	local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-	e:SetSize(width, 20)
-	e:SetAutoFocus(false)
-	e:SetScript("OnEscapePressed", e.ClearFocus)
-	e:SetScript("OnEnterPressed", e.ClearFocus)
-	return e
+	return ns.Theme:EditBox(parent, width, 22)
 end
+UI.EditBox = EditBox
 
 ---------------------------------------------------------------------------
 -- Item builders for each tab
@@ -314,7 +300,8 @@ function UI:Create()
 	f:SetSize(win.w or WIDTH, win.h or (92 + ROWS * ROW_H + 46))
 	f:SetFrameStrata("MEDIUM")
 	f:SetToplevel(true)
-	ns.ApplyBackdrop(f, 0.95)
+	-- (1.31) the theme: navy glass, a title band over the title and tabs, gold trim
+	ns.Theme:Window(f, { alpha = 0.97, header = 62 })
 	ns.MakeMovable(f, "window", nil, { "CENTER", UIParent, "CENTER", 320, 40 })
 	f:Hide()
 	table.insert(UISpecialFrames, "NeverQuestFrame")
@@ -322,20 +309,20 @@ function UI:Create()
 
 	local logo = f:CreateTexture(nil, "ARTWORK")
 	logo:SetTexture(ns.LOGO)
-	logo:SetSize(24, 24)
-	logo:SetPoint("TOPLEFT", 10, -7)
+	logo:SetSize(26, 26)
+	logo:SetPoint("TOPLEFT", 10, -6)
 	self.logo = logo
 	local title = f:CreateFontString(nil, "OVERLAY", "NeverQuestFontTitle")
-	title:SetPoint("LEFT", logo, "RIGHT", 6, 0)
+	title:SetPoint("LEFT", logo, "RIGHT", 7, 0)
 	title:SetText("NeverQuest")
+	title:SetTextColor(1, 0.87, 0.55)
 	local ver = f:CreateFontString(nil, "OVERLAY", "NeverQuestFontSmallGray")
 	ver:SetPoint("LEFT", title, "RIGHT", 6, -1)
-	ver:SetText("v" .. ns.version .. "  ·  by " .. ns.AUTHOR)
+	ver:SetText("v" .. ns.version)   -- (1.31) the author is on the settings window and in Help; here it ran under the Discord button
 
-	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
+	ns.Theme:CloseButton(f, -6, -7)
 	local opts = Button(f, TR["Options"], 70, function() UI:OpenOptions() end)
-	opts:SetPoint("TOPRIGHT", -32, -8)
+	opts:SetPoint("TOPRIGHT", -36, -8)
 	local help = Button(f, TR["Help"], 50, function() if ns.Help then ns.Help:Open() end end)
 	help:SetPoint("RIGHT", opts, "LEFT", -4, 0)
 	self.btnHelp = help
@@ -345,7 +332,7 @@ function UI:Create()
 
 	self.tabs = {}
 	for i, t in ipairs(TABS) do
-		local b = Button(f, TR[t[2]], 57, function() UI:SetTab(t[1]) end)
+		local b = ns.Theme:Tab(f, TR[t[2]], 57, function() UI:SetTab(t[1]) end)
 		b:SetPoint("TOPLEFT", 10 + (i - 1) * 59, -36)
 		self.tabs[t[1]] = b
 	end
@@ -364,6 +351,13 @@ function UI:Create()
 	self.footer = f:CreateFontString(nil, "OVERLAY", "NeverQuestFontSmall")
 	self.footer:SetPoint("BOTTOMLEFT", 14, 16)
 	self.footer:SetJustifyH("LEFT")
+	-- a faint gold rule over the footer
+	local rule = f:CreateTexture(nil, "BORDER", nil, 1)
+	rule:SetTexture(ns.Theme.MEDIA .. "Line")
+	rule:SetHeight(2)
+	rule:SetPoint("BOTTOMLEFT", 10, 37)
+	rule:SetPoint("BOTTOMRIGHT", -10, 37)
+	ns.Theme.Tint(rule, ns.Theme.C.gold, 0.3)
 
 	-- Footer buttons (shown per tab).
 	self.btnBack = Button(f, TR["< Back"], 70, function() ns.Guide:StepBack() end)
@@ -1158,18 +1152,20 @@ function UI:ShowIO(mode, text, title, hint, onImport)
 		io:SetSize(520, 360)
 		io:SetPoint("CENTER")
 		io:SetFrameStrata("DIALOG")
-		ns.ApplyBackdrop(io, 0.97)
+		ns.Theme:Window(io, { header = 36 })
 		ns.MakeMovable(io, "io", nil, { "CENTER", UIParent, "CENTER", 0, 0 })
 		table.insert(UISpecialFrames, "NeverQuestIOFrame")
 
-		io.title = io:CreateFontString(nil, "OVERLAY", "NeverQuestFontNormal")
-		io.title:SetPoint("TOPLEFT", 12, -12)
-		local close = CreateFrame("Button", nil, io, "UIPanelCloseButton")
-		close:SetPoint("TOPRIGHT", -2, -2)
+		io.title = io:CreateFontString(nil, "OVERLAY")
+		ns.Theme:Title(io.title)
+		io.title:SetPoint("TOPLEFT", 14, -10)
+		ns.Theme:CloseButton(io, -6, -6)
 
 		local sf = CreateFrame("ScrollFrame", nil, io, "UIPanelScrollFrameTemplate")
-		sf:SetPoint("TOPLEFT", 12, -36)
+		sf:SetPoint("TOPLEFT", 14, -46)
 		sf:SetPoint("BOTTOMRIGHT", -32, 44)
+		ns.Theme:Inset(sf)
+		ns.Theme:SkinScroll(sf)
 		local eb = CreateFrame("EditBox", nil, sf)
 		eb:SetMultiLine(true)
 		eb:SetFontObject(NeverQuestFontSmall)
@@ -1214,39 +1210,92 @@ end
 ---------------------------------------------------------------------------
 -- Options panel (Esc > Options > AddOns > NeverQuest, or the Options button)
 ---------------------------------------------------------------------------
+-- (1.31) Settings controls in the theme: switches, dropdowns, sliders for sizes, gold headings.
+-- Each one made while building the settings window is listed for the search box.
+local function Tip(frame, label, tooltip)
+	if not tooltip then return end
+	frame:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(label)
+		GameTooltip:AddLine(tooltip, 1, 1, 1, true)
+		ns.TipShow(tooltip)
+	end)
+	frame:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- An on/off switch with its label to the right; the label is part of what you can click.
 local function Check(parent, x, y, label, get, set, tooltip)
-	local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	cb:SetSize(26, 26)
-	cb:SetPoint("TOPLEFT", x, y)
+	local cb = ns.Theme:Toggle(parent)
+	cb:SetPoint("TOPLEFT", x + 2, y - 4)
 	local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	fs:SetPoint("LEFT", cb, "RIGHT", 2, 1)
+	fs:SetPoint("LEFT", cb, "RIGHT", 8, 0)
 	fs:SetText(label)
-	cb:SetScript("OnShow", function(self) self:SetChecked(get()) end)
+	cb.label = fs
+	local function Reach(self)
+		local w = fs:GetStringWidth()
+		if w and w > 0 then self:SetHitRectInsets(0, -(w + 10), -3, -3) end
+	end
+	cb:SetScript("OnShow", function(self) self:SetChecked(get()) Reach(self) end)
 	cb:SetScript("OnClick", function(self)
 		set(self:GetChecked() and true or false)
 		PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
 	end)
-	if tooltip then
-		cb:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(label)
-			GameTooltip:AddLine(tooltip, 1, 1, 1, true)
-			ns.TipShow(tooltip)
-		end)
-		cb:SetScript("OnLeave", GameTooltip_Hide)
-	end
+	Tip(cb, label, tooltip)
 	cb:SetChecked(get())
+	Reach(cb)
+	UI:IndexSetting(cb, label, tooltip)
 	return cb
 end
 
--- A label and a dropdown of values.
+-- Sizes given as percentages are a slider; anything else is a dropdown.
+local function PercentList(values)
+	if type(values) ~= "table" or #values < 4 then return false end
+	for _, v in ipairs(values) do
+		if type(v[1]) ~= "number" or not tostring(v[2]):match("^%d+%%$") then return false end
+	end
+	return true
+end
+
+local function PercentSlider(parent, x, y, values, get, set, Label)
+	local s = ns.Theme:Slider(parent, 104)
+	s:SetPoint("TOPLEFT", x + 2, y - 4)
+	s:SetMinMaxValues(1, #values)
+	local val = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	val:SetPoint("LEFT", s, "RIGHT", 10, 0)
+	s.valueText = val
+	local function Index()
+		local cur, best, gap = get(), 1, math.huge
+		if type(cur) ~= "number" then return 1 end
+		for i, v in ipairs(values) do
+			local d = math.abs(v[1] - cur)
+			if d < gap then best, gap = i, d end
+		end
+		return best
+	end
+	local syncing
+	function s:Sync()
+		syncing = true
+		self:SetValue(Index())
+		syncing = false
+		val:SetText(Label())
+	end
+	s:SetScript("OnShow", function(self) self:Sync() end)
+	s:SetScript("OnValueChanged", function(_, v)
+		if syncing then return end
+		local pick = values[math.floor((v or 1) + 0.5)]
+		if pick and pick[1] ~= get() then set(pick[1]) end
+		val:SetText(Label())
+	end)
+	s.values = values
+	s:Sync()
+	return s
+end
+
+-- A label and a dropdown of values (or, for sizes, a slider).
 local function Cycle(parent, x, y, label, values, get, set, tooltip)
 	local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	fs:SetPoint("TOPLEFT", x + 4, y - 4)
+	fs:SetPoint("TOPLEFT", x + 4, y - 5)
 	fs:SetText(label)
-	local b = Button(parent, "", 150, nil)
-	b:SetPoint("TOPLEFT", x + 140, y)
-	AddArrow(b)
 	local function Label()
 		local cur = get()
 		for _, v in ipairs(values) do
@@ -1258,51 +1307,238 @@ local function Cycle(parent, x, y, label, values, get, set, tooltip)
 		end
 		return TR[values[1][2]]
 	end
-	b:SetText(Label())
-	b:SetScript("OnShow", function(self) self:SetText(Label()) end)
-	b:SetScript("OnClick", function(self)
-		UI.Choose(self, (label:gsub(":$", "")), values, get, function(v) set(v) self:SetText(Label()) end)
-	end)
-	if tooltip then
-		b:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(label)
-			GameTooltip:AddLine(tooltip, 1, 1, 1, true)
-			ns.TipShow(tooltip)
+	local ctrl
+	if PercentList(values) then
+		ctrl = PercentSlider(parent, x + 140, y, values, get, set, Label)
+	else
+		local b = Button(parent, "", 150, nil)
+		b:SetPoint("TOPLEFT", x + 140, y)
+		AddArrow(b)
+		b:SetText(Label())
+		b:SetScript("OnShow", function(self) self:SetText(Label()) end)
+		b:SetScript("OnClick", function(self)
+			UI.Choose(self, (label:gsub(":$", "")), values, get, function(v) set(v) self:SetText(Label()) end)
 		end)
-		b:SetScript("OnLeave", GameTooltip_Hide)
+		ctrl = b
 	end
-	return b
+	ctrl.label = fs
+	Tip(ctrl, label, tooltip)
+	UI:IndexSetting(ctrl, label, tooltip)
+	return ctrl
 end
 
 local function Heading(parent, x, y, text)
-	local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	fs:SetPoint("TOPLEFT", x, y)
-	fs:SetText(text)
+	local fs = ns.Theme:Heading(parent, x, y, text, 110)
+	UI:IndexSetting(fs, text, nil, true)
+	return fs
 end
 
 -- The same widgets for other windows (setup wizard, help).
 UI.Check, UI.Cycle, UI.Heading, UI.Button = Check, Cycle, Heading, Button
 
+---------------------------------------------------------------------------
+-- (1.31) The settings window: a sidebar of sections with a search box, each section a page.
+-- The game's own Options > AddOns page only opens it.
+---------------------------------------------------------------------------
+local OPT_W, OPT_H, OPT_SIDE, OPT_FOOT = 880, 620, 200, 48
+local PAGE_ICONS = { general = "IconGear", guide = "IconCompass", tracker = "IconList", display = "IconMap",
+	spawns = "IconTarget", style = "IconText" }
+
+-- Remembers a control for the search box, under the page being built.
+function UI:IndexSetting(ctrl, label, tooltip, isHeading)
+	if not self.indexPage then return end
+	local function Clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+	self.settingIndex = self.settingIndex or {}
+	table.insert(self.settingIndex, { page = self.indexPage, ctrl = ctrl, label = (Clean(label):gsub(":%s*$", "")),
+		tip = Clean(tooltip), heading = isHeading or nil })
+end
+
+function UI:OptionsWindow()
+	if self.optWin then return self.optWin end
+	local T = ns.Theme
+	local C = T.C
+	local f = CreateFrame("Frame", "NeverQuestOptions", UIParent)
+	f:SetSize(OPT_W, OPT_H)
+	f:SetFrameStrata("DIALOG")
+	f:SetToplevel(true)
+	f:Hide()
+	T:Window(f, { alpha = 0.98 })
+	ns.MakeMovable(f, "options", nil, { "CENTER", UIParent, "CENTER", 0, 20 })
+	table.insert(UISpecialFrames, "NeverQuestOptions")
+	self.optWin = f
+
+	-- Sidebar
+	local side = CreateFrame("Frame", nil, f)
+	side:SetPoint("TOPLEFT", 1, -1)
+	side:SetPoint("BOTTOMLEFT", 1, 1)
+	side:SetWidth(OPT_SIDE - 1)
+	f.side = side
+	local sideFill = T.Slice9(f, "SideFill", "BACKGROUND", -4, 16, 64, 11, 0, side)
+	sideFill:SetColor(C.side, 0.96)
+	local sheen = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+	sheen:SetTexture(T.MEDIA .. "Sheen")
+	sheen:SetPoint("TOPLEFT", side, "TOPLEFT")
+	sheen:SetPoint("TOPRIGHT", side, "TOPRIGHT")
+	sheen:SetHeight(140)
+	T.Tint(sheen, { 1, 1, 1 }, 0.05)
+	local divider = f:CreateTexture(nil, "BORDER", nil, 1)
+	divider:SetTexture(T.MEDIA .. "LineV")
+	divider:SetWidth(2)
+	divider:SetPoint("TOPLEFT", side, "TOPRIGHT", -1, -8)
+	divider:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", -1, 8)
+	T.Tint(divider, C.gold, 0.55)
+
+	local logo = f:CreateTexture(nil, "ARTWORK")
+	logo:SetTexture(ns.LOGO)
+	logo:SetSize(40, 40)
+	logo:SetPoint("TOPLEFT", 16, -16)
+	local name = f:CreateFontString(nil, "OVERLAY")
+	T:Title(name)
+	name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -2)
+	name:SetText("NeverQuest")
+	local sub = f:CreateFontString(nil, "OVERLAY")
+	sub:SetFontObject(T.fonts.small)
+	sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+	sub:SetText(ns.Lf("Settings  ·  v%s", ns.version))
+
+	-- Search
+	local search = T:EditBox(f, OPT_SIDE - 28, 24)
+	search:SetPoint("TOPLEFT", 14, -70)
+	search:SetTextInsets(26, 8, 0, 0)
+	local glass = search:CreateTexture(nil, "ARTWORK")
+	glass:SetTexture(T.MEDIA .. "Search")
+	glass:SetSize(14, 14)
+	glass:SetPoint("LEFT", 8, 0)
+	T.Tint(glass, C.muted)
+	local hint = search:CreateFontString(nil, "ARTWORK")
+	hint:SetFontObject(T.fonts.small)
+	hint:SetPoint("LEFT", 26, 0)
+	hint:SetPoint("RIGHT", -8, 0)
+	hint:SetJustifyH("LEFT")
+	hint:SetWordWrap(false)
+	hint:SetText(TR["Search settings"])
+	hint:SetTextColor(C.faint[1], C.faint[2], C.faint[3])
+	local function Hint() hint:SetShown((search:GetText() or "") == "" and not search:HasFocus()) end
+	search:HookScript("OnEditFocusGained", Hint)
+	search:HookScript("OnEditFocusLost", Hint)
+	search:SetScript("OnTextChanged", function(self)
+		Hint()
+		UI:SearchOptions(self:GetText())
+	end)
+	search:SetScript("OnEscapePressed", function(self)
+		if (self:GetText() or "") ~= "" then self:SetText("") else self:ClearFocus() end
+	end)
+	f.search = search
+
+	-- Section list, and links at the bottom of the sidebar
+	f.navs = {}
+	local links = {
+		{ TR["Setup wizard"], "IconStar", function() f:Hide() if ns.Setup then ns.Setup:Open() end end },
+		{ TR["Help"], "IconHelp", function() f:Hide() if ns.Help then ns.Help:Open() end end },
+		{ TR["Discord"], "IconChat", function() UI:ShowDiscord() end },
+	}
+	for i, l in ipairs(links) do
+		local b = T:NavItem(f, l[1], l[2], OPT_SIDE - 16, 28, l[3])
+		b:SetPoint("BOTTOMLEFT", 8, 12 + (#links - i) * 30)
+	end
+
+	-- Pages, the search results, the footer
+	f.pages = CreateFrame("Frame", nil, f)
+	f.pages:SetPoint("TOPLEFT", OPT_SIDE, 0)
+	f.pages:SetPoint("BOTTOMRIGHT", 0, OPT_FOOT)
+	T:CloseButton(f, -8, -8)
+
+	local foot = f:CreateTexture(nil, "BORDER", nil, 1)
+	foot:SetTexture(T.MEDIA .. "Line")
+	foot:SetHeight(2)
+	foot:SetPoint("BOTTOMLEFT", OPT_SIDE + 12, OPT_FOOT)
+	foot:SetPoint("BOTTOMRIGHT", -12, OPT_FOOT)
+	T.Tint(foot, C.gold, 0.3)
+	local note = f:CreateFontString(nil, "OVERLAY")
+	note:SetFontObject(T.fonts.small)
+	note:SetPoint("BOTTOMLEFT", OPT_SIDE + 24, 19)
+	note:SetText(TR["Changes are saved as you make them."])
+	local done = Button(f, TR["Done"], 110, function() f:Hide() end, "primary")
+	done:SetPoint("BOTTOMRIGHT", -18, 13)
+	f.done = done
+
+	local res = CreateFrame("Frame", nil, f.pages)
+	res:SetAllPoints(f.pages)
+	res:Hide()
+	res.title = res:CreateFontString(nil, "ARTWORK")
+	T:Title(res.title, true)
+	res.title:SetPoint("TOPLEFT", 24, -22)
+	res.title:SetText(TR["Search"])
+	res.sub = res:CreateFontString(nil, "ARTWORK")
+	res.sub:SetFontObject(T.fonts.small)
+	res.sub:SetPoint("TOPLEFT", res.title, "BOTTOMLEFT", 0, -6)
+	local rule = res:CreateTexture(nil, "ARTWORK")
+	rule:SetTexture(T.MEDIA .. "LineRight")
+	rule:SetSize(600, 2)
+	rule:SetPoint("TOPLEFT", 20, -78)
+	T.Tint(rule, C.gold, 0.55)
+	res.rows = {}
+	for i = 1, 11 do
+		local row = CreateFrame("Button", nil, res)
+		row:SetSize(OPT_W - OPT_SIDE - 48, 40)
+		row:SetPoint("TOPLEFT", 20, -88 - (i - 1) * 42)
+		T:Row(row)
+		row.title = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		row.title:SetPoint("TOPLEFT", 12, -5)
+		row.title:SetPoint("RIGHT", -10, 0)
+		row.title:SetJustifyH("LEFT")
+		row.title:SetWordWrap(false)
+		row.title:SetTextColor(C.goldBright[1], C.goldBright[2], C.goldBright[3])
+		row.sub = row:CreateFontString(nil, "OVERLAY")
+		row.sub:SetFontObject(T.fonts.small)
+		row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -4)
+		row.sub:SetPoint("RIGHT", -10, 0)
+		row.sub:SetJustifyH("LEFT")
+		row.sub:SetWordWrap(false)
+		row:SetScript("OnClick", function(self) if self.entry then UI:GoToSetting(self.entry) end end)
+		res.rows[i] = row
+	end
+	f.results = res
+
+	f:SetScript("OnShow", function() PlaySound(SOUNDKIT.IG_MAINMENU_OPEN) end)
+	f:SetScript("OnHide", function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
+		search:ClearFocus()
+	end)
+	return f
+end
+
 -- A settings page: title and description, then a scrolling area for the controls.
 -- Returns the page frame and the frame controls go in.
 local function NewPanel(name, titleText, subText)
-	local p = CreateFrame("Frame", nil, nil, "BackdropTemplate")
+	local T = ns.Theme
+	local win = UI:OptionsWindow()
+	local p = CreateFrame("Frame", nil, win.pages)
+	p:SetAllPoints(win.pages)
+	p:Hide()
 	p.name = name
-	local title = p:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", 16, -16)
+	local title = p:CreateFontString(nil, "ARTWORK")
+	T:Title(title, true)
+	title:SetPoint("TOPLEFT", 24, -22)
+	title:SetPoint("RIGHT", p, "RIGHT", -60, 0)
+	title:SetJustifyH("LEFT")
+	title:SetWordWrap(false)
 	title:SetText(titleText)
-	local sub = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	local sub = p:CreateFontString(nil, "ARTWORK")
+	sub:SetFontObject(T.fonts.small)
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-	sub:SetPoint("RIGHT", p, "RIGHT", -16, 0)
+	sub:SetPoint("RIGHT", p, "RIGHT", -40, 0)
 	sub:SetJustifyH("LEFT")
 	sub:SetText(subText)
-	local scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 0, -54)
-	scroll:SetPoint("BOTTOMRIGHT", -28, 8)
-	local content = CreateFrame("Frame", nil, scroll)
+	local rule = p:CreateTexture(nil, "ARTWORK")
+	rule:SetTexture(T.MEDIA .. "LineRight")
+	rule:SetSize(620, 2)
+	rule:SetPoint("TOPLEFT", 20, -80)
+	T.Tint(rule, T.C.gold, 0.55)
+	local scroll, content = T:Scroll(p)
+	scroll:SetPoint("TOPLEFT", 12, -90)
+	scroll:SetPoint("BOTTOMRIGHT", -26, 8)
 	content:SetSize(640, 600)
-	scroll:SetScrollChild(content)
 	p.scroll, p.content = scroll, content
 	return p, content
 end
@@ -1324,13 +1560,103 @@ local function FitContent(content, ...)
 	content:SetHeight(-lowest + 20)
 end
 
+-- Shows one page of the settings window (and its section in the sidebar as chosen).
+function UI:ShowOptionsPage(key)
+	local f = self:OptionsWindow()
+	local found
+	for _, pg in ipairs(self.panels or {}) do
+		if pg.key == key then found = pg end
+	end
+	found = found or (self.panels and self.panels[1])
+	if not found then return end
+	self.optKey = found.key
+	for _, pg in ipairs(self.panels) do
+		local on = pg == found
+		pg.panel:SetShown(on)
+		if pg.nav then pg.nav:SetSelected(on) end
+	end
+	f.results:Hide()
+end
+
+-- The search box: every setting whose name or explanation has the words typed.
+function UI:SearchOptions(text)
+	local f = self:OptionsWindow()
+	local q = ((text or ""):gsub("^%s+", ""):gsub("%s+$", "")):lower()
+	if q == "" then
+		if f.results:IsShown() then self:ShowOptionsPage(self.optKey or "general") end
+		return
+	end
+	local first, more = {}, {}
+	for _, e in ipairs(self.settingIndex or {}) do
+		if e.label:lower():find(q, 1, true) then
+			first[#first + 1] = e
+		elseif e.tip ~= "" and e.tip:lower():find(q, 1, true) then
+			more[#more + 1] = e
+		end
+	end
+	for _, e in ipairs(more) do first[#first + 1] = e end
+	for _, pg in ipairs(self.panels or {}) do
+		pg.panel:Hide()
+		if pg.nav then pg.nav:SetSelected(false) end
+	end
+	local res = f.results
+	res:Show()
+	self.searchResults = first
+	if #first == 0 then
+		res.sub:SetText(ns.Lf("Nothing matches \"%s\".", text))
+	else
+		res.sub:SetText(ns.Pl(#first, "%d setting matches. Click one to go to it.", "%d settings match. Click one to go to it.", #first))
+	end
+	for i, row in ipairs(res.rows) do
+		local e = first[i]
+		row.entry = e
+		if e then
+			local pageName = ""
+			for _, pg in ipairs(self.panels) do if pg.key == e.page then pageName = pg.name end end
+			row.title:SetText(e.label)
+			local tip = e.tip
+			if #tip > 110 then tip = tip:sub(1, 107):gsub("[%z\128-\191]*$", ""):gsub("%s+%S*$", "") .. "..." end
+			row.sub:SetText(tip ~= "" and (pageName .. "  ·  " .. tip) or pageName)
+			row:Show()
+		else
+			row:Hide()
+		end
+	end
+end
+
+-- Opens a setting's page, scrolls it into view and makes it glow for a moment.
+function UI:GoToSetting(e)
+	local f = self:OptionsWindow()
+	f.search:SetText("")
+	f.search:ClearFocus()
+	self:ShowOptionsPage(e.page)
+	local pg
+	for _, x in ipairs(self.panels) do if x.key == e.page then pg = x end end
+	if not pg then return end
+	local function Reveal()
+		local top, ct = e.ctrl.GetTop and e.ctrl:GetTop(), pg.content.GetTop and pg.content:GetTop()
+		if top and ct then pg.panel.scroll:ScrollTo(ct - top - 60) end
+		ns.Theme:Flash(e.ctrl, pg.content, 300, (e.ctrl.GetHeight and e.ctrl:GetHeight() or 20) + 10)
+	end
+	if C_Timer and C_Timer.After then C_Timer.After(0, Reveal) else Reveal() end
+end
+
 function UI:CreateOptions()
+	self:OptionsWindow()
 	local db = ns.db
 	local St = ns.Style
-	self.panels, self.pageCategories = {}, {}
+	self.panels = {}
+	self.settingIndex = {}
 	local function Page(key, name, title, sub)
 		local p, c = NewPanel(name, title, sub)
-		table.insert(self.panels, { key = key, panel = p, content = c, name = name })
+		local page = { key = key, panel = p, content = c, name = name }
+		table.insert(self.panels, page)
+		local win = self.optWin
+		local i = #self.panels
+		page.nav = ns.Theme:NavItem(win, name, PAGE_ICONS[key], OPT_SIDE - 16, 32, function() UI:ShowOptionsPage(key) end)
+		page.nav:SetPoint("TOPLEFT", 8, -108 - (i - 1) * 34)
+		page.nav.pageKey = key
+		self.indexPage = key
 		return p, c
 	end
 	local function Guide() ns.Guide:Refresh() end
@@ -1967,49 +2293,51 @@ function UI:CreateOptions()
 	FitContent(st, L4, R4)
 	self.styleOptions = st
 
-	---------------------------------------------------------------- Register
+	self.indexPage = nil
+	self:ShowOptionsPage("general")
+
+	---------------------------------------------------------------- The game's AddOns settings
+	-- (1.31) One page there, which opens NeverQuest's own settings window.
 	if Settings and Settings.RegisterCanvasLayoutCategory then
-		local first = self.panels[1]
-		local category = Settings.RegisterCanvasLayoutCategory(first.panel, first.name)
-		self.pageCategories[first.key] = category
-		if Settings.RegisterCanvasLayoutSubcategory then
-			for i = 2, #self.panels do
-				local page = self.panels[i]
-				self.pageCategories[page.key] = Settings.RegisterCanvasLayoutSubcategory(category, page.panel, page.name)
-			end
-		end
+		local T = ns.Theme
+		local launch = CreateFrame("Frame")
+		launch.name = "NeverQuest"
+		local logo = launch:CreateTexture(nil, "ARTWORK")
+		logo:SetTexture(ns.LOGO)
+		logo:SetSize(64, 64)
+		logo:SetPoint("TOPLEFT", 20, -20)
+		local title = launch:CreateFontString(nil, "ARTWORK")
+		T:Title(title, true)
+		title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 14, -6)
+		title:SetText("NeverQuest")
+		local by = launch:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+		by:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+		by:SetText(ns.Lf("NeverQuest %s  by %s", ns.version, ns.AUTHOR))
+		local text = launch:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		text:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -16)
+		text:SetWidth(520)
+		text:SetJustifyH("LEFT")
+		text:SetText(TR["NeverQuest has its own settings window, with every setting in one place and a search box to find them."])
+		local open = Button(launch, TR["Open NeverQuest settings"], 230, function()
+			if SettingsPanel and SettingsPanel.IsShown and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end
+			UI:OpenOptions()
+		end, "primary")
+		open:SetHeight(26)
+		open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -16)
+		local category = Settings.RegisterCanvasLayoutCategory(launch, "NeverQuest")
 		Settings.RegisterAddOnCategory(category)
-		self.category = category
-	else
-		-- Fallback: each page as its own window, with a button to the next one.
-		for i, page in ipairs(self.panels) do
-			local panel = page.panel
-			panel:SetParent(UIParent)
-			panel:SetSize(680, 600)
-			panel:SetPoint("CENTER")
-			panel:SetFrameStrata("DIALOG")
-			ns.ApplyBackdrop(panel, 0.97)
-			panel:Hide()
-			local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-			close:SetPoint("TOPRIGHT", -2, -2)
-			local nextPage = self.panels[i % #self.panels + 1]
-			local nextBtn = Button(panel, nextPage.name .. " >", 190, function() panel:Hide() nextPage.panel:Show() end)
-			nextBtn:SetPoint("BOTTOMRIGHT", -12, 12)
-		end
+		self.category, self.launcher = category, launch
 	end
 end
 
+-- Opens the settings window, at a page ("general", "guide", "tracker", "display", "spawns",
+-- "style") or where it was last.
 function UI:OpenOptions(pageKey)
-	local category = self.pageCategories and self.pageCategories[pageKey or "general"] or self.category
-	if category and Settings and Settings.OpenToCategory and category.GetID then
-		Settings.OpenToCategory(category:GetID())
-	elseif self.panels then
-		local page = self.panels[1]
-		for _, pg in ipairs(self.panels) do
-			if pg.key == pageKey then page = pg end
-		end
-		page.panel:Show()
-	end
+	local f = self:OptionsWindow()
+	if f.search and (f.search:GetText() or "") ~= "" then f.search:SetText("") end
+	self:ShowOptionsPage(pageKey or self.optKey or "general")
+	f:Show()
+	if f.Raise then f:Raise() end
 end
 
 ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@
 ## Notes-ruRU: Руководство по прокачке, база заданий, улучшения из наград, допуски в рейды, стрелка навигации, карты появлений и целей, кнопки заданий, учёт опыта, автосбор добычи, продажа хлама и ремонт для WoW Forever.
 ## Notes-esMX: Guía de subida de nivel, base de datos de misiones, mejoras de recompensas, sintonizaciones de banda, flecha de navegación, mapas de apariciones y objetivos, botones de misión, seguimiento de XP, despojo automático, venta de chatarra y reparaciones para WoW Forever.
 ## Notes-ptBR: Guia de evolução, banco de dados de missões, melhorias de recompensas, sintonizações de raide, seta de navegação, mapas de surgimentos e objetivos, botões de missão, acompanhamento de XP, saque automático, venda de sucata e reparos para WoW Forever.
-## Version: 1.30.1
+## Version: 1.31.0
 ## X-Curse-Project-ID: 1810798
 ## X-License: GPL-3.0-or-later
 ## OptionalDeps: QuestieDB
@@ -25,6 +25,7 @@ Locales\ptBR.lua
 Locales\ruRU.lua
 Core.lua
 Style.lua
+Theme.lua
 Nav.lua
 Route.lua
 XP.lua

@@ -23,7 +23,7 @@ Help.TOPICS = {
 		"  4. The tracker on the right lists your quests in the order you'll do them.",
 		"",
 		Y .. "Setup wizard" .. E .. ": " .. Y .. "/nq setup" .. E .. " walks through the main settings in a few steps.",
-		Y .. "Options" .. E .. ": " .. Y .. "/nq options" .. E .. ", or Esc > Options > AddOns > NeverQuest. Almost every feature can be turned off.",
+		Y .. "Options" .. E .. ": " .. Y .. "/nq options" .. E .. ", the Options button, or Esc > Options > AddOns > NeverQuest. Type in the search box to find any setting. Almost every feature can be turned off.",
 		Y .. "Tooltips" .. E .. ": hover rows, pins and buttons for details and what clicks do.",
 		Y .. "Discord" .. E .. ": the Discord button at the top of the main window, or " .. Y .. "/nq discord" .. E ..
 			", gives you a link you can copy. Bug reports, help and suggestions each have a channel.",
@@ -359,6 +359,12 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.31.0" .. E,
+		"  " .. Y .. "A new look" .. E .. ": NeverQuest's windows now share one style, taken from the logo: deep navy glass with gold trim, gold headings and teal highlights. Buttons, tabs, lists, scroll bars and dropdowns are all redrawn, and window titles use the game's own title lettering (not with Only my own lettering on).",
+		"  " .. Y .. "Its own settings window" .. E .. ": " .. Y .. "/nq options" .. E .. " and the Options button open a window of their own, with the six pages down the side, on/off switches, sliders for the sizes and a search box. Type a word and every setting with it in its name or tooltip is listed; click one to go straight to it. Changes are saved as you make them. Esc > Options > AddOns > NeverQuest has a button that opens it.",
+		"  " .. Y .. "Dropdowns" .. E .. " open a NeverQuest list right under the button, with your current choice marked.",
+		"  " .. Y .. "Unchanged" .. E .. ": the quest tracker, the XP panel, the drops panel, the button bar, the main window's tabs, and where your windows sit and how big they are.",
+		"",
 		Y .. "1.30.1" .. E,
 		"  " .. Y .. "Fewer trips between zones" .. E .. ": the Optimized guide used to send you to another zone whenever that zone's best few quests beat what was left where you were, so in the middle levels you were always on the move, often across the sea and often for less than 45 minutes. Now you stay in the zone you're in while it has quests worth doing (not gray, and paying at least a fifth of a typical quest for your level).",
 		"  " .. Y .. "Where next" .. E .. ": when your zone is done, the next one is the zone that pays best for the whole trip: getting there, the bother of moving, and up to two hours of quests at the other end. A zone needs 45 minutes of quests to be worth a trip, and one across the sea has to earn the crossing.",
@@ -752,7 +758,7 @@ function Help:Create()
 	f:SetPoint("CENTER", 0, 40)
 	f:SetFrameStrata("DIALOG")
 	f:SetToplevel(true)
-	ns.ApplyBackdrop(f, 0.97)
+	ns.Theme:Window(f, { header = 56 })
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
@@ -768,20 +774,20 @@ function Help:Create()
 	logo:SetPoint("TOPLEFT", 14, -10)
 	f.logo = logo
 	local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -4)
+	ns.Theme:Title(title)
+	title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -3)
 	title:SetText("NeverQuest Help")
 	local by = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	by:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 	by:SetText("v" .. ns.version .. "  ·  by " .. ns.AUTHOR)
 	f.by = by
-	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
+	ns.Theme:CloseButton(f, -6, -6)
 
-	-- Topic list
+	-- Topic list (1.31: a side list in the theme, the open topic marked in gold)
 	f.buttons = {}
 	for i, t in ipairs(self.TOPICS) do
-		local b = U.Button(f, t.title, LIST_W, function() Help:Show(t.key) end)
-		b:SetPoint("TOPLEFT", 14, -62 - (i - 1) * 25)
+		local b = ns.Theme:NavItem(f, t.title, nil, LIST_W, 24, function() Help:Show(t.key) end)
+		b:SetPoint("TOPLEFT", 12, -64 - (i - 1) * 25)
 		f.buttons[t.key] = b
 	end
 
@@ -789,6 +795,8 @@ function Help:Create()
 	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", LIST_W + 30, -62)
 	scroll:SetPoint("BOTTOMRIGHT", -34, 48)
+	ns.Theme:Inset(scroll)
+	ns.Theme:SkinScroll(scroll)
 	local content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(W - LIST_W - 70, 400)
 	scroll:SetScrollChild(content)

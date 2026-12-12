@@ -1575,4 +1575,14 @@ ns.AddLocale("ruRU", {
 	["%d ready"] = "%d готово",
 	["+%d ticket"] = "+%d билет",
 	["+%d tickets"] = "+%d билетов",
+	-- 1.31: the settings window
+	["%d setting matches. Click one to go to it."] = "Найдено настроек: %d. Нажмите, чтобы перейти.",
+	["%d settings match. Click one to go to it."] = "Найдено настроек: %d. Нажмите на одну, чтобы перейти.",
+	["Changes are saved as you make them."] = "Изменения сохраняются сразу.",
+	["NeverQuest has its own settings window, with every setting in one place and a search box to find them."] = "У NeverQuest своё окно настроек: все настройки в одном месте и поле поиска, чтобы их найти.",
+	["Nothing matches \"%s\"."] = "Ничего не найдено по запросу \"%s\".",
+	["Open NeverQuest settings"] = "Открыть настройки NeverQuest",
+	["Search"] = "Поиск",
+	["Search settings"] = "Поиск настроек",
+	["Settings  ·  v%s"] = "Настройки  ·  v%s",
 })

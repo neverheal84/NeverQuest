@@ -17,6 +17,7 @@ NeverQuest's quest data comes from [QuestieDB](https://github.com/Questie/Questi
 
 **Getting started**
 - **In your language (1.28.26):** NeverQuest speaks English, German, French, Spanish, Brazilian Portuguese and Russian. It follows your game's language; pick another on the setup wizard's first page, at the top of Options > NeverQuest, or with `/nq lang de` (fr, es, pt, ru, en, auto). The guide, tracker, arrow, XP panel, windows, settings and wizard are translated; quest, NPC, item and place names stay as your game shows them, and the help pages stay in English. Zones, dungeons and the 1-60 plans work on every client language, found by map and instance number.
+- **A new look (1.31):** every NeverQuest window shares one style taken from the logo: deep navy glass, gold trim and headings, teal highlights, redrawn buttons, tabs, lists, scroll bars and dropdowns. Settings have their own window with a search box. The tracker, XP panel, drops panel, button bar and the main window's tabs look as before, and windows keep their sizes and places.
 - **Made to stay out of the way (1.24):** NeverQuest's own tooltips show one line by default (none on the arrow); Options > Display & Maps > Hover tooltips switches them off or to every detail. Every button and setting with choices is a dropdown, never a click that steps through values. The main window has a corner to drag to any size, and `/nq reset` puts it back.
 - **Setup wizard (`/nq setup`):** a few short pages that pick the main settings: leveling style, maps and arrow, the quest tracker, automation, reminders, travel and the quest database, group play, and text size. It opens by itself the first time you log in with NeverQuest; "Use recommended" keeps the defaults and finishes in one click.
 - **Help (`/nq help`, or the Help button in the main window):** an in-game guide to every feature, a full command list, key bindings and troubleshooting. `/nq help raids`, `/nq help tracker` and so on jump straight to a topic, and `/nq commands` lists every command in chat.
@@ -222,7 +223,7 @@ NeverQuest's quest data comes from [QuestieDB](https://github.com/Questie/Questi
 | `/nq party [alerts \| sound \| map \| others \| view] [on \| off]` | Party alerts, their sound, map help, quests of members without NeverQuest and the tracker's party view; on its own it says what's on, `/nq party quiet` turns alerts off |
 | `/nq announce [on \| off \| test]` | Party announcements on or off, or send a test line; `objectives`, `quests`, `turnins`, `attunements`, `raid`, `shared` switch one part |
 | `/nq plan` | Your 1-60 leveling plan (browse other races and classes too) |
-| `/nq options` | Settings (also Esc > Options > AddOns > NeverQuest, six pages) |
+| `/nq options` | The settings window: six pages and a search box (Esc > Options > AddOns > NeverQuest has a button that opens it too) |
 | `/nq route` | List the planned route in chat |
 | `/nq lang [auto \| en \| de \| fr \| es \| pt \| ru]` | NeverQuest's language: the game's (auto) or one you pick |
 | `/nq bank [on \| off]` | Quest items in your bank (as of your last visit), items there that start a quest, and the nearest bank; or switch the bank check |
@@ -263,7 +264,7 @@ Arrow: right-click clears the current waypoint, Shift+right-click clears all, dr
 
 ## Settings
 
-Esc > Options > AddOns > NeverQuest has six pages, and almost everything can be switched on or off:
+`/nq options` (or the Options button) opens NeverQuest's own settings window (1.31): the six pages are down the side, switches turn things on and off, sliders set the sizes, and the search box at the top lists every setting whose name or tooltip has the words you type; click one to go straight to it. Changes are saved as you make them. Esc > Options > AddOns > NeverQuest has a button that opens the same window. Almost everything can be switched on or off:
 
 - **NeverQuest:** language, automation (quests, reward choice, auto loot, sell junk, repairs and guild funds), reminders (full quest log, supplies, bags, rested XP, session summary), travel (flight paths, hearthstone, home inn), the quest database (background scan, world map markers, Questie), alerts, party sharing, party announcements (objectives, quests, turn-ins, attunements, shared quests only, raids, links, tag) party catch-up (group level, regroup, share suggestions) and the party view, quests of members without NeverQuest, party alerts (with a sound) and map help, chat messages.
 - **Guide & Routes:** leveling style (optimized 1-60 or zone by zone), choosing zones from the quest data, drop suggestions, completionist zone by zone, the missed list, raid attunement steps and reminder level, following your 1-60 plan, move-on reminders, route planning, quest chains, pickups along the way, "then turn in" steps, the route summary, zone and plan advice, rested and outleveled tips, what each step shows (XP, directions, party), paths and flights.

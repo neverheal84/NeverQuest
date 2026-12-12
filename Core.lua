@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.30.1"
+ns.BUILD = "1.31.0"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -388,23 +388,31 @@ local function OfferReload()
 	f:SetSize(380, 120)
 	f:SetPoint("TOP", 0, -160)
 	f:SetFrameStrata("DIALOG")
-	if ns.ApplyBackdrop then ns.ApplyBackdrop(f, 0.95) end
+	local T = ns.Theme
+	if T then T:Window(f) elseif ns.ApplyBackdrop then ns.ApplyBackdrop(f, 0.95) end
 	local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	t:SetPoint("TOPLEFT", 14, -14)
 	t:SetPoint("TOPRIGHT", -14, -14)
 	t:SetJustifyH("LEFT")
 	t:SetText(ns.migrated and TR["QuestMax is now NeverQuest. Your settings, guides and learned spots came over. QuestMax has been switched off for this character; reload once so only NeverQuest runs."]
 		or TR["QuestMax is now NeverQuest. QuestMax has been switched off for this character; reload once so only NeverQuest runs."])
-	local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	ok:SetSize(120, 22)
+	local function Reload() if C_UI and C_UI.Reload then C_UI.Reload() elseif ReloadUI then ReloadUI() end end
+	local ok, later
+	if T then
+		ok = T:Button(f, TR["Reload now"], 120, Reload, "primary")
+		later = T:Button(f, TR["Later"], 90, function() f:Hide() end)
+	else
+		ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		ok:SetSize(120, 22)
+		ok:SetText(TR["Reload now"])
+		ok:SetScript("OnClick", Reload)
+		later = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		later:SetSize(90, 22)
+		later:SetText(TR["Later"])
+		later:SetScript("OnClick", function() f:Hide() end)
+	end
 	ok:SetPoint("BOTTOMLEFT", 14, 12)
-	ok:SetText(TR["Reload now"])
-	ok:SetScript("OnClick", function() if C_UI and C_UI.Reload then C_UI.Reload() elseif ReloadUI then ReloadUI() end end)
-	local later = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	later:SetSize(90, 22)
 	later:SetPoint("BOTTOMRIGHT", -14, 12)
-	later:SetText(TR["Later"])
-	later:SetScript("OnClick", function() f:Hide() end)
 	f:Show()
 	return f
 end

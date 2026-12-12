@@ -1575,4 +1575,14 @@ ns.AddLocale("ptBR ptPT", {
 	["%d ready"] = "%d prontos",
 	["+%d ticket"] = "+%d tíquete",
 	["+%d tickets"] = "+%d tíquetes",
+	-- 1.31: the settings window
+	["%d setting matches. Click one to go to it."] = "%d opção corresponde. Clique nela para ir até lá.",
+	["%d settings match. Click one to go to it."] = "%d opções correspondem. Clique em uma para ir até lá.",
+	["Changes are saved as you make them."] = "As mudanças são salvas na hora.",
+	["NeverQuest has its own settings window, with every setting in one place and a search box to find them."] = "O NeverQuest tem sua própria janela de opções: todas as opções em um só lugar, com uma caixa de busca para encontrá-las.",
+	["Nothing matches \"%s\"."] = "Nada corresponde a \"%s\".",
+	["Open NeverQuest settings"] = "Abrir as opções do NeverQuest",
+	["Search"] = "Busca",
+	["Search settings"] = "Buscar opções",
+	["Settings  ·  v%s"] = "Opções  ·  v%s",
 })
