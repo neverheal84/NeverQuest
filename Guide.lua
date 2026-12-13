@@ -403,6 +403,9 @@ function G:BuildLive()
 	if ns.Travel then hearth, flight = ns.Travel:GuideRows() end
 	if hearth then table.insert(steps, 1, hearth) end
 	if flight and flight.near then table.insert(steps, math.min(#steps + 1, hearth and 3 or 2), flight) end
+	-- (1.32) Areas to discover, when that's switched on: one on the way to your next step, every
+	-- area left in the zone, or a line at the bottom (Explore.lua).
+	if ns.Explore then ns.Explore:GuideRows(steps) end
 
 	-- Where the 1-60 plan has you now, and dungeons worth running at this level.
 	for _, row in ipairs(self:PlanInfoSteps(level)) do table.insert(steps, row) end
@@ -915,6 +918,10 @@ function G:AutoTrack()
 			pick = Find(self.pinnedKey)
 			if not pick then self.pinnedKey = nil end
 		end
+		-- (1.32) An area to discover on the way to your next step goes first and takes the arrow
+		-- (Explore.lua keeps the same one picked while it's still close to the way).
+		local top = self.steps[1]
+		if not pick and top and top.takeArrow and top.m and top.key ~= dismissed then pick = top end
 		-- Keep the current target while it's still one of the top two, so the arrow doesn't flip back and forth.
 		local cur = ns.Nav.guideTarget
 		if not pick and cur and cur.key ~= dismissed then

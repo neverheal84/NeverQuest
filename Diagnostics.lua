@@ -135,6 +135,11 @@ function D:Check()
 	Line(out, ns.Pins.attached and "OK" or "FAIL", "World map layer", ns.Pins.attached and "attached" or "not attached")
 	Line(out, ns.UI.optWin and "OK" or "FAIL", "Settings window", ns.UI.optWin and (#(ns.UI.panels or {}) .. " pages, " .. #(ns.UI.settingIndex or {}) .. " settings to search" ..
 		(ns.UI.category and "; opened from Options > AddOns too" or "")) or "missing")
+	local xd = ns.ExploreData
+	local xn = 0
+	for _, z in pairs(xd and xd.zones or {}) do xn = xn + #z end
+	Line(out, xd and "OK" or "FAIL", "Exploring", xd and (ns.Explore:Mode() .. ", " .. xn .. " areas in " .. #xd.continents[1].zones + #xd.continents[2].zones .. " zones"
+		.. ((C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures) and "" or "; no map fog to read")) or "no data")
 	Line(out, ns.Buttons.bar and "OK" or "FAIL", "Button bar", ns.Buttons.bar and ("created; item key: " .. (GetBindingKey("CLICK NeverQuestItemButton1:LeftButton") or "none") ..
 		", target key: " .. (GetBindingKey("CLICK NeverQuestTargetButton:LeftButton") or "none")) or "missing")
 	Line(out, "OK", "Party sync", ns.db.party.enabled and (IsInGroup() and "on, in a group" or "on, not in a group") or "off")

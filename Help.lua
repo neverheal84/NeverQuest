@@ -126,6 +126,28 @@ Help.TOPICS = {
 		"",
 		Y .. "/nq spawns" .. E .. " shows a summary; " .. Y .. "/nq spawns export" .. E .. " and " .. Y .. "import" .. E .. " share everything as text.")
 	end },
+	{ key = "explore", title = "Exploring the world", text = function() return Lines(
+		Y .. "The Explore achievements" .. E,
+		"WoW Forever counts exploring with achievements: discover every area of a zone for its Explore achievement, every zone of a continent for Explore Eastern Kingdoms (23 zones) or Explore Kalimdor (20), both for Explore Azeroth, and having a character with that earns the Legacy challenge Explorer for your account. It all has to be done on one character.",
+		"",
+		Y .. "The exploring window" .. E .. " (" .. Y .. "/nq explore" .. E .. ", the minimap button's menu, the Quests tab's Show menu, or a key under Key Bindings > AddOns)",
+		"  Every zone the achievements count, under its continent, with how many of its areas you've found (a check once it's done). Click a zone to see its areas: the ones left first, with their level, then the ones you've found.",
+		"  Click an area to point the arrow at it. " .. Y .. "Point the arrow" .. E .. " picks the zone's nearest area left. " .. Y .. "Explore this zone" .. E .. " has the guide take you there, through every area left, then on to the nearest zone with areas left.",
+		"  At the bottom: the guide's help (below) and the map pins.",
+		"",
+		Y .. "Help from the guide" .. E .. " (off until you switch it on: the exploring window, Options > Guide & Routes > Exploration, or " .. Y .. "/nq explore way" .. E .. ")",
+		"  " .. Y .. "On the way" .. E .. ": an area you haven't found that's close to the way to your next step goes into the guide just before that step, and the arrow takes you through it. One near you goes right after your next step. The rest of the zone waits in a line at the bottom of the guide: click it for the nearest.",
+		"  " .. Y .. "Every area in this zone first" .. E .. " (" .. Y .. "/nq explore zone" .. E .. "): every area left where you are comes before your quests, in a walking order that saves backtracking, and then the nearest zone with areas left. Zones well above your level come last.",
+		"  On the way leaves out areas you'd rather not stroll into: the other faction's capital (its guards attack you) and areas more than five levels above you. They still show on the maps, and they're in the list for the zone.",
+		"",
+		Y .. "On the maps" .. E,
+		"Each area you haven't found shows as a compass on the world map, and near you on the minimap. Hover one for its name and how the zone is coming along; click it to point the arrow there. Options > Guide & Routes > Undiscovered areas on the maps hides them.",
+		"",
+		Y .. "/nq explore status" .. E .. " says in chat how many areas of your zone you've found and names the ones left, and how many zones of each continent are done. " .. Y .. "/nq explore list" .. E .. " names the zones left; " .. Y .. "/nq explore off" .. E .. " switches the guide's help off.",
+		"",
+		"How NeverQuest knows what you've found: from the achievement itself where the game tells addons, from the world map's fog (what it has revealed), and from the areas it has seen you stand in. Where each area is comes from the game's own map data, the ground of each area, so the arrow takes you inside it, not just near it.",
+		"Discovering an area gives XP too, more for higher areas.")
+	end },
 	{ key = "tracker", title = "Quest tracker", text = function() return Lines(
 		Y .. "Quest tracker" .. E,
 		"Lists your quests on the right side of the screen, grouped by zone (your zone first) and numbered in the order the guide will do them. Each quest shows level, distance, objectives, who to turn it in to, its chain and party progress.",
@@ -359,6 +381,13 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.32.1" .. E,
+		"  " .. Y .. "Help discovering the world" .. E .. ": a new setting, Options > Guide & Routes > Exploration (or " .. Y .. "/nq explore" .. E .. "), for the Explore achievements and the Legacy challenge Explorer. Off by default. " .. Y .. "On the way" .. E .. " puts an area you haven't found into the guide when it's close to the way to your next step, and the arrow takes you through it. " .. Y .. "Every area in this zone first" .. E .. " lists every area left where you are ahead of your quests, in a good walking order, then sends you to the nearest zone with areas left.",
+		"  " .. Y .. "The exploring window" .. E .. " (" .. Y .. "/nq explore" .. E .. ", the minimap button's menu, or the Quests tab's Show menu): every zone the achievements count, how many of its areas you've found, and the ones left. Click an area to point the arrow at it, or " .. Y .. "Explore this zone" .. E .. " to have the guide take you there and through it.",
+		"  Areas you haven't found show as a compass on the world map and, near you, the minimap.",
+		"  All 549 areas of the 43 zones the achievements count, Riverglades, Mount Hyjal and Shen'dralas included, placed from the game's own map data so the arrow takes you inside each one.",
+		"  The help window's topic list fits the window again.",
+		"",
 		Y .. "1.31.0" .. E,
 		"  " .. Y .. "A new look" .. E .. ": NeverQuest's windows now share one style, taken from the logo: deep navy glass with gold trim, gold headings and teal highlights. Buttons, tabs, lists, scroll bars and dropdowns are all redrawn, and window titles use the game's own title lettering (not with Only my own lettering on).",
 		"  " .. Y .. "Its own settings window" .. E .. ": " .. Y .. "/nq options" .. E .. " and the Options button open a window of their own, with the six pages down the side, on/off switches, sliders for the sizes and a search box. Type a word and every setting with it in its name or tooltip is listed; click one to go straight to it. Changes are saved as you make them. Esc > Options > AddOns > NeverQuest has a button that opens it.",
@@ -785,9 +814,11 @@ function Help:Create()
 
 	-- Topic list (1.31: a side list in the theme, the open topic marked in gold)
 	f.buttons = {}
+	-- (1.32) As many rows as fit the window's height: the last ones ran off its bottom edge.
+	local step = math.min(25, math.floor((H - 64 - 10) / #self.TOPICS))
 	for i, t in ipairs(self.TOPICS) do
-		local b = ns.Theme:NavItem(f, t.title, nil, LIST_W, 24, function() Help:Show(t.key) end)
-		b:SetPoint("TOPLEFT", 12, -64 - (i - 1) * 25)
+		local b = ns.Theme:NavItem(f, t.title, nil, LIST_W, step - 1, function() Help:Show(t.key) end)
+		b:SetPoint("TOPLEFT", 12, -64 - (i - 1) * step)
 		f.buttons[t.key] = b
 	end
 

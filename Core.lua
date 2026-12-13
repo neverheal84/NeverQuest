@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.31.0"
+ns.BUILD = "1.32.1"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -39,6 +39,7 @@ local DEFAULTS = {
 	upkeep = { logFull = true, supplies = true, foodMin = 10, ammoMin = 200, bags = true, bagsMin = 3,
 	           rested = true, sessionAtLogout = false, upgrades = true, training = true },
 	travel = { flightPaths = true, hearth = true, hearthButton = true, hearthMinYards = 1500, setHearth = true },
+	explore = { mode = "off", pins = true },   -- (1.32) Explore.lua: areas to discover; mode: off | way | zone
 	questdb = { scan = true, notify = false, worldmap = true, minimap = true, ahead = 3, grayBelow = 6, share = true, deep = true, guild = true,
 	           bundled = true, fixes = true },  -- bundled: read QuestieDB (true) or build your own (false); fixes: note where QuestieDB is wrong
 	darkmoon = { remind = true, need = {} },  -- (1.29.2) Darkmoon.lua: the login reminder; need: how many each Faire quest takes, from its quest window; seen: where the Faire was seen
@@ -111,6 +112,7 @@ local CHAR_DEFAULTS = {
 	missedHidden = {},                       -- [quest] = true taken off the missed list
 	pace = {},                               -- what Pace.lua has learned: seconds per kill/item/object, XP per kill, kills per item
 	mountSpeed = false,                      -- yards a second on your mount, once you've ridden it
+	explored = {},                           -- (1.32) [area id] = true areas NeverQuest saw you stand in (Explore.lua)
 }
 
 local function Merge(dst, src)

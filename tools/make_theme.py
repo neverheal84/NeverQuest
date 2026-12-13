@@ -426,9 +426,41 @@ def glyphs():
     glyph("IconStar", star)
 
 
+def explore_icon():
+    """(1.32) The exploration icon for guide rows and map pins: colours baked in, since guide row
+    icons aren't tinted. A navy disc in a gold ring with a teal compass star."""
+    s, c = canvas(64, 64)
+    c.arc(32, 33.5, 27, 0, 2 * math.pi); c.set_source_rgba(0, 0, 0, 0.45); c.fill()      # shadow
+    c.arc(32, 32, 27, 0, 2 * math.pi); c.set_source_rgba(0.06, 0.10, 0.19, 0.96); c.fill()
+    c.arc(32, 32, 25.5, 0, 2 * math.pi); c.set_line_width(3.2); c.set_source_rgba(0.93, 0.76, 0.40, 1); c.stroke()
+    for i in range(8):                                                                    # ticks
+        a = i * math.pi / 4
+        c.move_to(32 + 18.5 * math.cos(a), 32 + 18.5 * math.sin(a)); c.line_to(32 + 22 * math.cos(a), 32 + 22 * math.sin(a))
+    c.set_line_width(1.6); c.set_source_rgba(0.93, 0.76, 0.40, 0.7); c.stroke()
+
+    def star(r_long, r_short, rot, rgba):
+        pts = []
+        for i in range(8):
+            r = r_long if i % 2 == 0 else r_short
+            a = rot - math.pi / 2 + i * math.pi / 4
+            pts.append((32 + r * math.cos(a), 32 + r * math.sin(a)))
+        c.move_to(*pts[0])
+        for p in pts[1:]: c.line_to(*p)
+        c.close_path(); c.set_source_rgba(*rgba); c.fill()
+    star(13, 4, math.pi / 4, (0.15, 0.56, 0.49, 1))          # the small diagonal star
+    star(21, 5.2, 0, (0.22, 0.85, 0.72, 1))                  # the main one, north up
+    c.move_to(32, 11); c.line_to(37.2, 32); c.line_to(32, 32); c.close_path()
+    c.set_source_rgba(0.75, 1, 0.93, 1); c.fill()             # lit half of the north point
+    c.arc(32, 32, 3.6, 0, 2 * math.pi); c.set_source_rgba(1.0, 0.87, 0.55, 1); c.fill()
+    save_tga(to_image(s), "Explore")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    import sys
+    if sys.argv[1:] == ["explore"]:     # just the 1.32 icon
+        explore_icon(); sys.exit()
     panel_fill(); side_fill(); head_fill(); panel_edge(); shadow()
     lines(); line_v(); row_sel(); diamond(); grid(); vignette(); glow(); sheen()
-    circle(); pill(); button(); checkbox(); glyphs()
+    circle(); pill(); button(); checkbox(); glyphs(); explore_icon()
     print("textures in", os.path.normpath(OUT), sorted(os.listdir(OUT)))

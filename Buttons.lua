@@ -20,6 +20,7 @@ local function NameBindings()
 	BINDING_NAME_NEVERQUEST_SKIPSTEP = TR[ns.Mark("Skip guide step")]
 	BINDING_NAME_NEVERQUEST_MARKSPAWN = TR[ns.Mark("Mark a spawn where I stand")]
 	BINDING_NAME_NEVERQUEST_TOGGLEDROPS = TR[ns.Mark("Open or close the drops window")]
+	BINDING_NAME_NEVERQUEST_TOGGLEEXPLORE = TR[ns.Mark("Open or close the exploring window")]
 end
 NameBindings()
 ns:OnInit(NameBindings)

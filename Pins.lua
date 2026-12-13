@@ -161,6 +161,8 @@ function P:MinimapPoints()
 		end
 	end
 	for _, pt in ipairs(self:PartyPoints()) do table.insert(pts, pt) end
+	-- (1.32) Undiscovered areas near you, when exploring is on.
+	if ns.Explore then for _, pt in ipairs(ns.Explore:MinimapPoints()) do table.insert(pts, pt) end end
 	if cfg.mmQuests then
 		for _, e in ipairs(ns.Quests.log) do
 			if e.pos and not e.pos.waypoint then
@@ -616,6 +618,8 @@ function PinMethods:OnMouseEnter()
 		GameTooltip:AddLine(TR["Click: make active.  Shift+click: remove."], 0.5, 0.8, 1)
 	elseif info.legPin then
 		GameTooltip:AddLine(TR["Next stop on the way. The arrow goes here first."], 0.5, 0.8, 1)
+	elseif info.explore then
+		GameTooltip:AddLine(TR["Walk into it to discover it. Click: point the arrow here."], 0.5, 0.8, 1, true)
 	elseif info.partyHelp then
 		GameTooltip:AddLine(TR["Your party still needs this. Click: point the arrow here."], 0.5, 0.8, 1, true)
 	else
@@ -792,6 +796,15 @@ function provider:RefreshAllData()
 					local r, g, b = ns.LevelColor(k.q.l, k.qid) return { r * 0.8, g * 0.8, b * 0.8 } end)(),
 				title = ns.Lf("Known quest: %s", (k.q.l and ("[" .. k.q.l .. "] ") or "") .. k.q.t), sub = k.sub, src = k.src,
 				qtitle = k.q.t, qlevel = k.q.l,
+			})
+		end
+	end
+	-- (1.32) Areas still to discover on the zone you're looking at, when exploring is on.
+	if zoomedIn and ns.Explore then
+		for _, pt in ipairs(ns.Explore:MapPoints(mapID)) do
+			map:AcquirePin("NeverQuestMapPinTemplate", {
+				x = pt.x, y = pt.y, m = mapID, wx = pt.x, wy = pt.y, atlas = ns.Explore.ICON, size = 17, alpha = 0.95,
+				label = "", explore = true, step = pt.step, title = pt.title, sub = pt.sub,
 			})
 		end
 	end

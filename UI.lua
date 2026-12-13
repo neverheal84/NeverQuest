@@ -390,12 +390,13 @@ function UI:Create()
 		function()
 			local n = MissedN()
 			return { { "log", TR["Your quest log"] }, { "missed", n > 0 and ns.Lf("Missed list (%d)", n) or TR["Missed list"] },
-				{ "dungeons", TR["Dungeon quests..."] }, { "darkmoon", TR["Darkmoon Faire..."] } }
+				{ "dungeons", TR["Dungeon quests..."] }, { "darkmoon", TR["Darkmoon Faire..."] }, { "explore", TR["Exploring the world..."] } }
 		end,
 		function() return ns.db.window.questsView == "missed" and "missed" or "log" end,
 		function(v)
 			if v == "dungeons" then UI:ShowDungeons() return end   -- its own window
 			if v == "darkmoon" then UI:ShowDarkmoon() return end   -- (1.29.2) its own window too
+			if v == "explore" then if ns.ExploreUI then ns.ExploreUI:Open() end return end   -- (1.32) and this
 			ns.db.window.questsView = v UI.list.offset = 0 UI:Refresh()
 		end,
 		function(v)
@@ -1993,6 +1994,19 @@ function UI:CreateOptions()
 	Check(g, R1.x, R1:Next(), TR["Suggest flight paths for long trips"], function() return db.nav.flights end,
 		function(v) db.nav.flights = v ns.Route.flight = nil ns.Route.plannedFor = nil ns.Route:Invalidate() end,
 		TR["Only flight masters you've discovered, and only when flying is clearly faster."])
+
+	R1:Next(10)
+	Heading(g, R1.x, R1:Next(), TR["Exploration"])
+	Cycle(g, R1.x, R1:Next(30), TR["Discover areas:"], ns.Explore.MODES, function() return ns.Explore:Mode() end,
+		function(v) ns.Explore:SetMode(v) end,
+		TR["Help with the Explore achievements: every area of a zone for its achievement, every zone of a continent for Explore Eastern Kingdoms and Explore Kalimdor, and both for Explore Azeroth and the Legacy challenge Explorer, on one character. On the way: an area close to your route goes into the guide and the arrow takes you through it. Every area in this zone first: the areas left where you are come before your quests, in a good walking order, and then the nearest zone with areas left. Discovering an area gives XP too. /nq explore shows what's left."])
+	Check(g, R1.x + 16, R1:Next(), TR["Undiscovered areas on the maps"], function() return db.explore.pins ~= false end,
+		function(v) db.explore.pins = v ns.Explore:Changed() end,
+		TR["A compass on the world map for each area of the zone you haven't found, and on the minimap for those near you. Click one to point the arrow there."])
+	local xb = Button(g, TR["Open the exploring window"], 190, function() if ns.ExploreUI then ns.ExploreUI:Open() end end)
+	xb:SetPoint("TOPLEFT", R1.x + 4, R1:Next(30))
+	Tip(xb, TR["Open the exploring window"], TR["Every zone the Explore achievements count, how many of its areas you've found, and the ones left: point the arrow at one, or have the guide explore a whole zone."])
+	UI:IndexSetting(xb, TR["Open the exploring window"], TR["Every zone the Explore achievements count, how many of its areas you've found, and the ones left: point the arrow at one, or have the guide explore a whole zone."])
 	FitContent(g, L1, R1)
 	self.guideOptions = g
 

@@ -14,4 +14,7 @@
 	<Binding name="NEVERQUEST_MARKSPAWN" category="ADDONS">
 		NeverQuest.Spawns:MarkHere()
 	</Binding>
+	<Binding name="NEVERQUEST_TOGGLEEXPLORE" category="ADDONS">
+		NeverQuest.ExploreUI:Toggle()
+	</Binding>
 </Bindings>
