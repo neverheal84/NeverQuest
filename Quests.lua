@@ -357,7 +357,18 @@ function Q:OfferShown(o, forGuide)
 			return false
 		end
 	end
-	if o.difficulty == 4 and not g.red then return false end
+	-- Red quests (five or more levels above you): on the map only when you ask for them there; in
+	-- the guide (1.32.2) when they're within the levels above you that you let it go.
+	if o.difficulty == 4 then
+		if forGuide then
+			-- (Red means five or more above you: that much when the game doesn't say the level.)
+			local lvl = ns.Num(o.level) or ((UnitLevel("player") or 1) + 5)
+			if ns.Planner and ns.Planner.TooHigh and ns.Planner.TooHigh(lvl) then return false end
+			if not (ns.Planner and ns.Planner.TooHigh) and not g.red then return false end
+		elseif not g.red then
+			return false
+		end
+	end
 	if o.daily and not g.dailies then return false end
 	return true
 end

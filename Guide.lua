@@ -304,7 +304,7 @@ function G:BuildPlanned(steps, plan)
 				local ql = ns.Num(e.level)
 				if ns.Planner and ns.Planner.TooHigh and ns.Planner.TooHigh(ql) then
 					-- Too high for now: on the route once you're within a few levels of it.
-					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. ns.Lf("level %d, too high for now: on the route from level %d", ql, ql - ns.Planner.TOO_HIGH)
+					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. ns.Lf("level %d, too high for now: on the route from level %d", ql, ql - ns.Planner.Above())
 				else
 					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. (s.sub or "")
 				end

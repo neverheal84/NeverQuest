@@ -58,7 +58,8 @@ local NEAR_ROUTE = 60        -- ...and one this small a detour off the route, li
 local LOG_ROOM = 5           -- free quest log slots kept: none of those "may do" pickups once it's this full
 local WALK_STOPS = 24        -- the nearest stops whose walking distances are asked for (Paths.lua keeps that many)
 local WALK_READY = 0.9       -- walking distances are used once this share of them is known
-local TOO_HIGH = 3          -- quests more than this many levels above you wait until you're within it (finished ones are handed in whatever their level)
+local TOO_HIGH = 3          -- quests more than this many levels above you wait until you're within it (finished ones are handed in whatever their level); (1.32.2) the default of ns.db.guide.levelsAbove
+local ABOVE_MAX = 8         -- the most that setting goes to
 local ONTHEWAY = 150        -- yards of extra walking: a quest this close to the route is done on the same visit
 local ONTHEWAY_BAR = 0.5    -- ...when it's worth at least half the usual bar for its time
 local HERE = 200            -- yards: finished quests handed in this close to you (or to the last one) are handed in first
@@ -191,12 +192,21 @@ local function WorkFor(e)
 	return t
 end
 
--- Too far above you to send you there yet: more than TOO_HIGH levels over your level.
+-- How many levels above you a quest may be and still go into the guide and the route: your
+-- setting (Options > Guide & Routes > Levels above you), TOO_HIGH when there's none.
+function P.Above()
+	local v = ns.db and ns.db.guide and ns.Num(ns.db.guide.levelsAbove)
+	if not v then return TOO_HIGH end
+	return math.max(0, math.min(ABOVE_MAX, math.floor(v + 0.5)))
+end
+
+-- Too far above you to send you there yet: more than that many levels over your level.
 function P.TooHigh(level)
 	level = ns.Num(level)
-	return level ~= nil and level - (UnitLevel("player") or 1) > TOO_HIGH
+	return level ~= nil and level - (UnitLevel("player") or 1) > P.Above()
 end
 P.TOO_HIGH = TOO_HIGH
+P.ABOVE_MAX = ABOVE_MAX
 
 local function Stop(kind, questID, e, pos, cont, work, extra)
 	if not pos then return nil end

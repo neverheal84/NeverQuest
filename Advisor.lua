@@ -283,7 +283,9 @@ A._Factor = Factor
 function A:Counts(qid, questLevel, complete)
 	if complete then return true end
 	local level = UnitLevel("player") or 1
-	if questLevel and questLevel - level > 3 then return false end
+	-- (1.32.2) As far above you as the setting lets the route go (Planner.Above, 3 by default).
+	local above = ns.Planner and ns.Planner.Above and ns.Planner.Above() or 3
+	if questLevel and questLevel - level > above then return false end
 	local kind = ns.Quests and ns.Quests.Kind and ns.Quests:Kind(qid)
 	if kind == "Dungeon" or kind == "Raid" then return false end
 	if (kind == "Elite" or kind == "Group") and not (IsInGroup and IsInGroup()) then return false end

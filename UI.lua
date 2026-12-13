@@ -1309,7 +1309,7 @@ local function Cycle(parent, x, y, label, values, get, set, tooltip)
 		return TR[values[1][2]]
 	end
 	local ctrl
-	if PercentList(values) then
+	if PercentList(values) or values.slider then   -- (1.32.2) or any list that asks to be one
 		ctrl = PercentSlider(parent, x + 140, y, values, get, set, Label)
 	else
 		local b = Button(parent, "", 150, nil)
@@ -1905,6 +1905,12 @@ function UI:CreateOptions()
 	Check(g, L1.x, L1:Next(), TR["Guide steers the arrow"], function() return db.guide.autoTrack end, function(v) db.guide.autoTrack = v Guide() end,
 		TR["The arrow follows the top guide step. Your own /way waypoints always come first."])
 	Check(g, L1.x, L1:Next(), TR["Include gray quests"], function() return db.guide.showGray end, function(v) db.guide.showGray = v Guide() end)
+	-- (1.32.2) How far above your level the guide and the route go.
+	local ABOVE = { slider = true }
+	for n = 0, ns.Planner.ABOVE_MAX do ABOVE[#ABOVE + 1] = { n, "+" .. n } end
+	Cycle(g, L1.x, L1:Next(30), TR["Levels above you:"], ABOVE, function() return ns.Planner.Above() end,
+		function(v) db.guide.levelsAbove = v ns.Planner.dirty = true if ns.Advisor and ns.Advisor.Forget then ns.Advisor:Forget() end Guide() end,
+		TR["How far above your level a quest can be and still go into the guide and the route. +3 (the default): quests up to 3 levels above you. Higher sends you to harder quests sooner, good with a group or strong gear; lower keeps you to easier ones. Quests above it wait at the bottom of the guide until you're close enough, and zones are chosen by the quests within it. The game only offers a quest once you reach the level it asks for, so this counts the quest's own level."])
 	Check(g, L1.x, L1:Next(), TR["Follow my 1-60 plan"], function() return db.guide.profile end, function(v) db.guide.profile = v ns.Planner.dirty = true Guide() end,
 		TR["Uses your leveling style's route for your race: quests in the zones it wants you in count for more, and the guide says when to move on. Off: no zone preference."])
 	Check(g, L1.x, L1:Next(), TR["Class milestones and trainer reminders"], function() return db.guide.milestones end, function(v) db.guide.milestones = v Guide() end)
@@ -2185,7 +2191,7 @@ function UI:CreateOptions()
 	Check(d, R2.x, R2:Next(), TR["Include gray (low level) quests"], function() return gv.gray end, function(v) gv.gray = v Givers() end,
 		TR["Off: only level-appropriate quests (green, yellow and orange) show on the maps. The guide has its own gray setting."])
 	Check(d, R2.x, R2:Next(), TR["Include red (too high) quests"], function() return gv.red end, function(v) gv.red = v Givers() end,
-		TR["Quests five or more levels above you. Off, they also stay out of the guide and route."])
+		TR["Quests five or more levels above you, on the maps. The guide and route go by Levels above you (Guide & Routes)."])
 	Check(d, R2.x, R2:Next(), TR["Include daily quests"], function() return gv.dailies end, function(v) gv.dailies = v Givers() end)
 	Check(d, R2.x, R2:Next(), TR["Turn-in spots on the world map"], function() return gv.turnins end, function(v) gv.turnins = v Givers() end,
 		TR["\"?\" where finished quests are handed in. Blizzard's map may show these already."])
