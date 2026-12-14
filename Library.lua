@@ -854,11 +854,21 @@ function L:ObjectiveSpawns(questID)
 	-- (1.29.2) Items the quest needs that aren't its objectives (QuestieDB's requiredSourceItems: the
 	-- key to a cage, the cones to grind into salve): where they drop, while you have fewer than the
 	-- quest text asks for. Not the item the quest hands you, nor one another quest rewards.
+	-- (1.32.3) The same mob or object for the same item already on the list, from L.MORE: QuestieDB has
+	-- caught up with it (What We Lost in 1.1.14 lists the mementos the Twilight Raiders carry). That
+	-- entry gets the count rather than a second stop for the same mob, and keeps the log's wording.
+	local byKind = {}
+	for _, r in ipairs(res) do local k = r.kind .. ":" .. r.id byKind[k] = byKind[k] or r end
 	for _, need in ipairs(self:Needs(questID) or {}) do
 		for _, s in ipairs(need.sources) do
-			local before = #res
-			Add(s[1], s[2], need.name, need.name)
-			if #res > before then res[#res].need, res[#res].needCount = need.item, need.count end
+			local same = byKind[s[1] .. ":" .. s[2]]
+			if same and same.drop and same.drop == need.name and not same.need then
+				same.need, same.needCount, same.needName = need.item, need.count, need.name
+			else
+				local before = #res
+				Add(s[1], s[2], need.name, need.name)
+				if #res > before then res[#res].need, res[#res].needCount = need.item, need.count end
+			end
 		end
 	end
 	spawnCache[questID] = res
@@ -1060,7 +1070,8 @@ function L:ExtraSteps(questID)
 			if not seen["need" .. s.need] and L.StillShort(s.need, s.needCount) then
 				seen["need" .. s.need] = true
 				local from = mainSource[s.need] or s
-				out[#out + 1] = (from.name == s.match) and ns.Lf("Get the %s", s.match) or ns.Lf("Get the %s from the %s", s.match, from.name)
+				local what = s.needName or s.match   -- (1.32.3) the item's own name where the entry keeps the log's wording
+				out[#out + 1] = (from.name == what) and ns.Lf("Get the %s", what) or ns.Lf("Get the %s from the %s", what, from.name)
 			end
 		elseif s.line and not seen[s.line] then
 			seen[s.line] = true
@@ -1255,7 +1266,8 @@ local function Entry(qid)
 	local title = q.name
 	if type(title) ~= "string" or title == "" or ns.IsSecret(title) then return nil end
 	-- Placeholders left in the game's data, never offered to anyone: "<NYI> ...", "REUSE ME".
-	if title:find("^%s*<") or title:upper():find("^REUSE ?ME") then return nil end
+	-- (1.32.3) and the marks at the end too: "Praise from the Emerald Circle <NYI> <TXT>" (QuestieDB 1.1.14).
+	if title:find("^%s*<") or title:find("<NYI>", 1, true) or title:upper():find("^REUSE ?ME") then return nil end
 	local e = L:Ends(qid)
 	-- No place to stand is still worth having: a quest with a name and a level is enough to
 	-- search and to plan by. A giver in the other faction's capital is used only when there's

@@ -14,6 +14,7 @@ ns.QuestSpots = QS
 local MAP_IDS = {
 	["Westfall"] = 1436, ["The Barrens"] = 1413, ["Stonetalon Mountains"] = 1442,
 	["Loch Modan"] = 1432, ["Arathi Highlands"] = 1417, ["Hillsbrad Foothills"] = 1424,
+	["Eastern Plaguelands"] = 1423,
 }
 
 local COZY = "Cozy Sleeping Bag"
@@ -42,6 +43,16 @@ QS.LIST = {
 	{ title = "This Must Be The Place", chain = COZY, step = 6, total = 6,
 		turnin = { zone = "Arathi Highlands", x = 22.5, y = 24.2, what = "Hastily Rolled-Up Satchel",
 			how = "Right below the Messenger Bag. Reward: the Cozy Sleeping Bag." } },
+	-- (1.32.3) The Skyborne chain in Eastern Plaguelands, after River Ends: QuestieDB 1.1.14 has no one
+	-- to hand these to. The Argent Medic at the camp west of Light's Hope Chapel gives the next step,
+	-- Argent Arbiter, and the same medic stands at the other camp, northwest of Blackwood Lake.
+	-- fallback: worked out from the data, not stood at, so only where the game gives no marker.
+	{ title = "Rapid Escape", fallback = true,
+		turnin = { zone = "Eastern Plaguelands", x = 70.9, y = 48.2, what = "Argent Medic",
+			how = "Ask at the Argent Dawn camp just west of Light's Hope Chapel: the Argent Medic there takes the waterlogged clues and sends you on to the next camp." } },
+	{ title = "Argent Arbiter", fallback = true,
+		turnin = { zone = "Eastern Plaguelands", x = 40.5, y = 35.4, what = "Argent Medic",
+			how = "The other Argent Dawn field camp, northwest of Blackwood Lake." } },
 }
 
 -- "…and that note you found", "... and that note you found" and "...and that note you found"
@@ -94,6 +105,7 @@ end
 function QS:Apply(e)
 	local spot, entry = self:Spot(e)
 	if not spot then return false end
+	if entry.fallback and e.nativePos then return false end   -- (1.32.3) the game's own marker wins
 	e.pos = spot
 	e.knownSpot = entry
 	return true

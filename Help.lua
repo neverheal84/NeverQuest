@@ -381,6 +381,12 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.32.3" .. E,
+		"  " .. Y .. "Checked against QuestieDB 1.1.14" .. E .. ", which brings WoW Forever's own data for many quests, mobs and objects. No quest lost a place to pick it up or hand it in, and the guide's zone choices come out the same.",
+		"  " .. Y .. "One stop, not two" .. E .. ": What We Lost (Riverglades), An Enchanting Lesson and Fetch 'n' Fletch listed the same mobs or woodpiles twice now that QuestieDB has them too. The one stop also counts what you've gathered.",
+		"  " .. Y .. "Rapid Escape and Argent Arbiter" .. E .. " (Eastern Plaguelands): QuestieDB has no one to hand them to, so the guide points to the Argent Medics, by Light's Hope Chapel and northwest of Blackwood Lake, whenever the game itself shows nowhere.",
+		"  A placeholder quest new in QuestieDB 1.1.14 (Praise from the Emerald Circle) stays out of the guide and searches.",
+		"",
 		Y .. "1.32.2" .. E,
 		"  " .. Y .. "How far above your level" .. E .. ": a new setting, Options > Guide & Routes > " .. Y .. "Levels above you" .. E .. ", from +0 to +8 (+3 as before by default). It sets how many levels above you a quest can be and still go into the guide and the route. Higher sends you to harder quests sooner, good with a group or strong gear; lower keeps you to easier ones. Quests above it wait at the bottom of the guide with the level they join the route at, and the guide's zone choice counts the quests within it.",
 		"  Red quests (five or more levels above you) go into the guide when the setting reaches them; the map's own red quest switch is for the maps.",
