@@ -39,6 +39,7 @@ local MOVE_COST = 600         -- seconds: what changing zone costs beyond the tr
 local SEA_COST = 1200         -- ...and this much more when it's across the sea
 local TRIP_HORIZON = 7200     -- a trip is judged on up to two hours of quests at the other end
 local MIN_TRIP = 2700         -- a zone needs 45 minutes of quests to be worth a trip
+local SHORT_TRIP = 1.0        -- ...or to pay, trip and all, this share of what a typical quest pays (1.33)
 local PLAN_BONUS = 1.1        -- zones your 1-60 plan names for now (only while there's little of your own path to go on)
 local PATTERN_MIN = 10        -- quests handed in within your last few levels before your own path outweighs the race plan
 local PATTERN_LEVELS = 8      -- ...counting back this many levels
@@ -398,6 +399,15 @@ function A:ZoneScores(planZones)
 			local room = maxL and (not P.Outgrown(name, level) or (maxL >= level and (isHere or inPlan)))
 			if minL and maxL and minL <= level + 2 and (room or (isHere and maxL >= level - 4)) then
 				list[#list + 1] = self:ScoreZone(id, name, here, planZones, pat)
+			elseif minL and maxL then
+				-- (1.33) Outside its levels, a zone can still hold quests that pay: Desolace's last
+				-- dozen at 40, the level 55 to 60 quests WoW Forever added to Alterac. It is scored too
+				-- and marked: ApplyZones goes there only when no zone that fits your level is worth the trip.
+				local z = self:ScoreZone(id, name, here, planZones, pat)
+				if z.n > 0 then
+					z.late = true
+					list[#list + 1] = z
+				end
 			end
 		end
 	end
@@ -422,7 +432,12 @@ function A:ApplyZones(f, level)
 	local best = list[1]
 	local here = HereZone()
 	if not best then return f end
-	if best.n < MIN_QUESTS then
+	-- (1.33) "Anywhere" is the zone with the most quests, not the one that scores best: three
+	-- quick quests at the top of the list used to hand the choice back to the plan while another
+	-- zone had fifteen.
+	local most = 0
+	for _, z in ipairs(list) do if z.n > most then most = z.n end end
+	if most < MIN_QUESTS then
 		-- Too little known anywhere: the plan stands, unless (1.30) the zone you're in still has
 		-- quests worth doing. Three quests where you stand beat a trip to the plan's zone.
 		local stay = false
@@ -436,7 +451,13 @@ function A:ApplyZones(f, level)
 		if not f.moveOn then return f end
 		local pick
 		for _, z in ipairs(list) do
-			if z.id ~= here and z.n > 0 then pick = z break end
+			if z.id ~= here and z.n > 0 and not z.late then pick = z break end
+		end
+		-- (1.33) Nothing left in any zone for your level: one outside it that still has 45 minutes of quests that pay.
+		if not pick then
+			for _, z in ipairs(list) do
+				if z.id ~= here and z.late and (z.worth or 0) > 0 and (z.work or 0) >= MIN_TRIP and (not pick or z.trip > pick.trip) then pick = z end
+			end
 		end
 		if not pick then return f end
 		local planZone = f.primary
@@ -450,15 +471,29 @@ function A:ApplyZones(f, level)
 		end
 		return f
 	end
-	local hereZ, trip, tripAny
+	local hereZ, trip, tripAny, lateTrip, lateAny
 	for _, z in ipairs(list) do
 		z.worth, z.work, z.trip = z.worth or z.n, z.work or z.secs or 0, z.trip or z.score
-		if z.id == here then
+		if z.id == here and not z.late then
 			hereZ = z
+		elseif z.late then
+			-- Where you stand needs no trip, so no 45 minutes either.
+			if z.worth > 0 and (z.id == here or z.work >= MIN_TRIP) and (not lateTrip or z.trip > lateTrip.trip) then lateTrip = z end
+			if z.worth > 0 and (not lateAny or z.trip > lateAny.trip) then lateAny = z end
 		elseif z.worth > 0 then
 			if z.work >= MIN_TRIP and (not trip or z.trip > trip.trip) then trip = z end
 			if not tripAny or z.trip > tripAny.trip then tripAny = z end
 		end
+	end
+	-- (1.33) No zone for your level is worth the trip: a zone outside its levels that still has
+	-- 45 minutes of quests that pay (none gray, none too high) comes before killing mobs for a level.
+	if not trip and lateTrip and not (hereZ and hereZ.worth > 0) then trip = lateTrip end
+	-- (1.33) And nowhere with 45 minutes of quests: a shorter visit still beats mobs when it pays
+	-- what a typical quest does with the trip counted. Five quests in Searing Gorge at 47, say.
+	if not trip and not (hereZ and hereZ.worth > 0) then
+		local bar = SHORT_TRIP * self:AverageXP() / 600 * 3600
+		if tripAny and tripAny.trip >= bar then trip = tripAny
+		elseif lateAny and lateAny.trip >= bar then trip = lateAny end
 	end
 	-- On a flight you pass over zones with quests of their own: keep to where you were going.
 	local dest = self.dest
@@ -469,18 +504,21 @@ function A:ApplyZones(f, level)
 	if hereZ and hereZ.worth > 0 then
 		pick, stay = hereZ, true
 	elseif trip then
-		pick = trip
+		pick, stay = trip, trip.id == here
 	elseif hereZ then
 		-- Nothing left here and nowhere worth a trip: say so, rather than a long way for two quests.
 		pick, thin = hereZ, true
 	else
-		pick = tripAny or best
+		-- (1.33: a zone for your level before one outside its levels)
+		local fitting
+		for _, z in ipairs(list) do if not z.late then fitting = z break end end
+		pick = tripAny or fitting or best
 	end
 	self.dest = (pick.id ~= here) and { id = pick.id } or nil
 	local after = (pick ~= trip and trip) or nil
 	if not after then
 		for _, z in ipairs(list) do
-			if z ~= pick and z.worth > 0 and (not after or z.trip > after.trip) then after = z end
+			if z ~= pick and z.worth > 0 and not z.late and (not after or z.trip > after.trip) then after = z end
 		end
 	end
 	local planZone = f.primary

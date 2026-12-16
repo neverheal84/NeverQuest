@@ -39,7 +39,7 @@ grep -q "^ns.BUILD = \"$v\"" Core.lua || { echo "Core.lua's ns.BUILD isn't $v" >
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 cp -r "$here" "$stage/NeverQuest"
-rm -rf "$stage/NeverQuest/tools"
+rm -rf "$stage/NeverQuest/tools" "$stage/NeverQuest/.git" "$stage/NeverQuest/.gitattributes" "$stage/NeverQuest/.gitignore" "$stage/NeverQuest/screenshots"
 (cd "$stage" && zip -qr "$stage/NeverQuest.zip" NeverQuest)
 mkdir "$stage/check" && (cd "$stage/check" && unzip -q "$stage/NeverQuest.zip")
 result="$(cd "$(dirname "$harness")" && "$lua" "$(basename "$harness")" "$stage/check/NeverQuest/" | tail -1)"

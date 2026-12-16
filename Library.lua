@@ -380,6 +380,13 @@ end
 -- otherwise the first listed.
 local function Pick(list)
 	if not list or #list == 0 then return nil end
+	-- (1.33) Never the one in the other side's capital while there is another: the Lunar Festival's
+	-- heralds stand in all six, and Stormwind's came first for the Horde when none was near.
+	local own
+	for _, s in ipairs(list) do
+		if not ns.EnemyCity(s.m) then own = own or {} own[#own + 1] = s end
+	end
+	if own and #own < #list then list = own end
 	local best, bestD = list[1], nil
 	for _, s in ipairs(list) do
 		local d = ns.Nav.Distance(s.m, s.x, s.y)
@@ -1348,7 +1355,8 @@ local function Entry(qid)
 		skill = skill, xl = (xl and xl > 0) and xl or nil, parent = (parent and parent > 0 and parent ~= qid) and parent or nil,
 		spell = (spell and spell ~= 0) and spell or nil, rep = Rep(q.requiredMinRep), repMax = Rep(q.requiredMaxRep),
 		untilDone = Id(q.availableUntilCompleted), startsWith = Id(q.availableStartingWith), pausedBy = Id(q.disabledByQuest),
-		ev = L.HOLIDAY_SORT[zs or 0] }
+		-- (1.33) ev: the holiday it belongs to (Holidays.lua knows each one's quests and dates)
+		ev = (ns.Holidays and ns.Holidays.Of(qid, ns.Num(q.zoneOrSort))) or L.HOLIDAY_SORT[ns.Num(q.zoneOrSort) or 0] }
 end
 
 -- (1.29.2) QuestieDB's categories for holiday quests, whose givers are only there for the holiday.
@@ -1363,6 +1371,8 @@ L.HOLIDAY_DATES = {
 }
 -- Whether a holiday is on, today or on the date given ({ month, day }). True when the date can't be told.
 function L.InSeason(kind, when)
+	-- (1.33) Each holiday by its own dates, or because you chose its guide (Holidays.lua).
+	if ns.Holidays and ns.Holidays.Known(kind) then return ns.Holidays:On(kind, when) end
 	local spans = L.HOLIDAY_DATES[kind]
 	if not spans then return true end
 	if not when then

@@ -51,6 +51,9 @@ Help.TOPICS = {
 		Y .. "Grab and drop" .. E,
 		"Pickups go on the route when they're worth the walk, valued by how much XP the quest gives and how long its objectives take. In the Optimized style the guide also says which quests in your log aren't worth finishing (too slow, gone gray, in a zone you've outleveled, or needing a group); " .. Y .. "/nq drop" .. E .. " lists them. Class, profession and dungeon quests and long chains are never suggested.",
 		"",
+		Y .. "Holiday guides" .. E,
+		"Guides tab > " .. Y .. "Holiday quests..." .. E .. " (or " .. Y .. "/nq holiday" .. E .. "): pick a holiday and its quests load as a guide, nearest first, each part of a chain after the one before. Quests you can hand in again and again are listed at their givers; quests picked up inside a dungeon or from an item are noted at the end. Choosing one also shows its quests on the maps whatever the date, for when the game has the holiday running and NeverQuest's calendar doesn't. " .. Y .. "Live guide" .. E .. " in the Guides tab (or " .. Y .. "/nq holiday off" .. E .. ") goes back. The guides are made from QuestieDB's quests.",
+		"",
 		Y .. "Recorded guides" .. E,
 		Y .. "/nq record Name" .. E .. " records your route; " .. Y .. "/nq stop" .. E .. " saves it. Replay it on alts from the Guides tab, and share it with Export and Import.")
 	end },
@@ -381,6 +384,15 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.33.0" .. E,
+		"  " .. Y .. "Fewer \"nothing is worth a trip\" stops" .. E .. ": the guide only looked at zones whose level range fits you, so at 40 it could send you to kill mobs while Desolace still had a dozen quests that were not gray, and the level 55 to 60 quests WoW Forever added to Alterac were never counted. Now, when no zone for your level has 45 minutes of quests worth doing, it goes to a zone outside its levels that does. Only quests that are not gray, not too far above you and worth their time are counted, and zones for your level still come first. In 1-60 test runs on QuestieDB's data that was 150 to 200 more quests done and far less time left to killing mobs, for about 20 more changes of zone.",
+		"  " .. Y .. "Short visits that pay" .. E .. ": with nowhere offering 45 minutes of quests, a shorter visit is taken when it pays what a typical quest does with the trip counted (five quests in Searing Gorge at 47, say).",
+		"  " .. Y .. "Too little known?" .. E .. " The guide fell back to your 1-60 plan when the best-scoring zone had fewer than four quests, even if another had fifteen. It now goes by the zone with the most.",
+		"  " .. Y .. "Holiday guides" .. E .. ": Guides tab > " .. Y .. "Holiday quests..." .. E .. " (or " .. Y .. "/nq holiday" .. E .. ") makes a guide through a holiday's quests: Winter Veil, New Year's Eve, the Lunar Festival, Love is in the Air, Children's Week, Midsummer, the Harvest Festival and Hallow's End. Pickups, objectives and hand-ins, nearest first, for your side and level. Choosing one shows its quests whatever the date; Live guide goes back.",
+		"  " .. Y .. "Each holiday on its own dates" .. E .. ": Hallow's End and Love is in the Air quests no longer show during Winter Veil, Children's Week no longer shows all year, and the Harvest Festival shows in September.",
+		"  Hand-ins with several places (the Lunar Festival's heralds) are never the one in the other side's capital.",
+		"  " .. Y .. "Checked against QuestieDB 1.1.15" .. E .. ": 20 new quests, 23 opened to both factions (the Hyjal, Gelkis, Magram and Library quests), Rexxar's path and others fixed. Nothing NeverQuest uses was lost.",
+		"",
 		Y .. "1.32.3" .. E,
 		"  " .. Y .. "Checked against QuestieDB 1.1.14" .. E .. ", which brings WoW Forever's own data for many quests, mobs and objects. No quest lost a place to pick it up or hand it in, and the guide's zone choices come out the same.",
 		"  " .. Y .. "One stop, not two" .. E .. ": What We Lost (Riverglades), An Enchanting Lesson and Fetch 'n' Fletch listed the same mobs or woodpiles twice now that QuestieDB has them too. The one stop also counts what you've gathered.",

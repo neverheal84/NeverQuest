@@ -1056,6 +1056,28 @@ function UI:CreateGuidesPanel()
 	listTitle:SetPoint("TOPLEFT", 4, -96)
 	listTitle:SetText(TR["Saved guides"])
 
+	-- (1.33) Holiday guides (Holidays.lua): pick one and its quests load as a guide, whatever the date.
+	p.holiday = Dropdown(p, 200, TR["Holiday quests"],
+		function() return ns.Holidays and ns.Holidays:Choices() or { { "none", TR["No holiday guide"] } } end,
+		function() return ns.Holidays and ns.Holidays:Following() or "none" end,
+		function(v)
+			if not ns.Holidays then return end
+			if v == "none" then
+				ns.Holidays:Stop()
+			elseif ns.Holidays:Load(v) then
+				UI:SetTab("guide")
+			end
+		end,
+		function(cur) return cur ~= "none" and ns.Holidays and ns.Holidays.Name(cur) or TR["Holiday quests..."] end)
+	p.holiday:SetPoint("TOPRIGHT", -4, -90)
+	p.holiday:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(TR["Holiday quests"])
+		GameTooltip:AddLine(TR["A guide through a holiday's quests: where to pick each one up, do it and hand it in, nearest first. Choosing one shows its quests whatever the date, for when the game has it running and NeverQuest's calendar doesn't."], 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	p.holiday:SetScript("OnLeave", GameTooltip_Hide)
+
 	p.list = UI.CreateList(p, 7, ROW_H, WIDTH - 20)
 	p.list:SetPoint("TOPLEFT", 0, -114)
 	p.list.hint = "Click to select, then Load, Export or Delete."
@@ -1112,6 +1134,7 @@ function UI:RefreshGuidesPanel()
 		p.noteBtn:Disable()
 	end
 
+	if p.holiday then p.holiday:Update() end
 	local items = {}
 	for _, entry in ipairs(ns.Guide:AllGuides()) do
 		local g = entry.guide

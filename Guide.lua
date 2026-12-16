@@ -745,6 +745,7 @@ function G:LoadScript(name)
 	if not self:FindGuide(name) then return ns.Print("no guide named '" .. tostring(name) .. "'.") end
 	ns.char.script.name, ns.char.script.step = name, 1
 	ns.char.script.flags = {}
+	if ns.Holidays then ns.Holidays:GuideChanged(name) end   -- (1.33) a holiday is followed only while its guide is loaded
 	self.pinnedKey, self.hold = nil, nil
 	self:FastForward()
 	ns.Print("loaded guide: " .. name .. " (step " .. ns.char.script.step .. ").")
@@ -753,6 +754,7 @@ end
 
 function G:UseLive()
 	ns.char.script.name = nil
+	if ns.Holidays then ns.Holidays:GuideChanged(nil) end
 	self.pinnedKey = nil
 	ns.Nav:SetGuideTarget(nil)
 	self:Refresh()
