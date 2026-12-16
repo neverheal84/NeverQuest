@@ -384,6 +384,9 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.33.1" .. E,
+		"  " .. Y .. "A quest marker in the wrong place" .. E .. ": the guide went wherever the game marks a quest. WoW Forever marks Cleansing Felwood out in Hyjal, 2,000 yards from the Irontree Cavern where the Warpwood elementals are, so the route sent you there. When the game's marker is more than 1,000 yards from every place QuestieDB has the objective (and it has at least three), the guide now goes to QuestieDB's places.",
+		"",
 		Y .. "1.33.0" .. E,
 		"  " .. Y .. "Fewer \"nothing is worth a trip\" stops" .. E .. ": the guide only looked at zones whose level range fits you, so at 40 it could send you to kill mobs while Desolace still had a dozen quests that were not gray, and the level 55 to 60 quests WoW Forever added to Alterac were never counted. Now, when no zone for your level has 45 minutes of quests worth doing, it goes to a zone outside its levels that does. Only quests that are not gray, not too far above you and worth their time are counted, and zones for your level still come first. In 1-60 test runs on QuestieDB's data that was 150 to 200 more quests done and far less time left to killing mobs, for about 20 more changes of zone.",
 		"  " .. Y .. "Short visits that pay" .. E .. ": with nowhere offering 45 minutes of quests, a shorter visit is taken when it pays what a typical quest does with the trip counted (five quests in Searing Gorge at 47, say).",

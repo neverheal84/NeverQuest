@@ -61,9 +61,24 @@ local function MarkNPCSpot(e)
 end
 Q.MarkNPCSpot = MarkNPCSpot
 
+-- (1.33.1) The game's marker can be plain wrong: WoW Forever marks Cleansing Felwood out in
+-- Hyjal, 2,000 yards from the Irontree Cavern where the Warpwood elementals are. When the
+-- marker is this far from every one of at least three places QuestieDB has the objective, it
+-- is QuestieDB's places that are believed.
+local MARK_OFF, MARK_SPOTS = 1000, 3
+local function MarkerOff(e, native)
+	if not native or native.waypoint or native.npc or not (ns.Spawns and ns.Spawns.LibGap) then return false end
+	local gap, n = ns.Spawns:LibGap(e.questID, native.m, native.x, native.y)
+	return gap ~= nil and n >= MARK_SPOTS and gap > MARK_OFF
+end
+
 local function ApplySpawn(e)
 	if e.nativePos == nil then e.nativePos = e.pos or false end
 	local native = e.nativePos or nil
+	e.markOff = nil
+	if native and not e.complete and not e.failed and MarkerOff(e, native) then
+		native, e.markOff = nil, true
+	end
 	e.pos, e.spawn, e.dropMob = native, nil, nil
 	if e.complete or e.failed or not ns.Spawns then return end
 	-- (1.28.35) Something the quest needs before the objective can be reached (the key through

@@ -669,6 +669,22 @@ function S:RoughFor(questID)
 		place = best.ent.kind == "place" or nil }
 end
 
+-- (1.33.1) How far a place is from the nearest spot QuestieDB has for a quest's objectives, and
+-- how many spots it has: nil when it has none, or none the distance can be told to.
+function S:LibGap(questID, m, x, y)
+	local gap, n = nil, 0
+	for _, p in ipairs(self:Index().lib) do
+		local mine = false
+		for _, r in ipairs(p.ent.refs) do if r.q == questID and not r.noStop then mine = true break end end
+		if mine then
+			n = n + 1
+			local d = ns.Nav.DistanceBetween(m, x, y, p.m, p.x, p.y)
+			if d and d ~= math.huge and (not gap or d < gap) then gap = d end
+		end
+	end
+	return gap, n
+end
+
 -- Nearest learned spot for any of a quest's objectives, finished or not (party catch-up uses
 -- this to send you back to help someone finish a quest you've already done).
 function S:AnySpotFor(questID)
