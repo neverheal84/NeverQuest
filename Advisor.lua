@@ -39,6 +39,10 @@ local MOVE_COST = 600         -- seconds: what changing zone costs beyond the tr
 local SEA_COST = 1200         -- ...and this much more when it's across the sea
 local TRIP_HORIZON = 7200     -- a trip is judged on up to two hours of quests at the other end
 local MIN_TRIP = 2700         -- a zone needs 45 minutes of quests to be worth a trip
+local TRIP_QUESTS = 4         -- ...and four quests (1.33.3: past 50, two quests are 45 minutes)
+local FAR_QUESTS = 6          -- across the sea: six quests on that continent
+local FAR_TRIP = 5400         -- ...and 90 minutes of them
+local SHORT_QUESTS = 3        -- a shorter visit, and a zone across the sea, needs three
 local SHORT_TRIP = 1.0        -- ...or to pay, trip and all, this share of what a typical quest pays (1.33)
 local PLAN_BONUS = 1.1        -- zones your 1-60 plan names for now (only while there's little of your own path to go on)
 local PATTERN_MIN = 10        -- quests handed in within your last few levels before your own path outweighs the race plan
@@ -503,29 +507,64 @@ function A:ApplyZones(f, level)
 		end
 		return f
 	end
-	local hereZ, trip, tripAny, lateTrip, lateAny
+	-- (1.33.3) What a trip takes. 45 minutes of quests was the whole test, and past 50, where one
+	-- quest is put at twenty minutes, two quests passed it: the guide crossed the sea for two
+	-- quests, then back for three. Now a trip needs four quests as well, and one across the sea
+	-- six quests and 90 minutes over there. A shorter visit is for a zone on your continent with three.
+	local bar = SHORT_TRIP * self:AverageXP() / 600 * 3600
+	-- Across the sea it is what the whole continent holds that pays for the crossing: four zones
+	-- with four quests each are worth the boat, and then you go from one to the next over there.
+	local over = {}
+	for _, z in ipairs(list) do
+		if z.far and (z.worth or 0) > 0 then
+			local c = ns.Nav.GetContinentMap(z.id) or 0
+			local o = over[c] or { worth = 0, work = 0 }
+			o.worth, o.work = o.worth + z.worth, o.work + (z.work or 0)
+			over[c] = o
+		end
+	end
+	local function Enough(z)
+		if z.id == here then return true end
+		if z.far then
+			local o = over[ns.Nav.GetContinentMap(z.id) or 0]
+			return z.worth >= SHORT_QUESTS and o ~= nil and o.worth >= FAR_QUESTS and o.work >= FAR_TRIP
+		end
+		return z.worth >= TRIP_QUESTS and z.work >= MIN_TRIP
+	end
+	local function Short(z)
+		return not z.far and z.id ~= here and z.worth >= SHORT_QUESTS and z.trip >= bar
+	end
+	local hereZ, trip, tripAny, lateTrip, short, lateShort, farTrip, farLate
+	local function Better(z, than) return not than or z.trip > than.trip end
 	for _, z in ipairs(list) do
 		z.worth, z.work, z.trip = z.worth or z.n, z.work or z.secs or 0, z.trip or z.score
 		if z.id == here and not z.late then
 			hereZ = z
-		elseif z.late then
-			-- Where you stand needs no trip, so no 45 minutes either.
-			if z.worth > 0 and (z.id == here or z.work >= MIN_TRIP) and (not lateTrip or z.trip > lateTrip.trip) then lateTrip = z end
-			if z.worth > 0 and (not lateAny or z.trip > lateAny.trip) then lateAny = z end
+		elseif z.worth > 0 and z.late then
+			-- (1.33) A zone outside its levels that still has quests that pay: after the zones for your level.
+			if z.far then
+				if Enough(z) and Better(z, farLate) then farLate = z end
+			else
+				if Enough(z) and Better(z, lateTrip) then lateTrip = z end
+				if Short(z) and Better(z, lateShort) then lateShort = z end
+			end
 		elseif z.worth > 0 then
-			if z.work >= MIN_TRIP and (not trip or z.trip > trip.trip) then trip = z end
-			if not tripAny or z.trip > tripAny.trip then tripAny = z end
+			if z.far then
+				if Enough(z) and Better(z, farTrip) then farTrip = z end
+			else
+				if Enough(z) and Better(z, trip) then trip = z end
+				if Short(z) and Better(z, short) then short = z end
+			end
+			if Better(z, tripAny) then tripAny = z end
 		end
 	end
-	-- (1.33) No zone for your level is worth the trip: a zone outside its levels that still has
-	-- 45 minutes of quests that pay (none gray, none too high) comes before killing mobs for a level.
-	if not trip and lateTrip and not (hereZ and hereZ.worth > 0) then trip = lateTrip end
-	-- (1.33) And nowhere with 45 minutes of quests: a shorter visit still beats mobs when it pays
-	-- what a typical quest does with the trip counted. Five quests in Searing Gorge at 47, say.
-	if not trip and not (hereZ and hereZ.worth > 0) then
-		local bar = SHORT_TRIP * self:AverageXP() / 600 * 3600
-		if tripAny and tripAny.trip >= bar then trip = tripAny
-		elseif lateAny and lateAny.trip >= bar then trip = lateAny end
+	if not (hereZ and hereZ.worth > 0) then
+		-- Your own continent first: a zone for your level, one outside its levels, a shorter visit
+		-- that pays what a typical quest does with the trip counted. Then across the sea, and only
+		-- after all that killing mobs for a level.
+		trip = trip or lateTrip or short or lateShort or farTrip or farLate
+	else
+		trip = trip or farTrip
 	end
 	-- On a flight you pass over zones with quests of their own: keep to where you were going.
 	local dest = self.dest
@@ -541,10 +580,19 @@ function A:ApplyZones(f, level)
 		-- Nothing left here and nowhere worth a trip: say so, rather than a long way for two quests.
 		pick, thin = hereZ, true
 	else
-		-- (1.33: a zone for your level before one outside its levels)
+		-- Standing in no zone of the guide's (a capital, say) with nowhere that passes for a trip:
+		-- you have to go somewhere, so it is where there is most to do on your continent, not
+		-- the best rate for one quest. (1.33.3)
+		local most
+		for _, z in ipairs(list) do
+			if z.worth > 0 and not z.late then
+				local rank = (z.far and 0 or 1000) + z.worth
+				if not most or rank > most.rank or (rank == most.rank and z.trip > most.z.trip) then most = { z = z, rank = rank } end
+			end
+		end
 		local fitting
 		for _, z in ipairs(list) do if not z.late then fitting = z break end end
-		pick = tripAny or fitting or best
+		pick = (most and most.z) or tripAny or fitting or best
 	end
 	self.dest = (pick.id ~= here) and { id = pick.id } or nil
 	local after = (pick ~= trip and trip) or nil

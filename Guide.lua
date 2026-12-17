@@ -66,7 +66,9 @@ function G:MakeStep(kind, e)
 			if where then table.insert(parts, where) end
 			if not s.m and t and t.m then s.m, s.x, s.y = t.m, t.x, t.y end
 			if t and not e.pos then
-				if t.source == "zone" then
+				if t.source == "dungeon" then
+					table.insert(parts, "|cff999999" .. ns.Lf("done in %s", ns.Dungeons and ns.Dungeons:Display(t.inside) or t.inside) .. "|r")
+				elseif t.source == "zone" then
 					table.insert(parts, "|cff999999" .. ns.Lf("somewhere in %s", ns.Profiles.Display(t.zone)) .. "|r")
 				elseif t.source == "giver" then
 					table.insert(parts, "|cff999999" .. TR["guess: where you picked it up"] .. "|r")

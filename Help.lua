@@ -384,6 +384,15 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.33.4" .. E,
+		"  " .. Y .. "Handed in inside a dungeon" .. E .. ": Into the Depths and Secret of the Circle end at the Altar of Hakkar inside the Sunken Temple, and count as ready to turn in from the moment you take them. With no place for the altar, the guide went by the quest text (\"in Swamp of Sorrows\") and pointed at the middle of the swamp, which is Stonard. A quest handed in inside a dungeon now points at the dungeon's entrance and says so. That goes for about 200 quests.",
+		"  The holiday guides' notes for elders inside dungeons now carry the entrance too.",
+		"",
+		Y .. "1.33.3" .. E,
+		"  " .. Y .. "No more trips for one or two quests" .. E .. ": a zone was worth a trip once it had 45 minutes of quests, and past 50, where one quest is put at twenty minutes, two quests were enough. A trip now needs four quests as well. A shorter visit needs three, on your own continent, paying what a typical quest does with the trip counted.",
+		"  " .. Y .. "Fewer sea crossings" .. E .. ": your own continent comes first. The guide crosses only when nothing there is worth a trip and the other continent has six quests and 90 minutes of them. In test runs that was about 40% fewer crossings, with no fewer quests done.",
+		"  From a capital with nowhere that passes for a trip, the guide picks the zone with the most to do, not the best rate for one quest.",
+		"",
 		Y .. "1.33.2" .. E,
 		"  " .. Y .. "Zones you can't fly to" .. E .. ": the guide counted every far zone as a flight away. A zone with no flight master for your side (Swamp of Sorrows, Badlands and Thousand Needles for the Alliance, Blasted Lands for the Horde, Alterac for both) now costs ten minutes more, for the ride in from the zone next door and the ride back out, so it has to offer more before the guide sends you there. The game's own list of flight masters is used when it gives one.",
 		"",

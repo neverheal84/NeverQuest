@@ -202,13 +202,17 @@ function L:DungeonEntrance(name)
 			local dname, spots = type(d) == "table" and d[1], type(d) == "table" and d[4]
 			local key = type(dname) == "string" and ns.Dungeons and ns.Dungeons:ByName(dname)
 			local s = type(spots) == "table" and spots[1]
-			if key and type(s) == "table" and not entranceOf[key] then
-				local m, x, y = self:AreaMap(s[1]), ns.Num(s[2]), ns.Num(s[3])
-				if m and x and y and x > 0 and y > 0 then entranceOf[key] = { m = m, x = x / 100, y = y / 100 } end
+			-- (1.33.4) Under QuestieDB's own name too: it is the name its quests carry ("The Temple of
+			-- Atal'Hakkar"), and NeverQuest's list doesn't have every dungeon.
+			for _, k in ipairs({ key or false, type(dname) == "string" and dname or false }) do
+				if k and type(s) == "table" and not entranceOf[k] then
+					local m, x, y = self:AreaMap(s[1]), ns.Num(s[2]), ns.Num(s[3])
+					if m and x and y and x > 0 and y > 0 then entranceOf[k] = { m = m, x = x / 100, y = y / 100 } end
+				end
 			end
 		end
 	end
-	return entranceOf[name]
+	return entranceOf[name] or entranceOf[ns.Dungeons and ns.Dungeons:ByName(name) or false]
 end
 
 local function RealMap(m)
@@ -338,6 +342,17 @@ function L:Ends(questID)
 			end
 		end
 		if inside and not outside then res.start.inside = inside end
+		-- (1.33.4) The same for where it is handed in: Into the Depths ends at the Altar of Hakkar,
+		-- inside the Sunken Temple, and has no place out in the world.
+		local fby = type(q.finishedBy) == "table" and q.finishedBy or {}
+		inside, outside = nil, false
+		for i, list in ipairs({ Ids(fby[1]), Ids(fby[2]) }) do
+			for _, id in ipairs(list) do
+				local d = OnlyInside(id, i == 2)
+				if d then inside = inside or d else outside = true end
+			end
+		end
+		if inside and not outside then res.finish.inside = inside end
 		-- Or a quest starts from an item you loot (Krol'dok Moulding, from Tunk inside Krol'dok
 		-- Stronghold): no giver to stand at, but somewhere to go. Kept apart from the spots above,
 		-- so it's never taken for a giver: start.item = { id, name, npc, npcID, spots, inside },
@@ -420,6 +435,13 @@ end
 function L:StartInside(questID)
 	local e = self:Ends(questID)
 	if e and e.start.inside then return e.start.inside, e.start.name end
+	return nil
+end
+
+-- (1.33.4) The dungeon a quest is handed in inside (QuestieDB's name for it) and who or what ends it, or nil.
+function L:FinishInside(questID)
+	local e = self:Ends(questID)
+	if e and e.finish.inside then return e.finish.inside, e.finish.name end
 	return nil
 end
 

@@ -896,6 +896,15 @@ function Q:ResolveTurnin(e)
 	if fin and InZone(fin) then
 		return { m = fin.m, x = fin.x, y = fin.y, source = "library", npc = npc or fin.name }
 	end
+	-- (1.33.4) Handed in inside a dungeon: its entrance, not the middle of the zone the quest text
+	-- names. Into the Depths ("...in the Sunken Temple in Swamp of Sorrows") pointed at the middle
+	-- of the swamp, which is Stonard.
+	if ns.Library and ns.Library.FinishInside then
+		local dn, who = ns.Library:FinishInside(qid)
+		if not dn and not fin and ns.Dungeons and ns.Dungeons.QuestDungeon then dn = ns.Dungeons:QuestDungeon(qid) end
+		local door = dn and ns.Library:DungeonEntrance(dn)
+		if door then return { m = door.m, x = door.x, y = door.y, source = "dungeon", inside = dn, npc = npc or who } end
+	end
 	if zone then
 		local m = ns.Profiles and ns.Profiles.ZoneID(zone)
 		if m then return { m = m, x = 0.5, y = 0.5, source = "zone", zone = zone, npc = npc } end
