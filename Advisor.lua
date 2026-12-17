@@ -45,6 +45,12 @@ local PATTERN_MIN = 10        -- quests handed in within your last few levels be
 local PATTERN_LEVELS = 8      -- ...counting back this many levels
 local SIDE_SHARE = 0.6        -- this share of them on one continent makes it "where you've been questing"
 local SIDE_BONUS = 1.3        -- ...and zones on it count for this much more (fewer trips across the sea)
+-- Zones with quests for a side and no flight master for it (used when the game won't list its flight masters)
+local NO_FLIGHT = {
+	A = { ["Swamp of Sorrows"] = true, ["Badlands"] = true, ["Thousand Needles"] = true, ["Alterac Mountains"] = true },
+	H = { ["Blasted Lands"] = true, ["Alterac Mountains"] = true },
+}
+local NO_FLIGHT_COST = 300    -- seconds more to reach a zone with no flight master for your side, and as much again to leave it (1.33.2)
 local CROSS_CONTINENT = 1200  -- seconds: a boat or a zeppelin, with the walking at both ends
 local FAR_SHARE = 0.7         -- a zone across the sea also counts for this share: you'd be cut off from the rest
 local MIN_QUESTS = 4          -- fewer known quests than this anywhere: keep to the plan
@@ -293,6 +299,29 @@ function A:Counts(qid, questLevel, complete)
 	return true
 end
 
+-- (1.33.2) True when the game says a zone has no flight master this character's side can use.
+-- Only believed once the game has named one somewhere, so a client that answers nothing at
+-- all doesn't turn every zone into a walk.
+function A:NoFlight(id)
+	local T = ns.Travel
+	if not (T and T.HasFlightPoint) or ns.db.nav.flights == false then return false end
+	if not self.flightsKnown and GetTime() - (self.flightsAsked or -100) > 60 then
+		self.flightsAsked = GetTime()
+		self.flightsKnown = false
+		for name in pairs(ns.Profiles.ZONES) do
+			local z = ns.Profiles.ZoneID(name)
+			if z and T:HasFlightPoint(z) == true then self.flightsKnown = true break end
+		end
+	end
+	if self.flightsKnown == true then return T:HasFlightPoint(id) == false end
+	-- The game names none: the zones that had none in the original game.
+	local side = UnitFactionGroup("player") == "Horde" and "H" or "A"
+	for zone in pairs(NO_FLIGHT[side]) do
+		if ns.Profiles.ZoneID(zone) == id then return true end
+	end
+	return false
+end
+
 function A:ScoreZone(id, name, here, planZones, pat)
 	local list, counts = {}, {}
 	for _, k in ipairs(ns.QuestDB and ns.QuestDB:OpenIn(id) or {}) do
@@ -326,6 +355,7 @@ function A:ScoreZone(id, name, here, planZones, pat)
 		end
 	end
 	local travel, far = 0, false
+	local grounded = id ~= here and self:NoFlight(id)
 	if id ~= here then
 		local m, x, y = ns.Nav.GetPlayerPosition()
 		local d = m and ns.Nav.DistanceBetween(m, x, y, id, 0.5, 0.5) or math.huge
@@ -335,6 +365,8 @@ function A:ScoreZone(id, name, here, planZones, pat)
 			local speed = Speed()
 			if d > 1500 and ns.db.nav.flights ~= false then speed = speed * 2.5 end
 			travel = math.min(900, d * DETOUR / speed)
+			-- (1.33.2) No flight master there for your side: you fly to the zone next door and ride in.
+			if grounded then travel = travel + NO_FLIGHT_COST end
 		end
 	end
 	local score = n > 0 and (xp / math.max(60, secs + travel) * 3600) or 0
@@ -347,7 +379,7 @@ function A:ScoreZone(id, name, here, planZones, pat)
 	-- long way off beats three quests next door, and one across the sea has to earn the crossing.
 	local trip = 0
 	do
-		local fixed = (id ~= here) and (travel + MOVE_COST + (far and SEA_COST or 0)) or 0
+		local fixed = (id ~= here) and (travel + MOVE_COST + (far and SEA_COST or 0) + (grounded and NO_FLIGHT_COST or 0)) or 0
 		local tx, ts = 0, 0
 		for _, x in ipairs(good) do
 			if ts >= TRIP_HORIZON then break end

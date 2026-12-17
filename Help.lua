@@ -384,6 +384,9 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.33.2" .. E,
+		"  " .. Y .. "Zones you can't fly to" .. E .. ": the guide counted every far zone as a flight away. A zone with no flight master for your side (Swamp of Sorrows, Badlands and Thousand Needles for the Alliance, Blasted Lands for the Horde, Alterac for both) now costs ten minutes more, for the ride in from the zone next door and the ride back out, so it has to offer more before the guide sends you there. The game's own list of flight masters is used when it gives one.",
+		"",
 		Y .. "1.33.1" .. E,
 		"  " .. Y .. "A quest marker in the wrong place" .. E .. ": the guide went wherever the game marks a quest. WoW Forever marks Cleansing Felwood out in Hyjal, 2,000 yards from the Irontree Cavern where the Warpwood elementals are, so the route sent you there. When the game's marker is more than 1,000 yards from every place QuestieDB has the objective (and it has at least three), the guide now goes to QuestieDB's places.",
 		"",

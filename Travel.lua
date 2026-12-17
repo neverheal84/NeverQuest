@@ -47,6 +47,29 @@ function T:MissingFlightPaths(zoneMap)
 	return out
 end
 
+-- (1.33.2) Whether a zone has a flight master this character's side can use: true, false, or nil
+-- when the game won't say. The Alliance has none in Swamp of Sorrows, the Horde none in Duskwood.
+local flightPoint = {}
+function T:HasFlightPoint(zoneMap)
+	if not zoneMap or not (C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap) then return nil end
+	local known = flightPoint[zoneMap]
+	if known == true then return true end
+	if known and GetTime() - known < 60 then return false end   -- (a "no" is asked again now and then: the game may not have had its answer yet)
+	local nodes = ns.SafeCall(C_TaxiMap.GetTaxiNodesForMap, zoneMap)
+	if type(nodes) ~= "table" then return nil end
+	local faction = UnitFactionGroup("player")
+	local F = Enum and Enum.FlightPathFaction
+	local has = false
+	for _, info in ipairs(nodes) do
+		local mine = true
+		if F and info.faction == F.Horde then mine = faction == "Horde" end
+		if F and info.faction == F.Alliance then mine = faction == "Alliance" end
+		if mine then has = true break end
+	end
+	flightPoint[zoneMap] = has or GetTime()
+	return has
+end
+
 -- A new flight path learned: look again.
 function T:ForgetFlightPaths() wipe(taxiCache) end
 ns:RegisterEvent("TAXIMAP_OPENED", function() wipe(taxiCache) end)
