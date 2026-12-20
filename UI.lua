@@ -1954,6 +1954,9 @@ function UI:CreateOptions()
 	Check(g, L1.x, L1:Next(), TR["Get instance keys first"], function() return db.guide.dungeonKeys ~= false end,
 		function(v) ns.Dungeons:SetKeysOn(v) if ns.DungeonsUI then ns.DungeonsUI:Refresh() end end,
 		TR["The keys a quest gives (Shadowforge Key, Scepter of Celebras, Krol'dok Compound Key, Skeleton Key, Seal of Ascension): from each key's level the route picks up the quest that gives it, or the first open quest of its chain, ahead of other quests, and the guide says which quests lead to a key. Off: no key gathering and no key notes. Works with dungeon quests on or off. /nq dungeons keys switches it too."])
+	Check(g, L1.x, L1:Next(), TR["Dungeon hand-ins wait for a group"], function() return ns.Dungeons:WaitOn() end,
+		function(v) ns.Dungeons:SetWaitOn(v) end,
+		TR["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."])
 	Check(g, L1.x, L1:Next(), TR["Check my bank for quest items"], function() return db.guide.bankScan ~= false end,
 		function(v) db.guide.bankScan = v ns.Planner.dirty = true Guide() end,
 		TR["NeverQuest remembers what's in your bank each time you open it. At the bank it lists what to take for the quests in your log, and items there that start a quest. The guide notes \"in your bank: 8 Linen Cloth\" on quests that collect something you've banked, and a quest whose remaining items are all in your bank goes on the route as a trip to the nearest bank. /nq bank shows what it knows."])

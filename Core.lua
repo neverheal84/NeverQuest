@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.33.4"
+ns.BUILD = "1.33.5"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -50,7 +50,7 @@ local DEFAULTS = {
 	             raid = false, sharedOnly = false, links = true, tag = true },
 	guide  = { autoTrack = true, showGray = false, nearbyYards = 200, maxOffers = 4,
 	           profile = true, milestones = true, dungeonTips = true,
-	           dungeonQuests = true, dungeonSkip = {}, dungeonKeys = true,   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
+	           dungeonQuests = true, dungeonSkip = {}, dungeonKeys = true, dungeonWait = true,   -- Dungeons.lua: gather dungeon quests and pre-quests; dungeons left out
 	           bankScan = true,   -- Bank.lua: remember your bank and use what's in it for your quests
 	           bagFreePct = 15,   -- Upkeep.lua/Planner.lua: below this share of free bag space, quests holding items are handed in sooner (0 = off)
 	           levelsAbove = 3,   -- (1.32.2) Planner.lua: quests up to this many levels above you go into the guide and the route (0-8)

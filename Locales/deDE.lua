@@ -1670,4 +1670,7 @@ ns.AddLocale("deDE", {
 	["%s (can be done again and again)"] = "%s (immer wieder machbar)",
 	["%s: starts from the item %s"] = "%s: beginnt mit dem Gegenstand %s",
 	["%s: no giver on the map"] = "%s: kein Questgeber auf der Karte",
+	-- 1.33.5
+	["Dungeon hand-ins wait for a group"] = "Dungeon-Abgaben warten auf eine Gruppe",
+	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Empfohlen. Eine fertige Quest, die in einem Dungeon abgegeben wird, bleibt aus deiner Route und vom Pfeil weg, solange du allein und außerhalb bist. Sie kommt zurück, sobald du einer Gruppe beitrittst oder hineingehst. Aus: Die Route schickt dich zum Eingang des Dungeons, um sie abzugeben.",
 })

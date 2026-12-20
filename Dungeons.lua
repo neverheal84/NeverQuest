@@ -400,6 +400,23 @@ local KEY_DEPTH = 12   -- how far back a key's chain is followed
 function DQ:KeysOn() return ns.db.guide.dungeonKeys ~= false end
 -- Either of them on: the route has a plan to follow.
 function DQ:Active() return self:On() or self:KeysOn() end
+-- (1.33.5) Dungeon hand-ins wait for a group: see Planner.lua. Joining or leaving one changes the route.
+local grouped
+ns:RegisterEvent("GROUP_ROSTER_UPDATE", function()
+	local now = IsInGroup and IsInGroup() and true or false
+	if now == grouped then return end
+	grouped = now
+	if ns.db and ns.db.guide.dungeonWait ~= false then
+		if ns.Planner then ns.Planner.dirty = true end
+		if ns.Guide then ns.Guide:Refresh() end
+	end
+end)
+function DQ:WaitOn() return ns.db.guide.dungeonWait ~= false end
+function DQ:SetWaitOn(v)
+	ns.db.guide.dungeonWait = v and true or false
+	if ns.Planner then ns.Planner.dirty = true end
+	if ns.Guide then ns.Guide:Refresh() end
+end
 function DQ:SetKeysOn(v)
 	ns.db.guide.dungeonKeys = v and true or false
 	self.plan = nil

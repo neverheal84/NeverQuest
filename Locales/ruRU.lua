@@ -1670,4 +1670,7 @@ ns.AddLocale("ruRU", {
 	["%s (can be done again and again)"] = "%s (можно выполнять снова и снова)",
 	["%s: starts from the item %s"] = "%s: начинается с предмета %s",
 	["%s: no giver on the map"] = "%s: на карте нет того, кто его выдаёт",
+	-- 1.33.5
+	["Dungeon hand-ins wait for a group"] = "Сдача заданий в подземелье ждёт группу",
+	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Рекомендуется. Выполненное задание, которое сдаётся внутри подземелья, не попадает в маршрут и на стрелку, пока вы одни и снаружи. Оно вернётся, когда вы вступите в группу или войдёте внутрь. Выключено: маршрут отправит вас ко входу в подземелье, чтобы сдать его.",
 })

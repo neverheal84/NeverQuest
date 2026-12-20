@@ -1670,4 +1670,7 @@ ns.AddLocale("esES esMX", {
 	["%s (can be done again and again)"] = "%s (se puede repetir una y otra vez)",
 	["%s: starts from the item %s"] = "%s: empieza con el objeto %s",
 	["%s: no giver on the map"] = "%s: sin dador en el mapa",
+	-- 1.33.5
+	["Dungeon hand-ins wait for a group"] = "Las entregas en mazmorra esperan a un grupo",
+	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Recomendado. Una misión terminada que se entrega dentro de una mazmorra queda fuera de tu ruta y de la flecha mientras estés solo y fuera de ella. Vuelve cuando te unes a un grupo o entras. Desactivado: la ruta te manda a la entrada de la mazmorra para entregarla.",
 })

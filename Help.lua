@@ -384,6 +384,9 @@ Help.TOPICS = {
 		"  Mark a spawn where I stand")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.33.5" .. E,
+		"  " .. Y .. "Dungeon hand-ins wait for a group" .. E .. ": a finished quest that is handed in inside a dungeon (Into the Depths, at the altar in the Sunken Temple) no longer sits at the top of your route while you're alone. It comes back when you join a group or step inside a dungeon. On by default; the switch is in the setup wizard's dungeon page and in Options > Guide & Routes.",
+		"",
 		Y .. "1.33.4" .. E,
 		"  " .. Y .. "Handed in inside a dungeon" .. E .. ": Into the Depths and Secret of the Circle end at the Altar of Hakkar inside the Sunken Temple, and count as ready to turn in from the moment you take them. With no place for the altar, the guide went by the quest text (\"in Swamp of Sorrows\") and pointed at the middle of the swamp, which is Stonard. A quest handed in inside a dungeon now points at the dungeon's entrance and says so. That goes for about 200 quests.",
 		"  The holiday guides' notes for elders inside dungeons now carry the entrance too.",

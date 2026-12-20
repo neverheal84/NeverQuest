@@ -69,6 +69,10 @@ Setup.PAGES = {
 			U.Check(p, 262, y, TR["Get instance keys first"], function() return db.guide.dungeonKeys ~= false end,
 				function(v) ns.Dungeons:SetKeysOn(v) end,
 				TR["The Shadowforge Key, the Skeleton Key and the other keys a quest gives: the route gets each one from its level, ahead of other quests, and the guide says which quests lead to one. Off: no key gathering and no key notes."])
+			-- (1.33.5)
+			p.dungeonWait = U.Check(p, 0, row(24), TR["Dungeon hand-ins wait for a group"], function() return ns.Dungeons:WaitOn() end,
+				function(v) ns.Dungeons:SetWaitOn(v) end,
+				TR["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."])
 			local top = row(4)
 			local rows = ns.Dungeons:BuildChecks(p, U, top, 22)
 			for _ = 1, rows do row(22) end

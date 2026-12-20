@@ -1670,4 +1670,7 @@ ns.AddLocale("frFR", {
 	["%s (can be done again and again)"] = "%s (peut être refaite encore et encore)",
 	["%s: starts from the item %s"] = "%s : commence avec l'objet %s",
 	["%s: no giver on the map"] = "%s : aucun donneur sur la carte",
+	-- 1.33.5
+	["Dungeon hand-ins wait for a group"] = "Les rendus en donjon attendent un groupe",
+	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Recommandé. Une quête terminée qui se rend à l'intérieur d'un donjon reste hors de votre itinéraire et de la flèche tant que vous êtes seul et à l'extérieur. Elle revient dès que vous rejoignez un groupe ou que vous entrez. Désactivé : l'itinéraire vous envoie à l'entrée du donjon pour la rendre.",
 })

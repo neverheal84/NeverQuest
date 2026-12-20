@@ -1670,4 +1670,7 @@ ns.AddLocale("ptBR ptPT", {
 	["%s (can be done again and again)"] = "%s (pode ser feita várias vezes)",
 	["%s: starts from the item %s"] = "%s: começa com o item %s",
 	["%s: no giver on the map"] = "%s: sem doador no mapa",
+	-- 1.33.5
+	["Dungeon hand-ins wait for a group"] = "Entregas em masmorra esperam um grupo",
+	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Recomendado. Uma missão concluída que é entregue dentro de uma masmorra fica fora da sua rota e da seta enquanto você está sozinho e do lado de fora. Ela volta quando você entra em um grupo ou na masmorra. Desligado: a rota manda você até a entrada da masmorra para entregá-la.",
 })

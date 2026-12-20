@@ -276,7 +276,18 @@ function P:Bundles(cont)
 	-- Dungeon quests (Dungeons.lua): what to pick up before the dungeons ahead, which quests in
 	-- your log open one, and which wait for the dungeon itself.
 	local dplan = ns.Dungeons and ns.Dungeons:Active() and ns.Dungeons:Plan() or nil
+	-- (1.33.5) Dungeon hand-ins wait for a group (Options > Guide & Routes and the setup wizard,
+	-- on by default): alone and outside any dungeon, a finished quest that is handed in inside
+	-- one (Into the Depths, at the altar in the Sunken Temple) is left off the route. It comes
+	-- back the moment you group up or step inside. Quests still to be done inside a dungeon
+	-- already wait for it (Quests:Inside).
+	local alone = cfg.dungeonWait ~= false and not (IsInGroup and IsInGroup()) and not (IsInInstance and IsInInstance())
+	local function HeldForGroup(e)
+		if not (alone and e.complete) then return false end
+		return (ns.Library and ns.Library.FinishInside and ns.Library:FinishInside(e.questID)) ~= nil
+	end
 	local function WaitsForDungeon(e)
+		if HeldForGroup(e) then return true end
 		local d = dplan and not e.complete and dplan.wait[e.questID]
 		return d and not ns.Dungeons:Inside(d)
 	end
