@@ -1673,4 +1673,17 @@ ns.AddLocale("frFR", {
 	-- 1.33.5
 	["Dungeon hand-ins wait for a group"] = "Les rendus en donjon attendent un groupe",
 	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Recommandé. Une quête terminée qui se rend à l'intérieur d'un donjon reste hors de votre itinéraire et de la flèche tant que vous êtes seul et à l'extérieur. Elle revient dès que vous rejoignez un groupe ou que vous entrez. Désactivé : l'itinéraire vous envoie à l'entrée du donjon pour la rendre.",
+	-- 1.34.0
+	["Exact lines round buildings, rocks and cliffs"] = "Lignes exactes autour des bâtiments, rochers et falaises",
+	["Recommended. The route line and the arrow follow the exact way on foot, worked out on a fine map of the walkable ground: round buildings, fences, boulders and short cliffs, through towns and cities too. It turns the arrow at each real corner. Off: the coarser way, round hills and deep water only."] = "Recommandé. La ligne d'itinéraire et la flèche suivent le chemin exact à pied, calculé sur une carte fine du sol praticable : autour des bâtiments, clôtures, rochers et petites falaises, y compris dans les villages et les villes. La flèche tourne à chaque vrai coin. Désactivé : le chemin plus grossier, qui ne contourne que les collines et l'eau profonde.",
+	["exact walking lines are off: lines go round hills and deep water only."] = "les lignes de marche exactes sont désactivées : les lignes ne contournent que les collines et l'eau profonde.",
+	["exact walking lines are on, but the fine map didn't load: reinstall NeverQuest."] = "les lignes de marche exactes sont activées, mais la carte fine ne s'est pas chargée : réinstallez NeverQuest.",
+	["exact walking lines are on: lines and the arrow go round buildings, rocks and cliffs."] = "les lignes de marche exactes sont activées : les lignes et la flèche contournent bâtiments, rochers et falaises.",
+	-- 1.34.1
+	["exact walking lines take jumps down and steep slopes down when that's shorter."] = "les lignes de marche exactes prennent les sauts vers le bas et les pentes raides en descente quand c'est plus court.",
+	["exact walking lines keep to ground you can walk both ways: no jumps down."] = "les lignes de marche exactes restent sur le sol praticable dans les deux sens : pas de sauts vers le bas.",
+	-- 1.35.0
+	["jump down ahead"] = "saut vers le bas devant",
+	-- 1.35.1
+	["the Testing Equipment in Undercity tests them; take spares, not every sample passes"] = "le matériel de test à Fossoyeuse les analyse ; prenez-en en plus, tous les échantillons ne passent pas",
 })

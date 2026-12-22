@@ -38,10 +38,12 @@ local COST = { a = 1, b = 1.3, c = 1.6, d = 2, e = 3, f = 4, g = 8, h = 25, i = 
 local MAX_ZONES = 2           -- zones kept unpacked (the Barrens is 60,000 cells, five numbers each)
 local ROUGH = 25              -- cost from which a cell is no place to stand: spots snap off it
 local SNAP = 3                -- cells a spot may be moved to reach standable ground
-local SLICE = 1500            -- cells settled per slice of work
+local SLICE = 300             -- cells settled per slice of work
+local FRAME_MS = 2            -- milliseconds of slices a frame (1.34.0: was a fixed 1500 cells, however long they took)
 local KEEP = 24               -- spots' distances kept at once (each is a number per cell of its zone)
 local NEAR_CELLS = 2          -- closer than this many cells, a straight line is the better measure
 local SQ2 = math.sqrt(2)
+local Level
 local floor, huge = math.floor, math.huge
 
 local zones = {}              -- [uiMapID] = { w, h, cost = { [cell] = cost }, fields = { [cell] = field } } or false
@@ -83,6 +85,40 @@ for k = 0, 25 do EDGE[string.char(65 + k)] = 2 ^ ((k + 22) / 4) end
 local function Cost(ch) return COST[ch] end
 local function Edge(ch) return EDGE[ch] end
 
+-- (1.34.0) Hills don't slow you down in this game: you run up a slope you can climb at the same
+-- speed as on the flat. The edges in PathData.lua were written with hillsides counting three and
+-- four times (and anything rougher far more), which made the walk between two spots in a hilly
+-- zone come out much too long: measured against exact routes over the fine mesh on 377 walks
+-- between quest givers, the estimate was 31% off on average and more than half as long again on
+-- 65 of them (Mulgore, Arathi, Thousand Needles). So when a zone is unpacked, a step that costs
+-- up to HILL times the flat one counts as flat (water half as much again: you swim slower than
+-- you run), and what's rougher than that is scaled down to match, still dear enough to go
+-- round. Lava stays as it was. Same test afterwards: 11% off on average, 19 walks out by half.
+local HILL, SWIM = 8, 1.5
+local GRID8 = 0.93
+function Level(z)
+	local w, cost = z.w, z.cost
+	local function Do(arr, base, step)
+		for i = 1, #arr do
+			local v = arr[i]
+			if v then
+				local a, b = cost[i], cost[i + step]
+				local r = v / base
+				if a == 25 or b == 25 then
+					-- lava, tar, slime: as written
+				elseif a == 2 or b == 2 then
+					if r <= HILL then arr[i] = base * (r < SWIM and r or SWIM) end
+				elseif r <= HILL then
+					arr[i] = base
+				else
+					arr[i] = v / HILL * 2
+				end
+			end
+		end
+	end
+	Do(z.e1, 1, 1) Do(z.e2, SQ2, w + 1) Do(z.e3, 1, w) Do(z.e4, SQ2, w - 1)
+end
+
 local function Zone(m)
 	local z = zones[m]
 	if z == nil then
@@ -99,6 +135,18 @@ local function Zone(m)
 		z = { w = d.w, h = d.h, sx = d.yw / CELL, sy = d.yh / CELL, yw = d.yw, yh = d.yh, fields = {},
 			cost = Unpack(d[1], Cost),
 			e1 = Unpack(d[2], Edge), e2 = Unpack(d[3], Edge), e3 = Unpack(d[4], Edge), e4 = Unpack(d[5], Edge) }
+		-- (1.35.0) zones marked v = 2 were worked out again from the fine mesh (tools/nav): their
+		-- costs are real walks already, round buildings and cliffs, with nothing extra for hills
+		if d.v ~= 2 then
+			Level(z)
+		else
+			-- A walk along a grid's eight directions comes out longer than the same walk straight
+			-- across open ground (5% on average, 8% at worst), and a cost is never written as less
+			-- than the flat: measured against 344 real walks, 7% off every cost centres them.
+			for _, arr in ipairs({ z.e1, z.e2, z.e3, z.e4 }) do
+				for i = 1, #arr do local v = arr[i] if v and v < huge then arr[i] = v * GRID8 end end
+			end
+		end
 		zones[m] = z
 	end
 	return z
@@ -416,6 +464,12 @@ end
 -- map: { x, y, x, y, ... } (empty when it's a straight walk), or nil when it isn't known.
 function P:Route(m, x1, y1, x2, y2)
 	if not self:Lines() then return nil end
+	-- (1.34.0) the exact way over the fine mesh when it's known (Mesh.lua): second result true
+	local M = ns.Mesh
+	if M then
+		local way, _, falls = M:Way(m, x1, y1, x2, y2)
+		if way then return way, true, falls end
+	end
 	local z = Zone(m)
 	if not z then return nil end
 	local a, b = CellOf(z, x1, y1), CellOf(z, x2, y2)
@@ -492,7 +546,16 @@ function P:CostAt(m, x, y)
 end
 
 ns:OnInit(function()
-	ns.Ticker(0.02, "paths", function() P:Work() end)
+	ns.Ticker(0.02, "paths", function()
+		-- (1.34.0) by the clock, not by the count: a fixed number of cells took several times as
+		-- long on a slow machine or a full frame. Half the time in combat.
+		local clock = debugprofilestop
+		local ms = (InCombatLockdown and InCombatLockdown()) and FRAME_MS / 2 or FRAME_MS
+		local till = clock and clock() + ms
+		repeat until not P:Work() or not till or clock() >= till
+		local M = ns.Mesh
+		if M and M:Busy() then M:Work(ms) end
+	end)
 end)
 
 ns:AddSlash("paths", function(rest)

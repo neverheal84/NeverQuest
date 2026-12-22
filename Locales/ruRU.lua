@@ -1673,4 +1673,17 @@ ns.AddLocale("ruRU", {
 	-- 1.33.5
 	["Dungeon hand-ins wait for a group"] = "Сдача заданий в подземелье ждёт группу",
 	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Рекомендуется. Выполненное задание, которое сдаётся внутри подземелья, не попадает в маршрут и на стрелку, пока вы одни и снаружи. Оно вернётся, когда вы вступите в группу или войдёте внутрь. Выключено: маршрут отправит вас ко входу в подземелье, чтобы сдать его.",
+	-- 1.34.0
+	["Exact lines round buildings, rocks and cliffs"] = "Точные линии в обход зданий, камней и обрывов",
+	["Recommended. The route line and the arrow follow the exact way on foot, worked out on a fine map of the walkable ground: round buildings, fences, boulders and short cliffs, through towns and cities too. It turns the arrow at each real corner. Off: the coarser way, round hills and deep water only."] = "Рекомендуется. Линия маршрута и стрелка идут по точному пешему пути, рассчитанному по подробной карте проходимой земли: в обход зданий, заборов, валунов и невысоких обрывов, в том числе через посёлки и города. Стрелка поворачивает на каждом настоящем углу. Выключено: более грубый путь, только в обход холмов и глубокой воды.",
+	["exact walking lines are off: lines go round hills and deep water only."] = "точные пешие линии выключены: линии обходят только холмы и глубокую воду.",
+	["exact walking lines are on, but the fine map didn't load: reinstall NeverQuest."] = "точные пешие линии включены, но подробная карта не загрузилась: переустановите NeverQuest.",
+	["exact walking lines are on: lines and the arrow go round buildings, rocks and cliffs."] = "точные пешие линии включены: линии и стрелка обходят здания, камни и обрывы.",
+	-- 1.34.1
+	["exact walking lines take jumps down and steep slopes down when that's shorter."] = "точные пешие линии используют прыжки вниз и спуски по крутым склонам, когда так короче.",
+	["exact walking lines keep to ground you can walk both ways: no jumps down."] = "точные пешие линии держатся земли, по которой можно пройти в обе стороны: без прыжков вниз.",
+	-- 1.35.0
+	["jump down ahead"] = "впереди прыжок вниз",
+	-- 1.35.1
+	["the Testing Equipment in Undercity tests them; take spares, not every sample passes"] = "их проверяет испытательное оборудование в Подгороде; возьмите с запасом, не каждый образец проходит",
 })

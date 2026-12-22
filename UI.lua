@@ -2190,6 +2190,9 @@ function UI:CreateOptions()
 	Check(d, R2.x, R2:Next(), TR["Route lines follow the walkable way"], function() return db.pins.pathLine ~= false end,
 		function(v) db.pins.pathLine = v and true or false if not ns.Paths:On() then ns.Paths:Reset() end ns:SendMessage("PATHS_READY") ns.Pins:Refresh(true) end,
 		TR["On the world map and the minimap, the line bends round cliffs, deep water and mountains instead of running straight over them. Off: straight lines. Cities, caves and buildings are always straight."])
+	Check(d, R2.x, R2:Next(), TR["Exact lines round buildings, rocks and cliffs"], function() return db.nav.mesh ~= false end,
+		function(v) db.nav.mesh = v and true or false ns:SendMessage("PATHS_READY") ns.Pins:Refresh(true) end,
+		TR["Recommended. The route line and the arrow follow the exact way on foot, worked out on a fine map of the walkable ground: round buildings, fences, boulders and short cliffs, through towns and cities too. It turns the arrow at each real corner. Off: the coarser way, round hills and deep water only."])
 	Check(d, R2.x, R2:Next(), TR["Include turn-ins for unfinished quests"], function() return db.pins.routeTurnins end, function(v) db.pins.routeTurnins = v ns.Pins:Refresh(true) end,
 		TR["Off (default): the map route goes to objectives, finished turn-ins and pickups only. On: it also shows where each unfinished quest will be handed in."])
 	Cycle(d, R2.x, R2:Next(30), TR["Line thickness:"], { { 1.5, TR["Thin"] }, { 3, TR["Normal"] }, { 5, TR["Thick"] } },

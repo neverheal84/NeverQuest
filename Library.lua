@@ -1046,14 +1046,26 @@ L.FIRST = {
 	[97663] = { item = 278515, npc = { 2701, 2715 }, why = ns.Mark("you need them to take the rubbings") },
 	-- Kyle's Gone Missing!: the plainstriders' tender meat.
 	[99411] = { item = 287505, npc = { 2956, 2957 }, why = ns.Mark("it's what Kyle eats") },
+	-- (1.35.1) A Sample of Slime... / ... and a Batch of Ooze: the objective is what the Testing
+	-- Equipment in Undercity makes of the slimes' samples, so QuestieDB places it in Undercity and
+	-- the route went there with nothing to test. The samples come first: one for each you still
+	-- lack (count less what you have of goal, the objective's item).
+	[4293] = { item = 12230, npc = { 7086, 7092, 14345 }, count = 5, goal = 12234, why = ns.Mark("the Testing Equipment in Undercity tests them; take spares, not every sample passes") },
+	[4294] = { item = 12235, npc = { 6556, 6557, 6559 }, count = 5, goal = 12236, why = ns.Mark("the Testing Equipment in Undercity tests them; take spares, not every sample passes") },
 }
+
+-- Whether you hold what a quest needs first (count of it, less what you already made of it: goal).
+function L.FirstHave(f)
+	local want = (f.count or 1) - (f.goal and L.ItemCount(f.goal) or 0)
+	return (L.ItemCount(f.item) or 0) >= want
+end
 
 -- The thing to get first for a quest, while you don't have it: { item, itemName, name, why, pts }.
 function L:FirstNeed(questID)
 	questID = ns.Num(questID)
 	local f = questID and self.FIRST[questID]
 	if not f or not self:Get() then return nil end
-	if (ItemCount(f.item) or 0) >= (f.count or 1) then return nil end
+	if L.FirstHave(f) then return nil end
 	local function Name(kind, id)
 		local n = Field(kind, id, "name")
 		return (type(n) == "string" and n ~= "" and not ns.IsSecret(n)) and n or nil

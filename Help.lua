@@ -365,7 +365,8 @@ Help.TOPICS = {
 		for _, line in ipairs(lines) do
 			local cmd, what = line:match("^(%S+[^%-]-)%s+%-%s+(.+)$")
 			if cmd then
-				table.insert(out, "  " .. Y .. cmd .. E .. "  " .. what)
+				-- (1.34.0) a bar is written twice, or the game reads "|r" in "pt|ru" as a colour code
+				table.insert(out, "  " .. Y .. cmd:gsub("|", "||") .. E .. "  " .. what:gsub("|", "||"))
 			else
 				table.insert(out, "  " .. line)
 			end
@@ -381,9 +382,32 @@ Help.TOPICS = {
 		"  Target next NPC or mob",
 		"  Open or close the drops window",
 		"  Skip guide step",
-		"  Mark a spawn where I stand")
+		"  Mark a spawn where I stand",
+		"  Open or close the exploring window")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.35.1" .. E,
+		"  " .. Y .. "A Sample of Slime... and ... and a Batch of Ooze" .. E .. ": the route went straight to the Testing Equipment in Undercity with nothing to test. The slimes of Felwood (or Un'Goro) come first now, until you carry a sample for each one you still need; then it's Undercity.",
+		"  " .. Y .. "Undercity and Orgrimmar" .. E .. ": the exact walking lines took the wrong floor where one lies over another. In Undercity a spot counted as being up in the ruins' courtyard, so a short walk to the Apothecarium ran out through the sewers and back; in Orgrimmar it could be the ground buried under the streets. A spot is now on the main walkable floor, and on Undercity's map on the lower one.",
+		"",
+		Y .. "1.35.0" .. E,
+		"  " .. Y .. "The planner measures on the same ground as the line" .. E .. ": the order of your stops was still worked out on the old coarse terrain, while the line and the arrow followed the exact way on foot (1.34.0). The planner's walking distances in all 43 zones are now worked out from that same fine map, so buildings, fences, walls and cliffs count in the order too. Checked on 344 walks against exact routes: 7.5% off on average (11% before), and 4 walks out by half or more (19 before).",
+		"  " .. Y .. "Zone to zone" .. E .. ": the walks between the ways out of every zone (the arrow's route across several zones, and whether a flight is worth it) were measured again on the new distances. They had still counted hillsides as slow and came out about a fifth too long.",
+		"  " .. Y .. "Jump down ahead" .. E .. ": when the exact way goes off a ledge or down a steep side, the arrow says so as you come up to it, so you don't stop at the edge looking for a path (drops of 4 yards and more).",
+		"  " .. Y .. "Time to walk" .. E .. ": the arrow's time is worked out from the exact way's own length when it's following one.",
+		"  " .. Y .. "Rock tops and roofs" .. E .. ": the fine map now tells ground you can walk to from ground you can only jump off. A spot on a rock's top or a roof no longer sends the search looking for a way up that isn't there.") .. "\n\n" .. Lines(   -- (one call can't take the whole list)
+		Y .. "1.34.2" .. E,
+		"  " .. Y .. "One addon again" .. E .. ": the fine map of walkable ground (1.34.0) came as a second folder, NeverQuest_Nav. It's now inside NeverQuest itself. If you installed 1.34.0 or 1.34.1 by hand, delete the NeverQuest_Nav folder from AddOns.",
+		"",
+		Y .. "1.34.1" .. E,
+		"  " .. Y .. "Jumps down and steep slopes down" .. E .. ": the exact walking lines (1.34.0) kept to ground you can walk both ways, so they went the long way round where you'd just drop off a ledge or run down the side of a hill. The fine map now also knows where you can step off a ledge (no fall over 13 yards, under the height that hurts) and where a slope too steep to climb can be walked down, and takes them when that's shorter. In Thousand Needles one walk between two quest givers went from 899 yards to 328. /nq mesh jumps switches it off.",
+		"",
+		Y .. "1.34.0" .. E,
+		"  " .. Y .. "Exact walking lines" .. E .. ": the route line and the arrow now follow the exact way on foot, round buildings, fences, boulders and short cliffs, and through towns and cities, instead of only bending round hills and deep water. NeverQuest has its own fine map of the walkable ground for this (in its Nav folder, made from the game's terrain, buildings and objects), and finds the way on it in a few thousandths of a second, a little each frame. Checked on 377 walks between quest givers in 42 zones: lines that crossed 20 yards or more of ground you can't walk went from 1 in 5 to 1 in 300. The arrow turns at each real corner. Where two floors lie over each other it can pick the wrong one, and it doesn't yet jump down ledges. Options > Display & Maps > \"Exact lines round buildings, rocks and cliffs\", or /nq mesh off, goes back to the coarser way.",
+		"  " .. Y .. "Hills no longer count as slow" .. E .. ": walking distances the route planner uses counted every hillside three or four times, though you run uphill as fast as on the flat. In hilly zones (Mulgore, Arathi, Thousand Needles) stops looked far further apart than they are, which changed the order of stops and which zone looked worth the trip. Measured against exact routes, the estimates were 31% off on average and are now 11% off.",
+		"  " .. Y .. "Steadier frames" .. E .. ": working out walking distances is paced by the clock (2 thousandths of a second a frame, half that in combat) instead of a fixed amount of work however long it took.",
+		"  " .. Y .. "Help fixes" .. E .. ": command lists no longer lose letters (/nq lang ... pt|ru), /nq help names every topic, and Key bindings lists the exploring window.",
+		"",
 		Y .. "1.33.5" .. E,
 		"  " .. Y .. "Dungeon hand-ins wait for a group" .. E .. ": a finished quest that is handed in inside a dungeon (Into the Depths, at the altar in the Sunken Temple) no longer sits at the top of your route while you're alone. It comes back when you join a group or step inside a dungeon. On by default; the switch is in the setup wizard's dungeon page and in Options > Guide & Routes.",
 		"",
@@ -911,7 +935,7 @@ end
 
 local function PrintCommands()
 	ns.Print("commands (" .. Y .. "/nq help" .. E .. " explains them):")
-	for _, line in ipairs(ns.slashHelp) do DEFAULT_CHAT_FRAME:AddMessage("   " .. line) end
+	for _, line in ipairs(ns.slashHelp) do DEFAULT_CHAT_FRAME:AddMessage("   " .. (line:gsub("|", "||"))) end
 end
 
 -- /nq help [topic]: replaces the plain chat list with the help window.
@@ -922,7 +946,7 @@ ns.slash.help = function(arg)
 	end
 	Help:Open(topic and topic.key or nil)
 end
-table.insert(ns.slashHelp, "/nq help [topic] - how everything works (topics: start, guide, plan, arrow, maps, tracker, raids, party, buttons, automation, upkeep, database, commands, keys, news, trouble)")
+table.insert(ns.slashHelp, "/nq help [topic] - how everything works (topics: start, guide, plan, arrow, maps, explore, tracker, drops, raids, class, party, buttons, automation, upkeep, database, language, commands, keys, news, credits, trouble)")
 ns:AddSlash("discord", function()
 	if ns.UI and ns.UI.ShowDiscord then ns.UI:ShowDiscord() end
 	ns.Print("Discord: " .. ns.DISCORD)

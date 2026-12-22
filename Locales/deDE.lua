@@ -1673,4 +1673,17 @@ ns.AddLocale("deDE", {
 	-- 1.33.5
 	["Dungeon hand-ins wait for a group"] = "Dungeon-Abgaben warten auf eine Gruppe",
 	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Empfohlen. Eine fertige Quest, die in einem Dungeon abgegeben wird, bleibt aus deiner Route und vom Pfeil weg, solange du allein und außerhalb bist. Sie kommt zurück, sobald du einer Gruppe beitrittst oder hineingehst. Aus: Die Route schickt dich zum Eingang des Dungeons, um sie abzugeben.",
+	-- 1.34.0
+	["Exact lines round buildings, rocks and cliffs"] = "Genaue Linien um Gebäude, Felsen und Klippen",
+	["Recommended. The route line and the arrow follow the exact way on foot, worked out on a fine map of the walkable ground: round buildings, fences, boulders and short cliffs, through towns and cities too. It turns the arrow at each real corner. Off: the coarser way, round hills and deep water only."] = "Empfohlen. Die Routenlinie und der Pfeil folgen dem genauen Fußweg, berechnet auf einer feinen Karte des begehbaren Bodens: um Gebäude, Zäune, Felsbrocken und kleine Klippen herum, auch durch Dörfer und Städte. Der Pfeil dreht an jeder echten Ecke. Aus: der gröbere Weg, nur um Hügel und tiefes Wasser.",
+	["exact walking lines are off: lines go round hills and deep water only."] = "genaue Laufwege sind aus: Linien umgehen nur Hügel und tiefes Wasser.",
+	["exact walking lines are on, but the fine map didn't load: reinstall NeverQuest."] = "genaue Laufwege sind an, aber die feine Karte wurde nicht geladen: NeverQuest neu installieren.",
+	["exact walking lines are on: lines and the arrow go round buildings, rocks and cliffs."] = "genaue Laufwege sind an: Linien und Pfeil gehen um Gebäude, Felsen und Klippen.",
+	-- 1.34.1
+	["exact walking lines take jumps down and steep slopes down when that's shorter."] = "genaue Laufwege nehmen Sprünge nach unten und steile Hänge abwärts, wenn das kürzer ist.",
+	["exact walking lines keep to ground you can walk both ways: no jumps down."] = "genaue Laufwege bleiben auf Boden, den man in beide Richtungen gehen kann: keine Sprünge nach unten.",
+	-- 1.35.0
+	["jump down ahead"] = "gleich nach unten springen",
+	-- 1.35.1
+	["the Testing Equipment in Undercity tests them; take spares, not every sample passes"] = "die Testausrüstung in Unterstadt prüft sie; nimm Reserve mit, nicht jede Probe besteht",
 })

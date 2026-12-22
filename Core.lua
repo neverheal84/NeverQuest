@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.33.5"
+ns.BUILD = "1.35.1"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -59,7 +59,7 @@ local DEFAULTS = {
 	           partyInSteps = true, xpInSteps = true, viaInSteps = true, attunements = true, attuneAt = 50,
 	           classTab = true, profQuests = true, profMine = true,
 	           smartZones = true, dropAdvice = true, completionist = true, missedList = true },  -- Advisor.lua
-	nav    = { mapCoords = true, nativeWaypoint = true, adoptMapPins = true, paths = true, flights = true },
+	nav    = { mapCoords = true, nativeWaypoint = true, adoptMapPins = true, paths = true, flights = true, mesh = true, jumps = true },
 	pins   = { minimap = true, mmGivers = true, mmQuests = true, mmWaypoints = true, mmLine = false, pathLine = true, sources = false,
 	           worldmap = true, route = true, routeLine = true, routeTurnins = false, lineWidth = 3, routeSteps = 5, altClick = true, mmScale = 0.6, wmScale = 1 },
 	buttons = { items = true, target = false, locked = false, scale = 1 },  -- target: the TARGET pill (off by default; its key binding works either way)

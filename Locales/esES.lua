@@ -1673,4 +1673,17 @@ ns.AddLocale("esES esMX", {
 	-- 1.33.5
 	["Dungeon hand-ins wait for a group"] = "Las entregas en mazmorra esperan a un grupo",
 	["Recommended. A finished quest that is handed in inside a dungeon stays off your route and the arrow while you're alone and outside one. It comes back when you join a group or step inside. Off: the route sends you to the dungeon's entrance to hand it in."] = "Recomendado. Una misión terminada que se entrega dentro de una mazmorra queda fuera de tu ruta y de la flecha mientras estés solo y fuera de ella. Vuelve cuando te unes a un grupo o entras. Desactivado: la ruta te manda a la entrada de la mazmorra para entregarla.",
+	-- 1.34.0
+	["Exact lines round buildings, rocks and cliffs"] = "Líneas exactas alrededor de edificios, rocas y acantilados",
+	["Recommended. The route line and the arrow follow the exact way on foot, worked out on a fine map of the walkable ground: round buildings, fences, boulders and short cliffs, through towns and cities too. It turns the arrow at each real corner. Off: the coarser way, round hills and deep water only."] = "Recomendado. La línea de ruta y la flecha siguen el camino exacto a pie, calculado sobre un mapa fino del suelo transitable: alrededor de edificios, vallas, rocas y pequeños acantilados, también por pueblos y ciudades. La flecha gira en cada esquina real. Desactivado: el camino más tosco, que solo rodea colinas y agua profunda.",
+	["exact walking lines are off: lines go round hills and deep water only."] = "las líneas de camino exactas están desactivadas: las líneas solo rodean colinas y agua profunda.",
+	["exact walking lines are on, but the fine map didn't load: reinstall NeverQuest."] = "las líneas de camino exactas están activadas, pero el mapa fino no se cargó: reinstala NeverQuest.",
+	["exact walking lines are on: lines and the arrow go round buildings, rocks and cliffs."] = "las líneas de camino exactas están activadas: las líneas y la flecha rodean edificios, rocas y acantilados.",
+	-- 1.34.1
+	["exact walking lines take jumps down and steep slopes down when that's shorter."] = "las líneas de camino exactas usan saltos hacia abajo y pendientes empinadas cuesta abajo cuando es más corto.",
+	["exact walking lines keep to ground you can walk both ways: no jumps down."] = "las líneas de camino exactas se quedan en suelo transitable en ambos sentidos: sin saltos hacia abajo.",
+	-- 1.35.0
+	["jump down ahead"] = "salto hacia abajo adelante",
+	-- 1.35.1
+	["the Testing Equipment in Undercity tests them; take spares, not every sample passes"] = "el equipo de pruebas de Entrañas las analiza; lleva de sobra, no todas las muestras pasan",
 })

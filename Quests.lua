@@ -952,7 +952,7 @@ ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 	local rescan, respawn = false, false
 	for qid, f in pairs(L.FIRST) do
 		if Q.byID[qid] then
-			local have = (L.ItemCount(f.item) or 0) >= (f.count or 1)
+			local have = L.FirstHave(f)
 			if firstHave[qid] ~= have then
 				firstHave[qid] = have
 				rescan = true

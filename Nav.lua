@@ -407,11 +407,22 @@ end
 local function Secs(v) return v and floor(v + 0.5) or -1 end
 
 -- Walk yards from you to a point on the map you're on, when the ground there is known.
+local corner = {}   -- the walk the arrow is following (filled in by Nav.WalkCorner below)
 local function WalkTo(m, x, y)
 	local P = ns.Paths
 	if not (P and P.Yards) then return nil end
 	local pm, px, py = Nav.GetPlayerPosition()
 	if not pm or pm ~= m then return nil end
+	-- (1.35.0) the exact way's own length, corner to corner, when the arrow is following one
+	if corner and corner.fine and corner.way and corner.m == m and corner.x == x and corner.y == y then
+		local total, lx, ly = 0, px, py
+		local way = corner.way
+		for i = 1, #way - 1, 2 do
+			total = total + (Nav.DistanceBetween(m, lx, ly, m, way[i], way[i + 1]) or 0)
+			lx, ly = way[i], way[i + 1]
+		end
+		return total + (Nav.DistanceBetween(m, lx, ly, m, x, y) or 0)
+	end
 	return P:Yards(m, px, py, x, y)
 end
 
@@ -420,18 +431,19 @@ end
 -- follow it, the default), it now turns toward the next corner of that same way instead: the
 -- first one more than CORNER_NEAR yards off. Worked out again every half second as you move.
 local CORNER_NEAR = 15
-local corner = {}
+local CORNER_FINE = 6
 function Nav.WalkCorner(m, x, y)
 	local P = ns.Paths
 	if not (P and P.Route and P:Lines() and ns.db.nav.paths) or not m then return nil end
-	if Nav.GetZoneMap(m) ~= m or not P:Has(m) then return nil end
+	local mesh = ns.Mesh and ns.Mesh:On()
+	if Nav.GetZoneMap(m) ~= m or not (P:Has(m) or mesh) then return nil end
 	local px, py = Nav.PlayerXY(m)
 	if not px then return nil end
 	local now = GetTime()
 	if corner.m ~= m or corner.x ~= x or corner.y ~= y or now - corner.t >= 0.5 then
 		P:Want(m, x, y)
 		corner.m, corner.x, corner.y, corner.t = m, x, y, now
-		corner.way = P:Route(m, px, py, x, y)
+		corner.way, corner.fine, corner.falls = P:Route(m, px, py, x, y)
 	end
 	local way = corner.way
 	if not way or #way == 0 then return nil end
@@ -439,7 +451,16 @@ function Nav.WalkCorner(m, x, y)
 	if not w or w <= 0 then return nil end
 	for i = 1, #way - 1, 2 do
 		local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
-		if dx * dx + dy * dy > CORNER_NEAR * CORNER_NEAR then return way[i], way[i + 1] end
+		-- (1.34.0) the fine mesh's corners are exact, so the arrow turns for the next one sooner
+		local near = corner.fine and CORNER_FINE or CORNER_NEAR
+		if dx * dx + dy * dy > near * near then
+			-- (1.35.0) is that corner where the way jumps down? Said on the arrow when it's close.
+			local jump
+			for _, f in ipairs(corner.falls or {}) do
+				if abs(f[1] - way[i]) * w < 3 and abs(f[2] - way[i + 1]) * h < 3 and dx * dx + dy * dy < 40 * 40 and (f[3] or 0) >= 4 then jump = f[3] end   -- (a hop of a yard or two needs no telling)
+			end
+			return way[i], way[i + 1], jump
+		end
 	end
 	return nil
 end
@@ -636,7 +657,8 @@ local function CreateArrow()
 
 		-- Round what's in the way: toward the next corner of the walk, where the ground is known.
 		do
-			local cx, cy = Nav.WalkCorner(aimM, aimX, aimY)
+			local cx, cy, jump = Nav.WalkCorner(aimM, aimX, aimY)
+			self.jumpAhead = jump and true or false
 			if cx then
 				local _, a = Nav.Vector(aimM, cx, cy)
 				if a then angle = a end
@@ -698,9 +720,10 @@ local function CreateArrow()
 		end
 		-- Shown to the yard and to the second, so that is how often the text is rebuilt.
 		local yards, secs, msecs, fsecs = floor(dist + 0.5), Secs(eta), Secs(mounted), Secs(air)
-		if self.distKey ~= "go" or self.distYards ~= yards or self.distSecs ~= secs or self.distMount ~= msecs or self.distFly ~= fsecs then
-			self.distKey, self.distYards, self.distSecs, self.distMount, self.distFly = "go", yards, secs, msecs, fsecs
+		if self.distKey ~= "go" or self.distYards ~= yards or self.distSecs ~= secs or self.distMount ~= msecs or self.distFly ~= fsecs or self.distJump ~= self.jumpAhead then
+			self.distKey, self.distYards, self.distSecs, self.distMount, self.distFly, self.distJump = "go", yards, secs, msecs, fsecs, self.jumpAhead
 			local text = ns.Yards(dist)
+			if self.jumpAhead then text = text .. "  " .. TR["jump down ahead"] end
 			if eta then text = text .. "  ~" .. ns.Duration(eta) end
 			if mounted then text = text .. "  (" .. ns.Lf("%s mounted", ns.Duration(mounted)) .. ")" end
 			if air then text = text .. "  +  " .. ns.Lf("%s flight", (timed and "" or "~") .. ns.Duration(air)) end
