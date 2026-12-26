@@ -15,6 +15,8 @@ local function Bool(v) return v and true or false end
 -- Distance along the route: to the game's next waypoint (cave entrance, tunnel, zone exit...)
 -- and from there to the objective, instead of a straight line through walls.
 local function UpdatePath(e)
+	-- (1.35.2) done wherever you are: nowhere to measure to until it's ready to hand in
+	if e.anywhere then e.leg, e.dist = nil, nil return end
 	local leg = ns.Route.QuestLeg(e.questID)
 	e.leg = leg
 	-- Quests known only by their routing waypoint move on as the game advances the route.
@@ -72,10 +74,38 @@ local function MarkerOff(e, native)
 	return gap ~= nil and n >= MARK_SPOTS and gap > MARK_OFF
 end
 
+-- (1.35.2) Quests whose work is done wherever you happen to be, with nothing out in the world
+-- to walk to: the Camping 101 profession quests (use your profession, any place will do). The
+-- game still puts a marker on them, on the NPC they're handed to, and the route used to walk
+-- you there before there was anything to hand in. They're no stop at all until they're done;
+-- then they're a turn-in like any other. Known by their titles in the shipped start data (so
+-- new ones are picked up when that data is rebuilt) and by the title your own client gives.
+local ANYWHERE_TITLE = "^Camping 101"
+local anywhere
+function Q.Anywhere(questID, title)
+	if not anywhere then
+		anywhere = {}
+		for id, q in pairs(ns.Starts and ns.Starts.q or {}) do
+			if type(q) == "table" and type(q.t) == "string" and q.t:find(ANYWHERE_TITLE) then anywhere[id] = true end
+		end
+	end
+	if questID and anywhere[questID] then return true end
+	if type(title) == "string" and title:find(ANYWHERE_TITLE) then
+		if questID then anywhere[questID] = true end
+		return true
+	end
+	return false
+end
+
 local function ApplySpawn(e)
 	if e.nativePos == nil then e.nativePos = e.pos or false end
 	local native = e.nativePos or nil
 	e.markOff = nil
+	e.anywhere = nil
+	if not e.complete and not e.failed and Q.Anywhere(e.questID, e.title) then
+		e.pos, e.spawn, e.dropMob, e.anywhere = nil, nil, nil, true
+		return
+	end
 	if native and not e.complete and not e.failed and MarkerOff(e, native) then
 		native, e.markOff = nil, true
 	end

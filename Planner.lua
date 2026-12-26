@@ -44,6 +44,9 @@ local CHAIN_STARTED = 1.15  -- follow-ups of quests you've done: finish chains y
 local SWITCH_SECONDS = 20   -- the first stop changes when keeping it first would cost this many seconds more for the same stops
 local KEEP_MARGIN = 1.15    -- ...or, when the new plan has dropped it altogether, when that plan is 15% better
 local WORKING_YARDS = 60    -- this close to the current objective, you're working on it: keep it
+local HOLD_SECONDS = 45     -- (1.35.2) a first stop is kept at least this long once chosen, unless your quests change
+local HOLD_NEAR = 80        -- ...or what would replace it is this close to you (you do it on the way)
+local WALK_KEEP = 0.6       -- (1.35.2) once walking distances are in use, they stay in use down to this share known
 local REPLAN_MOVE = 120     -- yards moved before planning again
 local REPLAN_EVERY = 8      -- seconds between plans
 local MAX_STOPS = 30
@@ -1028,7 +1031,15 @@ function P:Make()
 				if got then known = known + 1 end
 			end
 		end
-		walkOK = total > 0 and known >= total * WALK_READY
+		-- (1.35.2) ...and once it is built from walks it stays that way while most are known.
+		-- New stops come into range as you move and their walks take a moment to work out;
+		-- each time that dipped under nine in ten, the whole route was measured in straight
+		-- lines again, then on foot again, and the first stop could change both times.
+		local need = self.walking and WALK_KEEP or WALK_READY
+		walkOK = total > 0 and known >= total * need
+		self.walking = walkOK
+	else
+		self.walking = false
 	end
 	-- A quest you chose to go back for (Advisor.lua) is where you go next: the nearest one is
 	-- the first stop, wherever cheapest insertion would have put it.
@@ -1052,8 +1063,13 @@ function P:Make()
 	-- altogether are two builds compared, and then it takes the full 15%.
 	-- And a stop you were sent away from isn't gone back to until something changes in your
 	-- quests, whatever the sums say: one change of mind is planning, two is pacing up and down.
-	local sig = #bundles
-	for _, b in ipairs(bundles) do sig = sig + b.questID * (b.pickup and 7 or (b.e.complete and 3 or 1)) end
+	-- (1.35.2) "Your quests" are the ones in your log. Quest givers coming into range as you
+	-- walk used to count as a change too, so the list of stops you'd been sent away from was
+	-- wiped every few yards and the route was free to change its mind again.
+	local sig = 0
+	for _, b in ipairs(bundles) do
+		if not b.pickup then sig = sig + 1 + b.questID * (b.e.complete and 3 or 1) end
+	end
 	if sig ~= self.leftSig then self.leftSig, self.left = sig, {} end
 	local old = self.plan and self.plan.stops[1]
 	local first = plan.stops[1]
@@ -1064,7 +1080,14 @@ function P:Make()
 		end
 		if keep then
 			local working = keep.stops[1].kind == "objective" and D(start, keep.stops[1]) <= WORKING_YARDS
-			local stay = working or (not back and self.left[first.key])
+			-- (1.35.2) Once you've been sent somewhere, you're given time to get there: the
+			-- first stop holds for HOLD_SECONDS unless your quests change, or what would go
+			-- before it is right beside you. Every plan is a little different from the last
+			-- (you've moved, a walk has been measured), and each small difference used to be
+			-- enough to send you somewhere else.
+			local holding = not back and self.firstKey == old.key and self.firstSig == sig
+				and GetTime() - (self.firstAt or 0) < HOLD_SECONDS and D(start, first) > HOLD_NEAR
+			local stay = working or holding or (not back and self.left[first.key])
 			local at
 			for k, s in ipairs(plan.stops) do if s.key == old.key then at = k break end end
 			if not stay and not back and at then
@@ -1091,6 +1114,13 @@ function P:Make()
 				end
 			end
 		end
+	end
+
+	local head = plan.stops[1]
+	if not head then
+		self.firstKey = nil
+	elseif head.key ~= self.firstKey or sig ~= self.firstSig then
+		self.firstKey, self.firstAt, self.firstSig = head.key, GetTime(), sig
 	end
 
 	plan.made, plan.m, plan.x, plan.y, plan.cont = GetTime(), m, x, y, cont

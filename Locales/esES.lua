@@ -91,6 +91,7 @@ ns.AddLocale("esES esMX", {
 	["Take the flight path"] = "Tomar la ruta de vuelo",
 	["talk to %s"] = "habla con %s",
 	["the map only marks the quest NPC; NeverQuest learns the objective area as you play"] = "el mapa solo marca al PNJ de la misión; NeverQuest aprende la zona del objetivo mientras juegas",
+	["done wherever you are: on the route once it's ready to hand in"] = "se hace dondequiera que estés: en la ruta cuando esté lista para entregar",
 	["the quest's location"] = "el lugar de la misión",
 	["Then %s at %d. "] = "Luego %s en el nivel %d.",
 	["Then %s at %d. Click to see the whole 1-60 plan."] = "Luego %s en el nivel %d. Haz clic para ver todo el plan 1-60.",

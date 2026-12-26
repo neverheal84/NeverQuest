@@ -40,6 +40,7 @@ local MAX_NODES = 60000          -- polygons a search may open before it gives u
 local KEEP_WAYS = 48             -- ways kept
 local NEAR_WAY = 15              -- yards from a kept way within which it's still yours
 local STALE_WAY = 60             -- further than this from it, it's dropped while a new one is found
+local SAME_WAY = 6               -- yards another kept way has to be nearer before you're moved onto it
 local JUMP_COST = 4               -- yards a jump down counts for on top of its length (you slow to line it up)
 -- Maps that lie under other ground: a spot on one is on the lower floor (Undercity, under the Ruins of Lordaeron).
 local UNDER = { [1458] = true }
@@ -728,6 +729,19 @@ local function ToMap(cont, X, Y, m)
 	return x, y
 end
 
+-- (1.35.2) Can you walk straight from one spot to the other, both on a zone's map? true, false,
+-- or nil when it can't be told (no mesh here). The arrow asks before it turns for the corner
+-- after the next one (Nav.lua).
+function M:SightOnMap(m, x1, y1, x2, y2)
+	if not self:On() then return nil end
+	local cont, X1, Y1 = ToWorld(m, x1, y1)
+	local cont2, X2, Y2 = ToWorld(m, x2, y2)
+	if not cont or cont ~= cont2 or not Source(cont) then return nil end
+	local ok, seen = pcall(self.Sight, self, cont, X1, Y1, X2, Y2)
+	if not ok then return nil end
+	return seen and true or false
+end
+
 -- How far a point is from a way, and where along it that is: distance, the segment (index of
 -- its first number), how far along the segment.
 local function Nearest(pts, X, Y)
@@ -767,6 +781,10 @@ function M:Way(m, x1, y1, x2, y2)
 	for _, way in ipairs(list) do
 		if way.pts then
 			local d, seg, at = Nearest(way.pts, X1, Y1)
+			-- (1.35.2) The way you're on is kept while you're near it: with two kept ways to the
+			-- same place a few yards apart, whichever was nearer this half second used to win,
+			-- and the arrow and the line swapped between them as you walked.
+			if way == list.cur and d <= NEAR_WAY then d = d - SAME_WAY end
 			if not bestD or d < bestD then best, bestD, bestSeg, bestAt = way, d, seg, at end
 		elseif way.fail and (way.sx - X1) ^ 2 + (way.sy - Y1) ^ 2 < NEAR_WAY * NEAR_WAY then
 			way.used = stamp
@@ -787,6 +805,7 @@ function M:Way(m, x1, y1, x2, y2)
 		if not best or bestD > STALE_WAY then return nil end
 	end
 	best.used = stamp
+	list.cur = best
 	local pts, out = best.pts, {}
 	-- from where you are on it: the corners still ahead
 	for q = bestSeg + 2, #pts - 3, 2 do

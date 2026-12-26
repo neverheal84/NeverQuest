@@ -429,16 +429,28 @@ local function DrawMinimapRoute(px, py, pxPerYard, cf, sf, limit)
 	if mm.ptsFor ~= route or (moved > 15 and ns.Paths and ns.Paths:Lines()) then
 		pts = {}
 		local lx, ly = px, py
-		for _, pt in ipairs(route) do
-			local way = ns.Paths and ns.Paths:Route(mm.refMap, lx, ly, pt.rx, pt.ry)
+		mm.firstWay, mm.firstFine = nil, nil
+		for k, pt in ipairs(route) do
+			local way, fine = nil, nil
+			if ns.Paths then way, fine = ns.Paths:Route(mm.refMap, lx, ly, pt.rx, pt.ry) end
+			if k == 1 then mm.firstWay, mm.firstFine = way, fine end
 			for i = 1, way and #way or 0, 2 do pts[#pts + 1] = way[i] pts[#pts + 1] = way[i + 1] end
 			pts[#pts + 1], pts[#pts + 2] = pt.rx, pt.ry
 			lx, ly = pt.rx, pt.ry
 		end
 		mm.pts, mm.ptsFor, mm.ptsX, mm.ptsY = pts, route, px, py
 	end
+	-- (1.35.2) The line leaves you toward the same corner the arrow points at. The corners are
+	-- worked out every 15 yards, so the first of them could be one you'd already walked past:
+	-- the line then ran back to it while the arrow pointed on ahead.
+	local from = 1
+	local first = mm.firstWay
+	if first and #first >= 2 and route[1] and ns.Nav.FirstAhead then
+		local i = ns.Nav.FirstAhead(mm.refMap, px, py, first, mm.firstFine, route[1].rx, route[1].ry)
+		from = i or (#first + 1)
+	end
 	local r2 = limit * limit
-	for i = 1, #pts, 2 do
+	for i = from, #pts, 2 do
 		local ex = (pts[i] - px) * mm.w * pxPerYard
 		local ny = -(pts[i + 1] - py) * mm.h * pxPerYard
 		local bx, by = ex * cf + ny * sf, -ex * sf + ny * cf

@@ -108,6 +108,10 @@ function G:MakeStep(kind, e)
 		elseif e.pos and e.pos.rough then
 			-- (the game marks nothing for this one: QuestieDB says roughly where)
 			table.insert(parts, "|cffffd070" .. ns.Lf("rough area: %s", (e.pos.label or TR["from QuestieDB"]) .. (e.pos.drop and (" (" .. e.pos.drop .. ")") or "")) .. "|r")
+		elseif e.anywhere then
+			-- (1.35.2) done wherever you are (the Camping 101 profession quests): not for the arrow
+			s.npcOnly, s.noAuto = true, true
+			table.insert(parts, "|cff999999" .. TR["done wherever you are: on the route once it's ready to hand in"] .. "|r")
 		elseif ns.Quests:Inside(e) then
 			-- Nothing to walk to: the marker (if any) is the NPC it's handed to. Not for the arrow.
 			s.npcOnly, s.inside, s.noAuto = true, true, true

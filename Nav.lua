@@ -432,6 +432,59 @@ end
 -- first one more than CORNER_NEAR yards off. Worked out again every half second as you move.
 local CORNER_NEAR = 15
 local CORNER_FINE = 6
+local CORNER_PASS = 25    -- yards: this close to a corner, the arrow turns for the one after as soon as it's a straight walk
+local AHEAD_EVERY = 0.5   -- seconds between asking the mesh what can be walked to straight
+
+-- (1.35.2) Which corner of a way to head for: the index of its x in way { x, y, x, y, ... }, or
+-- nil when the corners are all behind you and it's the target itself.
+--
+-- Before, it was the first corner more than a few yards off. A corner you walked past a little
+-- to one side was still "ahead", so the arrow swung round to point at it, sideways or behind
+-- you, while the line on the minimap (worked out every 15 yards) still showed the old piece;
+-- then it snapped to the next corner the moment you came within six yards. On the fine mesh the
+-- corners are exact and close together, so that happened every few steps.
+--
+-- Now a corner is done with when the one after it is a straight walk from where you stand (the
+-- mesh is asked, so it never points through a wall or off a ledge), once you're within
+-- CORNER_PASS yards of it. Coming round a corner the next one comes into view almost in line
+-- with it, so the arrow turns smoothly instead of jumping. The minimap's line starts from the
+-- same corner (Pins.lua), so the two agree.
+local ahead = setmetatable({}, { __mode = "k" })
+function Nav.FirstAhead(m, px, py, way, fine, tx, ty)
+	local n = #way
+	if n < 2 then return nil end
+	local w, h = C_Map.GetMapWorldSize(m)
+	if not w or w <= 0 then return 1 end
+	local c = ahead[way]
+	if not c then c = { i = 1, t = -1 } ahead[way] = c end
+	local now = GetTime()
+	local M = ns.Mesh
+	if fine and M and M.SightOnMap and now - c.t >= AHEAD_EVERY then
+		c.t = now
+		local i = 1
+		for _ = 1, 4 do
+			if i > n then break end
+			local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
+			if dx * dx + dy * dy > CORNER_PASS * CORNER_PASS then break end
+			local nx, ny = way[i + 2], way[i + 3]
+			if not nx then nx, ny = tx, ty end
+			if not nx or M:SightOnMap(m, px, py, nx, ny) ~= true then break end
+			i = i + 2
+		end
+		c.i = i
+	elseif not fine then
+		c.i = 1
+	end
+	local i = c.i
+	local near = fine and CORNER_FINE or CORNER_NEAR
+	while i <= n do
+		local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
+		if dx * dx + dy * dy > near * near then return i end
+		i = i + 2
+	end
+	return nil
+end
+
 function Nav.WalkCorner(m, x, y)
 	local P = ns.Paths
 	if not (P and P.Route and P:Lines() and ns.db.nav.paths) or not m then return nil end
@@ -449,20 +502,15 @@ function Nav.WalkCorner(m, x, y)
 	if not way or #way == 0 then return nil end
 	local w, h = C_Map.GetMapWorldSize(m)
 	if not w or w <= 0 then return nil end
-	for i = 1, #way - 1, 2 do
-		local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
-		-- (1.34.0) the fine mesh's corners are exact, so the arrow turns for the next one sooner
-		local near = corner.fine and CORNER_FINE or CORNER_NEAR
-		if dx * dx + dy * dy > near * near then
-			-- (1.35.0) is that corner where the way jumps down? Said on the arrow when it's close.
-			local jump
-			for _, f in ipairs(corner.falls or {}) do
-				if abs(f[1] - way[i]) * w < 3 and abs(f[2] - way[i + 1]) * h < 3 and dx * dx + dy * dy < 40 * 40 and (f[3] or 0) >= 4 then jump = f[3] end   -- (a hop of a yard or two needs no telling)
-			end
-			return way[i], way[i + 1], jump
-		end
+	local i = Nav.FirstAhead(m, px, py, way, corner.fine, x, y)
+	if not i then return nil end
+	local dx, dy = (way[i] - px) * w, (way[i + 1] - py) * h
+	-- (1.35.0) is that corner where the way jumps down? Said on the arrow when it's close.
+	local jump
+	for _, f in ipairs(corner.falls or {}) do
+		if abs(f[1] - way[i]) * w < 3 and abs(f[2] - way[i + 1]) * h < 3 and dx * dx + dy * dy < 40 * 40 and (f[3] or 0) >= 4 then jump = f[3] end   -- (a hop of a yard or two needs no telling)
 	end
-	return nil
+	return way[i], way[i + 1], jump
 end
 
 -- On foot with a mount you've ridden before: how long it'd take mounted, when that's a real saving.
@@ -662,6 +710,16 @@ local function CreateArrow()
 			if cx then
 				local _, a = Nav.Vector(aimM, cx, cy)
 				if a then angle = a end
+			end
+			-- (1.35.2) Going from one corner to the next, the arrow turns over a few frames
+			-- instead of snapping. Only the way it points on the ground is eased: turning
+			-- yourself still moves it at once.
+			if cx and angle and self.easeFor == wp and self.easeAngle then
+				local d = (angle - self.easeAngle + pi) % TWO_PI - pi
+				self.easeAngle = self.easeAngle + d * 0.3
+				angle = self.easeAngle
+			else
+				self.easeFor, self.easeAngle = wp, cx and angle or nil
 			end
 		end
 		local facing = GetPlayerFacing()

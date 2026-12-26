@@ -91,6 +91,7 @@ ns.AddLocale("ruRU", {
 	["Take the flight path"] = "Лететь по маршруту",
 	["talk to %s"] = "поговорите с %s",
 	["the map only marks the quest NPC; NeverQuest learns the objective area as you play"] = "карта отмечает только NPC задания; NeverQuest узнаёт область цели, пока вы играете",
+	["done wherever you are: on the route once it's ready to hand in"] = "выполняется где угодно: появится в маршруте, когда его можно будет сдать",
 	["the quest's location"] = "место задания",
 	["Then %s at %d. "] = "Затем %s с %d.",
 	["Then %s at %d. Click to see the whole 1-60 plan."] = "Затем %s с %d. Нажмите, чтобы увидеть весь план 1-60.",

@@ -386,6 +386,12 @@ Help.TOPICS = {
 		"  Open or close the exploring window")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.35.2" .. E,
+		"  " .. Y .. "Camping 101" .. E .. ": the profession quests (Camping 101: Cooking, Mining and the rest) are done wherever you are, but the route walked you to the NPC they're handed to before there was anything to hand in. They're off the route and the arrow until they're finished; then they're a turn-in like any other.",
+		"  " .. Y .. "The arrow and the minimap line agree" .. E .. ": a corner you'd walked past a little to one side still counted as ahead, so the arrow swung sideways or back at it while the minimap line pointed somewhere else, then snapped on when you got close. The arrow now turns for the next corner once it's a straight walk from where you stand, eases round instead of jumping, and the minimap line starts from the same corner.",
+		"  " .. Y .. "Two ways to one place" .. E .. ": with two worked-out ways to the same spot a few yards apart, the arrow and line no longer swap between them as you walk.",
+		"  " .. Y .. "Changes its mind less" .. E .. ": once the route sends you somewhere, that stop holds for at least 45 seconds unless your quests change or something worth doing is right beside you. Quest givers coming into range no longer let it go back on a stop it had already moved you on from, and it no longer switches between straight-line and walking distances as new stops come into range.",
+		"",
 		Y .. "1.35.1" .. E,
 		"  " .. Y .. "A Sample of Slime... and ... and a Batch of Ooze" .. E .. ": the route went straight to the Testing Equipment in Undercity with nothing to test. The slimes of Felwood (or Un'Goro) come first now, until you carry a sample for each one you still need; then it's Undercity.",
 		"  " .. Y .. "Undercity and Orgrimmar" .. E .. ": the exact walking lines took the wrong floor where one lies over another. In Undercity a spot counted as being up in the ruins' courtyard, so a short walk to the Apothecarium ran out through the sewers and back; in Orgrimmar it could be the ground buried under the streets. A spot is now on the main walkable floor, and on Undercity's map on the lower one.",
