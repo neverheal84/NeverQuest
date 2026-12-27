@@ -57,7 +57,7 @@ local TALK = 8               -- of those, seconds at the flight master (Route.lu
 local LEAVE_FIRST = 1.25    -- moving on to another zone: a finished quest handed in where you are counts this much over the new zone's quests
 local LEFT_BEHIND = 0.35     -- an unfinished quest in a zone you've moved on from and nearly outgrown counts for this share more
 local NEAR_PICKUP = 100      -- yards: a quest you may do, given this close to you or to the last stop here, is picked up whatever it's worth
-local NEAR_ROUTE = 60        -- ...and one this small a detour off the route, likewise
+local NEAR_ROUTE = 200       -- ...and one this small a detour off the route (there and back), likewise (1.35.4: 60 before, which was a giver you all but ran into)
 local LOG_ROOM = 5           -- free quest log slots kept: none of those "may do" pickups once it's this full
 local WALK_STOPS = 24        -- the nearest stops whose walking distances are asked for (Paths.lua keeps that many)
 local WALK_READY = 0.9       -- walking distances are used once this share of them is known
@@ -65,6 +65,8 @@ local TOO_HIGH = 3          -- quests more than this many levels above you wait 
 local ABOVE_MAX = 8         -- the most that setting goes to
 local ONTHEWAY = 150        -- yards of extra walking: a quest this close to the route is done on the same visit
 local ONTHEWAY_BAR = 0.5    -- ...when it's worth at least half the usual bar for its time
+local SAME_TRIP = 3000       -- (1.35.4) yards of extra walking, there and back: with time to spare in the plan, a quest within this goes on the same trip
+local ROOM_BAR = 0.3         -- ...when it's worth at least this share of the usual bar for its time
 local HERE = 200            -- yards: finished quests handed in this close to you (or to the last one) are handed in first
 local HERE_MAX = 500        -- ...as long as they're within this many yards of where you stand
 local HERE_TOWN = 350       -- in a town or city (resting), where the NPCs are further apart
@@ -820,13 +822,16 @@ local function HereFirst(bundles, start, bar, speed, room)
 			elseif #b.stops == 1 and s.kind == "turnin" then turnin = min(turnin, D(start, s)) end
 		end
 	end
-	if work <= NEAR_WORK and work < turnin then return nil end
+	-- (1.35.4) ...but a quest you may do, given right where you stand, is still taken: before,
+	-- nothing at all was done "here" while an objective was close by, so in the middle of a
+	-- quest area you walked past givers with the route saying nothing.
+	local working = work <= NEAR_WORK and work < turnin
 	local list, taken, at = {}, {}, start
 	while true do
 		local best, bestD, bestNear
 		for _, b in ipairs(bundles) do
 			local s = b.stops[1]
-			local ok = not taken[b] and #b.stops == 1 and (s.kind == "turnin" or (s.kind == "pickup" and bar and b.value / (D(at, s) * DETOUR / speed + b.work) >= bar))
+			local ok = not working and not taken[b] and #b.stops == 1 and (s.kind == "turnin" or (s.kind == "pickup" and bar and b.value / (D(at, s) * DETOUR / speed + b.work) >= bar))
 			-- Right here and one you may do: taken while you're passing, worth the bar or not.
 			local near = not ok and not taken[b] and b.mayDo and room > 0 and D(at, s) <= NEAR_PICKUP
 			if ok or near then
@@ -962,13 +967,48 @@ local function Build(bundles, start, forced)
 		end
 	end
 
+	-- (1.35.4) Room left in the half hour: a quest close to the route isn't left for a second
+	-- trip. The bar above is a share of the best quest's XP per second, and one quick errand
+	-- (fetch a pitcher from the well next to the camp) sets it so high that the ordinary kill
+	-- quests of a starting area all fell under it. The route was then the errand and back, and
+	-- the cougars and boars you had walked past came up afterwards as trips of their own. So
+	-- while the plan has time to spare, the best of what was left out goes in, if it's within
+	-- SAME_TRIP of extra walking and not hopeless for its time (ROOM_BAR of the bar). (1.35.5: 3,000
+	-- yards, after 700 still left a hundred quests off half-empty routes in the audit of every hub.) Not for completionists'
+	-- zone by zone, which leaves nothing out anyway.
+	while not P.noSameTrip and #route < MAX_STOPS do   -- (.noSameTrip: the audit's switch, to see what this pass adds)
+		local spent = Travel(route, start) * DETOUR / speed + work
+		if spent >= HORIZON then break end
+		local best, bestR, bi, bj, bestCost
+		for _, b in ipairs(bundles) do
+			if not used[b] and not b.pickup and #b.stops > 0 and #route + #b.stops <= MAX_STOPS then
+				local d, i, j = Insertion(route, start, b, false, from)
+				local cost = d * DETOUR / speed + b.work
+				local rate = b.value / max(5, cost)
+				if d <= SAME_TRIP and rate >= bar * ROOM_BAR and spent + cost <= HORIZON and (not bestR or rate > bestR) then
+					best, bestR, bi, bj, bestCost = b, rate, i, j, cost
+				end
+			end
+		end
+		if not best then break end
+		Apply(route, best, bi, bj)
+		used[best] = true
+		best.roomLeft = true
+		value, work = value + best.value, work + best.work
+	end
+
 	Improve(route, start, from)
 	Earlier(route, start, from)
 	local yards = Travel(route, start)
 	local secs = yards * DETOUR / speed + work
 	local skipped = {}
 	for _, b in ipairs(bundles) do
-		if not used[b] and not b.pickup then table.insert(skipped, b) end
+		if not used[b] and not b.pickup then
+			table.insert(skipped, b)
+			-- (1.35.4) why it was left out: how far off the route it is and what it's worth for its time
+			local d = Insertion(route, start, b, false, from)
+			b.detour, b.rate = d, b.value / max(5, d * DETOUR / speed + b.work)
+		end
 	end
 	-- value and rate are what the planner ranks by: XP weighted for your leveling style, chains,
 	-- going back for a quest and so on. xp is the plain XP of the quests this trip works on, and

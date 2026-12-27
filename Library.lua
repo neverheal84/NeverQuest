@@ -1021,9 +1021,49 @@ L.MORE = {
 }
 
 -- How many of an item are in your bags (nil where the game gives no way to ask).
+-- (1.35.6) When the game says none by the item's number, the bags are looked through as well, by
+-- number and by the item's name: Kyle's Gone Missing! kept sending a player for Tender Strider Meat
+-- that was already in the bags, which is what happens when the game's item isn't the number the
+-- quest data has, or the count can't be read. Looked through once per change of the bags.
+local bagSeen = {}
+local function InBags(id)
+	if bagSeen[id] ~= nil then return bagSeen[id] end
+	local name = Field and Field("Item", id, "name")
+	if type(name) ~= "string" or name == "" then name = nil end
+	local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+	local info = C_Container and C_Container.GetContainerItemInfo
+	local total = 0
+	if slots then
+		for bag = 0, 4 do
+			for slot = 1, ns.Num(ns.SafeCall(slots, bag)) or 0 do
+				local iid, count, link, iname
+				local t = info and ns.SafeCall(info, bag, slot)
+				if type(t) == "table" then
+					iid, count, link, iname = t.itemID, t.stackCount, t.hyperlink, t.itemName
+				elseif not info and GetContainerItemInfo then
+					local _, c, _, _, _, _, l, _, _, i = GetContainerItemInfo(bag, slot)
+					iid, count, link = i, c, l
+				end
+				local same = ns.Num(iid) == id
+				if not same and name then
+					if type(iname) == "string" and not ns.IsSecret(iname) and iname == name then same = true
+					elseif type(link) == "string" and not ns.IsSecret(link) and link:find("[" .. name .. "]", 1, true) then same = true end
+				end
+				if same then total = total + (ns.Num(count) or 1) end
+			end
+		end
+	end
+	bagSeen[id] = total
+	return total
+end
+ns:RegisterEvent("BAG_UPDATE", function() wipe(bagSeen) end)
+
 local function ItemCount(id)
 	local f = (C_Item and C_Item.GetItemCount) or GetItemCount
-	return f and (ns.Num(f(id)) or 0) or nil
+	if not f then return nil end
+	local n = ns.Num(ns.SafeCall(f, id)) or 0
+	if n > 0 then return n end
+	return InBags(id)
 end
 L.ItemCount = ItemCount
 

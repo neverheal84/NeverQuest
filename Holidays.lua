@@ -19,7 +19,7 @@ ns.Holidays = H
 H.LIST = {
 	{ key = "winterveil", name = ns.Mark("Feast of Winter Veil"), dates = { { 12, 13, 1, 4 } },
 		ids = { 6961, 6962, 6963, 6964, 6983, 6984, 7021, 7022, 7023, 7024, 7025, 7042, 7043, 7045, 7061, 7062, 7063, 8744, 8746, 8762, 8763,
-			8767, 8768, 8769, 8788, 8799, 8803, 8827, 8828, 79482, 79483, 79492, 79495, 79637 } },
+			8767, 8768, 8769, 8788, 8799, 8803, 8827, 8828, 79482, 79483, 79492, 79495, 79637, 99145 } },
 	{ key = "newyear", name = ns.Mark("New Year's Eve"), dates = { { 12, 29, 1, 2 } }, ids = { 8860, 8861 } },
 	{ key = "lunar", name = ns.Mark("Lunar Festival"), dates = { { 1, 15, 2, 28 } }, sort = -366 },
 	{ key = "love", name = ns.Mark("Love is in the Air"), dates = { { 2, 1, 2, 21 } },
