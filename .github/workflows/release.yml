@@ -1,0 +1,67 @@
+name: Release
+run-name: "Release ${{ github.ref_name }}"
+
+# Pushing a tag v<version> builds NeverQuest-<version>.zip from that commit (one folder, NeverQuest),
+# publishes it as a GitHub release with tools/release/notes.md as its text, and, when the
+# repository has a CF_API_TOKEN secret, uploads the same zip to CurseForge with
+# tools/release/changelog.txt as its changelog.
+#
+# The tests are run before the tag is pushed (tools/package.sh, with the test kit that is not in
+# this repository). This workflow only packages what was tagged.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CF_PROJECT_ID: "1810798"
+  CF_GAME_VERSION: "1.60.1"        # the game version name as CurseForge lists it
+  CF_DEPENDENCY_SLUG: "questiedb"  # required dependency
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        id: v
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          toc="$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' NeverQuest.toc | head -1)"
+          camelot="$(sed -n 's/^## Version: *\([0-9.]*\).*/\1/p' NeverQuest_Camelot.toc | head -1)"
+          [ "$tag" = "$toc" ] && [ "$tag" = "$camelot" ] || { echo "tag $tag, TOCs $toc and $camelot" >&2; exit 1; }
+          grep -q "^ns.BUILD = \"$tag\"" Core.lua || { echo "Core.lua's ns.BUILD isn't $tag" >&2; exit 1; }
+          grep -q "\"$tag\"" Help.lua || { echo "/nq news has no entry for $tag" >&2; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build the zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage/NeverQuest"
+          rsync -a --exclude .git --exclude .github --exclude .gitattributes --exclude .gitignore --exclude tools --exclude screenshots ./ "$RUNNER_TEMP/stage/NeverQuest/"
+          (cd "$RUNNER_TEMP/stage" && zip -qr "$GITHUB_WORKSPACE/NeverQuest-${{ steps.v.outputs.version }}.zip" NeverQuest)
+          ls -la "NeverQuest-${{ steps.v.outputs.version }}.zip"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          gh release create "v$v" "NeverQuest-$v.zip" --title "NeverQuest $v" --notes-file tools/release/notes.md --verify-tag \
+            || gh release upload "v$v" "NeverQuest-$v.zip" --clobber
+
+      - name: CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ]; then echo "No CF_API_TOKEN secret: CurseForge skipped."; exit 0; fi
+          v="${{ steps.v.outputs.version }}"
+          gv="$(curl -fsS -H "X-Api-Token: $CF_API_TOKEN" https://wow.curseforge.com/api/game/versions | jq --arg n "$CF_GAME_VERSION" '[.[] | select(.name == $n) | .id]')"
+          [ "$gv" != "[]" ] || { echo "CurseForge has no game version named $CF_GAME_VERSION" >&2; exit 1; }
+          jq -n --rawfile log tools/release/changelog.txt --arg name "NeverQuest-$v.zip" --arg slug "$CF_DEPENDENCY_SLUG" --argjson gv "$gv" \
+            '{changelog: $log, changelogType: "text", displayName: $name, gameVersions: $gv, releaseType: "release", relations: {projects: [{slug: $slug, type: "requiredDependency"}]}}' > "$RUNNER_TEMP/meta.json"
+          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" -F "metadata=<$RUNNER_TEMP/meta.json" -F "file=@NeverQuest-$v.zip" \
+            "https://wow.curseforge.com/api/projects/$CF_PROJECT_ID/upload-file"
