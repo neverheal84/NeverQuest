@@ -388,6 +388,9 @@ Help.TOPICS = {
 		"  Open or close the exploring window")
 	end },
 	{ key = "news", title = "What's new", text = function() return Lines(
+		Y .. "1.35.7" .. E,
+		"  " .. Y .. "Trial of the Sea Lion" .. E .. ": with the first half of the pendant in your bags, the route still kept you at the lockbox you had just emptied. Opening it had taught the addon where \"the object for this objective\" is, and that one learned spot then stood for the whole objective, hiding the other lockbox and the shrine. A learned spot at a place whose item you now hold no longer counts, a learned object only stands in for the same place and not for others QuestieDB gives, and while a part is still missing the route goes to the part, not to where the parts are joined. This applies to every quest made of parts found in different places.",
+		"",
 		Y .. "1.35.6" .. E,
 		"  " .. Y .. "Kyle's Gone Missing!" .. E .. ": the route kept sending a player to the plainstriders for Tender Strider Meat that was already in the bags. Whether you have what a quest needs first was asked of the game by the item's number alone; when that says none, the bags are now looked through as well, by number and by the item's name. The same goes for every quest that needs something before its objective (the slime samples, the key through the fire).",
 		"",

@@ -472,6 +472,8 @@ function S.MatchObjective(q, name, nth, alt)
 end
 
 local FEW_POINTS = 4          -- QuestieDB places this few for one thing (a chest, a named mob) are drawn as markers, not faint dots
+local NEAR_SAME = 0.03         -- (1.35.7) of a map, each way: a learned spot this close to a place QuestieDB gives is that place (100 to 150 yards)
+local abs = math.abs
 function S:Index()
 	if self.index then return self.index end
 	local idx = { quests = {}, entries = {}, points = {}, byQuest = {}, lib = {} }
@@ -545,15 +547,45 @@ function S:Index()
 	-- Kept apart from what you've learned: only the maps draw them (the arrow, the drops window
 	-- and tooltips go by learned spots as before), and a mob or object you have learned spots
 	-- for is drawn from those instead.
+	-- (1.35.7) Trial of the Sea Lion: the pendant is made of two halves from two lockboxes far
+	-- apart. Opening the first taught the addon "the object for this objective is here", and from
+	-- then on that one learned spot stood for the whole objective: the other lockbox and the shrine
+	-- were no longer drawn, and the route kept you at a box you had emptied. So: a learned spot
+	-- at a place whose item you now hold is dead (spent), and a learned object only stands in for
+	-- the places QuestieDB gives that are the same place (within NEAR_SAME of one of its spots).
+	local spent = {}
+	local function Near(m, x, y, pts)
+		for _, p in ipairs(pts or {}) do
+			if p.m == m and abs((p.x or 0) - x) < NEAR_SAME and abs((p.y or 0) - y) < NEAR_SAME then return true end
+		end
+		return false
+	end
+	local function RecNear(rec, pts)
+		for m, spots in pairs(rec and rec.m or {}) do
+			for _, sp in ipairs(spots) do if Near(m, sp[1], sp[2], pts) then return true end end
+		end
+		return false
+	end
 	if cfg.library ~= false and ns.Library and ns.Library.ObjectiveSpawns then
 		local libEnts = {}
 		for qid, q in pairs(idx.quests) do
-			for _, o in ipairs(ns.Library:ObjectiveSpawns(qid) or {}) do
+			local list = ns.Library:ObjectiveSpawns(qid) or {}
+			-- (1.35.7) while you're short of something the objective is made from or needs (the other
+			-- half of the pendant), the place where the objective itself is done isn't where to go
+			local short = false
+			for _, o in ipairs(list) do if o.need and (o.needCount or 1) <= 1 and ns.Library.StillShort(o.need, 1) then short = true end end   -- (one of a thing: a half, a key. Several of a thing are used up as you go.)
+			for _, o in ipairs(list) do
 				local i, done = S.MatchObjective(q, o.match, o.nth, o.alt)
+				if short and not o.need and not o.extra then done = true end
 				-- (1.29.2) an item the quest needs: only while you're short of it
-				if o.need and not ns.Library.StillShort(o.need, o.needCount) then done = true end
+				if o.need and not ns.Library.StillShort(o.need, o.needCount) then
+					done = true
+					spent[qid] = spent[qid] or {}
+					for _, sp in ipairs(o.pts) do table.insert(spent[qid], sp) end
+				end
+				local orec = o.kind == "obj" and i and data.objs[qid] and data.objs[qid][i]
 				local learned = (o.kind == "npc" and byRec[npcs[Key(o.name)] or false])
-					or (o.kind == "obj" and i and data.objs[qid] and data.objs[qid][i] and byRec[data.objs[qid][i]])
+					or (orec and byRec[orec] and RecNear(orec, o.pts))
 				if not done and not learned then
 					local k = o.kind .. ":" .. o.id
 					local ent = libEnts[k]
@@ -581,7 +613,11 @@ function S:Index()
 	for _, ent in ipairs(idx.entries) do
 		for m, spots in pairs(ent.rec.m or {}) do
 			for _, s in ipairs(spots) do
-				Index({ m = m, x = s[1], y = s[2], w = s[3], t = s[4], ent = ent, spot = s, spots = spots }, ent)
+				local dead = false
+				if ent.kind == "obj" then
+					for _, r in ipairs(ent.refs) do if spent[r.q] and Near(m, s[1], s[2], spent[r.q]) then dead = true end end
+				end
+				if not dead then Index({ m = m, x = s[1], y = s[2], w = s[3], t = s[4], ent = ent, spot = s, spots = spots }, ent) end
 			end
 		end
 	end
