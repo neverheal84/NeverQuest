@@ -149,7 +149,7 @@ function G:BuildSimple(steps)
 	local near = cfg.nearbyYards or 200
 	local turnins, objectives, pickups, inside = {}, {}, {}, {}
 	local AD = ns.Advisor
-	local function Skipped(qid) return AD and AD:IsSkipped(qid) end
+	local function Skipped(qid) return AD and AD:IsOff(qid) end
 	for _, e in ipairs(ns.Quests.log) do
 		if Skipped(e.questID) then
 			-- Skipped: on the missed list, not in the guide.
@@ -274,10 +274,12 @@ function G:BuildPlanned(steps, plan)
 		end
 	end
 	if cfg.routeSummary and #plan.stops > 0 then
-		table.insert(steps, { kind = "tip", key = "tip:route",
+		-- (1.36.0) click it for the list of what was left out and why (Why.lua)
+		local left = ns.Why and ns.Why:LeftCount() or #plan.skipped
+		table.insert(steps, { kind = "tip", key = "tip:route", openLeft = left > 0 or nil,
 			title = ns.Lf("Route: %d stops, ~%s", #plan.stops, ns.Duration(plan.seconds)),
 			sub = ns.Lf("~%s XP for the trip (about %s XP/hour)%s", ns.Comma(plan.xp or plan.value), ns.Comma(plan.xpRate or plan.rate),
-				#plan.skipped > 0 and ("  ·  " .. ns.Lf("%d quest(s) left for later", #plan.skipped)) or ""),
+				left > 0 and ("  ·  " .. ns.Lf("%d quest(s) left for later", left) .. ", " .. TR["click to see why"]) or ""),
 			color = { 0.6, 0.85, 1 } })
 	end
 	-- Quests the route leaves out: too far, another continent, or too little XP for the time.
@@ -294,7 +296,7 @@ function G:BuildPlanned(steps, plan)
 	local AD = ns.Advisor
 	for _, e in ipairs(ns.Quests.log) do
 		if not onRoute[e] and not e.failed and (cfg.showGray or e.complete or not e.trivial)
-			and not (AD and AD:IsSkipped(e.questID)) then
+			and not (AD and AD:IsOff(e.questID)) then
 			local s = self:MakeStep(e.complete and "turnin" or "objective", e)
 			if e.complete then
 				-- MakeStep already explains what is known (who to hand it to, which zone), so
@@ -312,7 +314,9 @@ function G:BuildPlanned(steps, plan)
 					-- Too high for now: on the route once you're within a few levels of it.
 					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. ns.Lf("level %d, too high for now: on the route from level %d", ql, ql - ns.Planner.Above())
 				else
-					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. (s.sub or "")
+					-- (1.36.0) the reason it waits comes first
+					local reason = ns.Why and ns.Why:Reason(e)
+					s.sub = "|cff999999" .. TR["later:"] .. "|r " .. (reason and (reason .. "  ·  ") or "") .. (s.sub or "")
 				end
 				table.insert(steps, s)
 			end
@@ -349,7 +353,7 @@ function G:BuildPlanned(steps, plan)
 	-- A few more quest givers nearby that aren't on the route.
 	local offers = {}
 	for _, o in ipairs(ns.Quests.offers) do
-		if not onRoute[o] and ns.Quests:OfferShown(o, true) and not (AD and AD:IsSkipped(o.questID)) then table.insert(offers, o) end
+		if not onRoute[o] and ns.Quests:OfferShown(o, true) and not (AD and AD:IsOff(o.questID)) then table.insert(offers, o) end
 	end
 	table.sort(offers, function(a, b) return (a.dist or 1e9) < (b.dist or 1e9) end)
 	for i = 1, math.min(#offers, cfg.maxOffers or 4) do
@@ -367,6 +371,11 @@ function G:BuildLive()
 		self:BuildPlanned(steps, plan)
 	else
 		self:BuildSimple(steps)
+		local left = plan and ns.Why and ns.Why:LeftCount() or 0
+		if left > 0 then
+			table.insert(steps, { kind = "tip", key = "tip:left", openLeft = true, title = ns.Lf("%d quest(s) left for later", left),
+				sub = TR["click to see why"], color = { 0.6, 0.85, 1 } })
+		end
 	end
 	self.livePlan = plan
 
@@ -799,6 +808,27 @@ function G:StepSkip()
 	ns.char.script.step = math.min(#guide.steps + 1, (ns.char.script.step or 1) + 1)
 	self.hold = nil
 	self:Refresh(true)
+end
+
+-- (1.36.0) The live guide's step the arrow is on, or the first one.
+function G:CurrentStep()
+	local key = ns.Nav.guideTarget and ns.Nav.guideTarget.key
+	for _, s in ipairs(self.steps or {}) do if s.key == key then return s end end
+	return self.steps and self.steps[1]
+end
+
+-- Not now: the quest the arrow is on is set aside for a while; any other step is dismissed.
+function G:StepLater()
+	if self:GetScript() then return end
+	local step = self:CurrentStep()
+	if not step then return end
+	self.pinnedKey = nil
+	if step.questID and ns.Advisor then
+		ns.Advisor:Snooze(step.questID)
+	else
+		ns.Nav.dismissedKey = step.key
+		self:Refresh(true)
+	end
 end
 
 local function ReleaseHold() G.hold = nil end

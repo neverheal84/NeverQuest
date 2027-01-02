@@ -72,8 +72,12 @@ function UI.CreateList(parent, numRows, rowHeight, width)
 			GameTooltip:AddLine(self.item.title or "", 1, 0.82, 0, true)
 			if self.item.sub and self.item.sub ~= "" then GameTooltip:AddLine(self.item.sub, 1, 1, 1, true) end
 			if self.item.right and self.item.right ~= "" then GameTooltip:AddLine(self.item.right, 0.8, 0.8, 0.8) end
+			-- (1.36.0) a step of the route: why it's there. In one-line mode that is the line shown,
+			-- since the row itself already has the title.
+			local why = ns.Why and self.item.plan and ns.Why:LineFor(self.item.key, self.item.questID) or nil
+			if why then GameTooltip:AddLine(why, 0.6, 0.85, 1, true) end
 			if list.hint then GameTooltip:AddLine(list.hint, 0.5, 0.8, 1, true) end
-			ns.TipShow()
+			ns.TipShow(why)
 		end)
 		row:SetScript("OnLeave", GameTooltip_Hide)
 		list.rows[i] = row
@@ -363,6 +367,11 @@ function UI:Create()
 	self.btnBack = Button(f, TR["< Back"], 70, function() ns.Guide:StepBack() end)
 	self.btnSkip = Button(f, TR["Skip >"], 70, function() ns.Guide:StepSkip() end)
 	self.btnLive = Button(f, TR["Live guide"], 90, function() ns.Guide:UseLive() end)
+	-- (1.36.0) the live guide's own: set the step aside for now, copy a report about it, and the
+	-- way back from the list of quests the route left out
+	self.btnLater = Button(f, TR["Not now"], 90, function() ns.Guide:StepLater() end)
+	self.btnWrong = Button(f, TR["Wrong step?"], 90, function() ns.Why:Flag() end)
+	self.btnNext = Button(f, TR["Next steps"], 90, function() UI.leftView = false UI.list.offset = 0 UI:Refresh() end)
 	self.btnFaction = Dropdown(f, 130, TR["Attunement chain for"], { { "Alliance", "Alliance" }, { "Horde", "Horde" } },
 		function() return UI.attuneFaction or UnitFactionGroup("player") end,
 		function(v) UI.attuneFaction = v UI.list.offset = 0 UI:Refresh() end,
@@ -413,6 +422,9 @@ function UI:Create()
 	self.btnLive:SetPoint("BOTTOMRIGHT", -10, 10)
 	self.btnSkip:SetPoint("RIGHT", self.btnLive, "LEFT", -4, 0)
 	self.btnBack:SetPoint("RIGHT", self.btnSkip, "LEFT", -4, 0)
+	self.btnWrong:SetPoint("BOTTOMRIGHT", -10, 10)
+	self.btnLater:SetPoint("RIGHT", self.btnSkip, "LEFT", -4, 0)
+	self.btnNext:SetPoint("BOTTOMRIGHT", -10, 10)
 	self.btnGray:SetPoint("BOTTOMRIGHT", -10, 10)
 
 	-- 1-60 plan view (Guide tab) and its race/class browser.
@@ -670,6 +682,16 @@ function UI:DungeonQuestMenu(item)
 end
 
 function UI:OnItemClick(item, button)
+	if item.openLeft and button ~= "RightButton" then
+		self.leftView = true
+		self.list.offset = 0
+		self:Refresh()
+		return
+	end
+	if item.leftOut and button ~= "RightButton" then
+		ns.Why:AddAnyway(item.leftOut)
+		return
+	end
 	if item.openMissed and button ~= "RightButton" then
 		ns.db.window.questsView = "missed"
 		self:SetTab("quests")
@@ -794,6 +816,9 @@ function UI:Refresh()
 	self.btnBack:Hide()
 	self.btnSkip:Hide()
 	self.btnLive:Hide()
+	self.btnLater:Hide()
+	self.btnWrong:Hide()
+	self.btnNext:Hide()
 	self.btnGray:Hide()
 	self.btnFaction:Hide()
 	self.btnSplits:Hide()
@@ -841,6 +866,13 @@ function UI:Refresh()
 			end
 		end
 		self.list:SetItems(items)
+	elseif tab == "guide" and self.leftView and ns.Why and not G:GetScript() then
+		-- (1.36.0) what the route leaves out, and why
+		self.btnNext:Show()
+		self.header:SetText(TR["Quests in your log the route leaves out for now, and why."])
+		self.list.hint = "Click: put it on the route anyway.  Right-click: skip it, drop it, or open it in your quest log."
+		self.footer:SetText("")
+		self.list:SetItems(ns.Why:Items())
 	elseif tab == "guide" then
 		self.btnPlan:Show()
 		self.btnPlan:SetText(TR["1-60 plan"])
@@ -855,6 +887,8 @@ function UI:Refresh()
 			local zone = G:CurrentZoneLevels()
 			-- Skip the step the arrow is on: a quest goes on the missed list.
 			self.btnSkip:Show()
+			self.btnLater:Show()
+			self.btnWrong:Show()
 			self.header:SetText((G:IsRecording() and ("|cffff5555" .. ns.Lf("Recording (%d)", #ns.char.recorder.steps) .. "|r  ") or "") ..
 				TR["Live guide: best next steps"] ..
 				(zone and ns.Lf("  (|cffffffff%s %d-%d|r)", ns.Profiles.Display(zone.name), zone.min, zone.max) or ""))

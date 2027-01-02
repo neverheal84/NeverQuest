@@ -686,6 +686,63 @@ function A:WorthTaking(qid, title)
 end
 
 function A:IsSkipped(qid) return qid ~= nil and ns.char.skipped[qid] ~= nil end
+
+-- (1.36.0) Not now: a quest set aside for SNOOZE_MIN minutes or until you leave the zone you were
+-- in, whichever is first. Unlike a skipped one it isn't on the missed list and comes back by itself.
+local SNOOZE_MIN = 30
+function A:Snoozed(qid)
+	local z = qid ~= nil and ns.char.snoozed[qid]
+	if not z then return nil end
+	local left = (z.till or 0) - time()
+	local here = z.m and HereZone()
+	-- (a clock set back must not hold it for longer than it was asked for)
+	if left <= 0 or left > SNOOZE_MIN * 60 or (here and here ~= z.m) then
+		ns.char.snoozed[qid] = nil
+		if ns.Planner then ns.Planner.dirty = true end
+		return nil
+	end
+	return left
+end
+
+function A:Snooze(qid, silent)
+	qid = ns.Num(qid)
+	if not qid then return false end
+	ns.char.snoozed[qid] = { till = time() + SNOOZE_MIN * 60, m = HereZone() }
+	ns.char.wanted[qid] = nil
+	if not silent then
+		ns.Print(ns.Lf("not now: |cffffd100%s|r is off the route for %d minutes, or until you leave this zone. /nq later back brings it back.", Title(qid), SNOOZE_MIN))
+	end
+	Changed()
+	return true
+end
+
+function A:Unsnooze(qid)
+	qid = ns.Num(qid)
+	if not qid or not ns.char.snoozed[qid] then return false end
+	ns.char.snoozed[qid] = nil
+	Changed()
+	return true
+end
+
+-- Off the route by your choice: skipped, or set aside for now.
+function A:IsOff(qid) return self:IsSkipped(qid) or self:Snoozed(qid) ~= nil end
+
+-- (1.36.0) On the route because you said so, however far or slow it is, until it's handed in.
+function A:IsWanted(qid) return qid ~= nil and ns.char.wanted[qid] == true end
+function A:Want(qid, on, silent)
+	qid = ns.Num(qid)
+	if not qid then return false end
+	if on == false then
+		ns.char.wanted[qid] = nil
+	else
+		ns.char.wanted[qid] = true
+		ns.char.skipped[qid], ns.char.snoozed[qid] = nil, nil
+		if not silent then ns.Print(ns.Lf("added to your route: |cffffd100%s|r.", Title(qid))) end
+	end
+	Changed()
+	return true
+end
+
 function A:IsGoingBack(qid) return qid ~= nil and ns.char.goBack[qid] == true end
 
 function A:Skip(qid, silent)
@@ -693,6 +750,7 @@ function A:Skip(qid, silent)
 	if not qid then return false end
 	ns.char.skipped[qid] = Rec(qid)
 	ns.char.goBack[qid] = nil
+	ns.char.snoozed[qid], ns.char.wanted[qid] = nil, nil
 	if not silent then
 		ns.Print(ns.Lf("skipped |cffffd100%s|r. The route leaves it out; it's on your missed list (Quests tab > Missed, or /nq missed) whenever you want it back.", Title(qid)))
 	end
@@ -717,7 +775,7 @@ function A:GoBack(qid, on, quiet)
 		ns.char.goBack[qid] = nil
 	else
 		ns.char.goBack[qid] = true
-		ns.char.skipped[qid] = nil
+		ns.char.skipped[qid], ns.char.snoozed[qid] = nil, nil
 		ns.char.missedHidden[qid] = nil
 		if not quiet then ns.Print(ns.Lf("going back for |cffffd100%s|r: it's on your route now.", Title(qid))) end
 	end
@@ -890,7 +948,7 @@ function A:GuideRows(steps, plan)
 	local onRoute = plan and plan.rank or {}
 	local backs = {}
 	for qid in pairs(ns.char.goBack) do
-		if not onRoute[qid] then
+		if not onRoute[qid] and not self:Snoozed(qid) then
 			local e = ns.Quests.byID[qid]
 			local s
 			if e then
@@ -971,7 +1029,16 @@ function A:MenuItems(root, qid, noAbandon)
 		root:CreateButton(TR["Take it back (stop skipping)"], function() A:Unskip(qid) end)
 	else
 		root:CreateButton(TR["Skip it (the route leaves it out)"], function() A:Skip(qid) end)
+		if self:Snoozed(qid) then
+			root:CreateButton(TR["Bring it back (stop setting it aside)"], function() A:Unsnooze(qid) end)
+		else
+			root:CreateButton(TR["Not now (30 minutes, or until you leave the zone)"], function() A:Snooze(qid) end)
+		end
 	end
+	if self:IsWanted(qid) then
+		root:CreateButton(TR["Stop keeping it on the route"], function() A:Want(qid, false) end)
+	end
+	if ns.Why then root:CreateButton(TR["This step is wrong: copy a report"], function() ns.Why:Flag(qid) end) end
 	if self:IsGoingBack(qid) then
 		root:CreateButton(TR["Stop going back for it"], function() A:GoBack(qid, false) end)
 	elseif not inLog then
@@ -1061,6 +1128,7 @@ ns:RegisterEvent("QUEST_TURNED_IN", function(_, qid)
 	Visited()
 	if qid then
 		turned[qid] = GetTime()
+		ns.char.snoozed[qid], ns.char.wanted[qid] = nil, nil
 		ns.char.skipped[qid], ns.char.dropped[qid], ns.char.goBack[qid] = nil, nil, nil
 	end
 	est[qid or 0] = nil
@@ -1072,6 +1140,7 @@ ns:RegisterEvent("QUEST_REMOVED", function(_, qid)
 	if not ns.ready then return end
 	qid = ns.Num(qid)
 	if not qid then return end
+	ns.char.snoozed[qid], ns.char.wanted[qid] = nil, nil
 	local snap = A.snap and A.snap[qid]
 	ns.After(1, function()
 		if turned[qid] and GetTime() - turned[qid] < 5 then return end

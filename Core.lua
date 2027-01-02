@@ -11,7 +11,7 @@ ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 -- addon's TOC, its list of files, only when the game starts: updated while the game runs (the
 -- CurseForge app does that) and /reloaded, the new code loads but not files it added, and the TOC
 -- still says the old version. CheckBuild says so.
-ns.BUILD = "1.35.7"
+ns.BUILD = "1.36.0"
 ns.AUTHOR = "NeverHeal84"
 ns.DISCORD = "https://discord.gg/mmCB2teWvf"   -- never-expiring invite; bug reports, help and suggestions
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -108,6 +108,8 @@ local CHAR_DEFAULTS = {
 	hearth = false,                          -- { name, m, x, y, zone } where you bound your hearthstone
 	skipped = {},                            -- [quest] = { at, t, l, m } quests you skipped (Advisor.lua)
 	dropped = {},                            -- [quest] = { at, t, l, m } quests you abandoned
+	snoozed = {},                            -- (1.36.0) [quest] = { till, m } quests set aside with Not now (Advisor.lua)
+	wanted = {},                             -- (1.36.0) [quest] = true quests you put on the route yourself (Why.lua)
 	goBack = {},                             -- [quest] = true quests from the missed list you're going back for
 	visited = {},                            -- [zone map] = highest level you quested there at
 	missedHidden = {},                       -- [quest] = true taken off the missed list

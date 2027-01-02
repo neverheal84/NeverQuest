@@ -263,7 +263,11 @@ function P:Bundles(cont)
 	local AD = ns.Advisor
 	local complete = AD and AD:Completionist() or false
 	self.completionist = complete
-	local function Skipped(qid) return AD and AD:IsSkipped(qid) end
+	local function Skipped(qid) return AD and AD:IsOff(qid) end
+	local function Wanted(qid) return AD and AD:IsWanted(qid) or false end
+	-- (1.36.0) why a quest in your log has no place on the route, for the "left out" list (Why.lua)
+	local why = {}
+	self.why = why
 	local function Back(qid) return AD and AD:IsGoingBack(qid) end
 	local function InFocus(zoneName)
 		if not (focus and zoneName) then return false end
@@ -296,6 +300,15 @@ function P:Bundles(cont)
 		local d = dplan and not e.complete and dplan.wait[e.questID]
 		return d and not ns.Dungeons:Inside(d)
 	end
+	local function WhyNot(e, gray, tooHigh)
+		if e.failed then return "failed" end
+		if AD and AD:IsSkipped(e.questID) then return "skipped" end
+		if AD and AD:Snoozed(e.questID) then return "snoozed" end
+		if tooHigh then return "high" end
+		if HeldForGroup(e) then return "group" end
+		if WaitsForDungeon(e) then return "dungeon" end
+		if gray then return "gray" end
+	end
 	-- Bag space (Upkeep.lua): as your bags fill up, quests holding items in them are handed in
 	-- sooner, and new ones that collect more count for less.
 	local bagSlots, bagPressure = {}, 0
@@ -313,7 +326,12 @@ function P:Bundles(cont)
 		-- A dungeon quest waits for the dungeon: the route doesn't send you to its entrance alone.
 		local gray = e.trivial and not (cfg.showGray or e.complete or (complete and InFocus(ns.Quests:ZoneOf(e))))
 		local tooHigh = not e.complete and P.TooHigh(e.level)
-		if not e.failed and not gray and not tooHigh and not WaitsForDungeon(e) and not Skipped(e.questID) then
+		local wanted = Wanted(e.questID)
+		if wanted then gray, tooHigh = false, false end
+		local waits = WaitsForDungeon(e) and not (wanted and HeldForGroup(e))
+		if e.failed or gray or tooHigh or waits or Skipped(e.questID) then
+			why[e.questID] = WhyNot(e, gray, tooHigh)
+		else
 			local xp = (e.xp and e.xp > 0) and e.xp or avg
 			local chain, ups = 0, 0
 			if ns.Chains then chain, ups = ns.Chains:Value(e.questID, avg) end
@@ -400,7 +418,16 @@ function P:Bundles(cont)
 					s.bundle, s.order = b, i
 					b.work = b.work + s.work
 				end
+				b.wanted = wanted or nil
 				table.insert(bundles, b)
+			elseif not e.complete and ns.Quests:Inside(e) then
+				why[e.questID] = "dungeon"
+			elseif e.anywhere then
+				why[e.questID] = "anywhere"
+			elseif e.pos then
+				why[e.questID] = "continent"
+			else
+				why[e.questID] = "unknown"
 			end
 		end
 	end
@@ -442,6 +469,12 @@ function P:Bundles(cont)
 	end
 	if dplan then self:DungeonBundles(bundles, cont, avg, dplan) end
 	self:BackBundles(bundles, cont, avg)
+	-- (1.36.0) set aside for now: off the route whatever asked for it (a dungeon you ticked, going back)
+	if AD then
+		for i = #bundles, 1, -1 do
+			if AD:Snoozed(bundles[i].questID) then table.remove(bundles, i) end
+		end
+	end
 	return bundles
 end
 
@@ -527,6 +560,7 @@ function P:AheadBundles(bundles, cont, focus, avg)
 	for _, o in ipairs(ns.Quests.offers) do taken[o.questID] = true end
 	for _, b in ipairs(bundles) do taken[b.questID] = true end
 	for qid in pairs(ns.char.skipped or {}) do taken[qid] = true end
+	for qid in pairs(ns.char.snoozed or {}) do taken[qid] = true end
 	local doneZone = {}
 	for _, zid in ipairs(targets) do
 		if zid ~= ns.Quests.offerMap and not doneZone[zid] then
@@ -882,6 +916,7 @@ local function Build(bundles, start, forced)
 	for _, b in ipairs(hereList or {}) do
 		Apply(route, b, #route + 1)
 		used[b] = true
+		b.how = "here"
 		value, work = value + b.value, work + b.work
 	end
 	-- Bags full and something on the route still to collect: there'd be nowhere to put it, so
@@ -902,6 +937,7 @@ local function Build(bundles, start, forced)
 			if not best then break end
 			Apply(route, best, #route + 1)
 			used[best] = true
+			best.how = "bags"
 			value, work = value + best.value, work + best.work
 			at = best.stops[1]
 		end
@@ -911,11 +947,23 @@ local function Build(bundles, start, forced)
 	if forced and not used[forced] then
 		Apply(route, forced, #route + 1, forced.stops[2] and #route + 2 or nil)
 		used[forced] = true
+		forced.how = forced.how or "first"
 		value, work = value + forced.value, work + forced.work
 	end
 
 	-- The turn-ins here and a forced first stop stay first: everything else goes in after them.
 	local from = here + ((forced and route[here + 1] == forced.stops[1]) and 1 or 0) + 1
+	-- (1.36.0) What you put on the route yourself goes in whatever it's worth, and the rest is
+	-- planned round it.
+	for _, b in ipairs(bundles) do
+		if b.wanted and not used[b] then
+			local _, i, j = Insertion(route, start, b, false, from)
+			Apply(route, b, i, j)
+			used[b] = true
+			b.how = "wanted"
+			value, work = value + b.value, work + b.work
+		end
+	end
 	while #route < MAX_STOPS do
 		local best, bestR, bi, bj, bestRun
 		for _, b in ipairs(bundles) do
@@ -934,6 +982,7 @@ local function Build(bundles, start, forced)
 		if not best or bestR < bar then break end
 		Apply(route, best, bi, bj)
 		used[best] = true
+		best.how = "best"
 		value, work = value + best.value, work + best.work
 		-- Judged as one trip, so it goes in as one trip: every quest in the pile helps pay for
 		-- the walk, and stopping after the first would waste it.
@@ -943,6 +992,7 @@ local function Build(bundles, start, forced)
 				local d, i = Insertion(route, start, o, false, from)
 				Apply(route, o, i)
 				used[o] = true
+				o.how = "best"
 				value, work = value + o.value, work + o.work
 			end
 		end
@@ -962,6 +1012,7 @@ local function Build(bundles, start, forced)
 				if passing and not (rate >= bar * ONTHEWAY_BAR) then room = room - 1 b.passing = true end
 				Apply(route, b, i, j)
 				used[b] = true
+				b.how = "way"
 				value, work = value + b.value, work + b.work
 			end
 		end
@@ -994,6 +1045,7 @@ local function Build(bundles, start, forced)
 		Apply(route, best, bi, bj)
 		used[best] = true
 		best.roomLeft = true
+		best.how = "room"
 		value, work = value + best.value, work + best.work
 	end
 
@@ -1008,6 +1060,7 @@ local function Build(bundles, start, forced)
 			-- (1.35.4) why it was left out: how far off the route it is and what it's worth for its time
 			local d = Insertion(route, start, b, false, from)
 			b.detour, b.rate = d, b.value / max(5, d * DETOUR / speed + b.work)
+			b.left = d > SAME_TRIP and "far" or b.rate < bar * ROOM_BAR and "low" or "time"
 		end
 	end
 	-- value and rate are what the planner ranks by: XP weighted for your leveling style, chains,

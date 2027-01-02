@@ -572,15 +572,19 @@ local function CreateArrow()
 	end)
 	f:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		-- (1.36.0) why the guide sends you here: the one thing hovering the arrow shows in one-line mode
+		local wp = Nav:GetActive()
+		local why = ns.Why and wp and wp == Nav.guideTarget and ns.Why:LineFor(wp.key, wp.questID) or nil
 		GameTooltip:AddLine(TR["NeverQuest waypoint"])
+		if why then GameTooltip:AddLine(why, 1, 1, 1, true) end
 		GameTooltip:AddLine(TR["Right-click: clear this waypoint"], 1, 1, 1)
 		GameTooltip:AddLine(TR["Shift+Right-click: clear all /way waypoints"], 1, 1, 1)
 		GameTooltip:AddLine(TR["Drag: move (unless locked)"], 1, 1, 1)
 		if ns.db.arrow.showETA then
 			GameTooltip:AddLine(TR["Times are at your speed, mounted if you have a mount; ~ means an estimate. Flight times are timed on your own flights."], 0.75, 0.75, 0.75, true)
 		end
-		-- The arrow already shows where it points; in one-line mode hovering shows nothing.
-		ns.TipShow(false)
+		-- The arrow already shows where it points; in one-line mode hovering shows only why.
+		ns.TipShow(why or false)
 	end)
 	f:SetScript("OnLeave", GameTooltip_Hide)
 
